@@ -47,9 +47,9 @@ VLM_URL = os.getenv("PRUKSAOCR_VLM_URL", "").strip()
 VLM_MODEL = os.getenv("PRUKSAOCR_VLM_MODEL", "typhoon-ocr2-2b").strip()
 VLM_API_KEY = os.getenv("PRUKSAOCR_VLM_API_KEY", "local").strip()
 VLM_MODEL_LABEL = VLM_MODEL.split("/")[-1].split(":")[0] if VLM_MODEL else "typhoon-ocr2-2b"
-REC_MODEL_VLM = "VLM แม่นยำสูง (Typhoon-OCR2)"
-REC_MODEL_THERMAL = "CPU เร็ว (Thermal 4.5MB)"
-REC_MODEL_STOCK = "CPU มาตรฐาน (4.5MB)"
+REC_MODEL_VLM = "VLM แม่นยำสูง"
+REC_MODEL_THERMAL = "CPU สลิป/POS"
+REC_MODEL_STOCK = "CPU มาตรฐาน"
 
 PRESET_AUTO = "อัตโนมัติ (แยกสลิป / บัตร / ตาราง / หลายคอลัมน์เอง)"
 PRESET_GENERAL = "เอกสารทั่วไป / หลายคอลัมน์"
@@ -308,12 +308,12 @@ def _render_status_and_audit_html(
             f"• ความเสี่ยงสูง {n_high} จุด (ดูรายละเอียดที่แท็บ Zero-Halu Audit)"
         )
 
-    doc_badge_html = ""
+    doc_row_html = ""
     if doc_cls is not None:
         sig_txt = " • ".join(doc_cls.signals) if doc_cls.signals else doc_cls.label_en
         mode_tag = f"โหมด: {doc_cls.resolved_preset}" if doc_cls.resolved_preset else preset_name
-        doc_badge_html = (
-            '<div class="pk-doc-bar">'
+        doc_row_html = (
+            '<div class="pk-doc-row">'
             f'<span class="pk-doc-pill">🧭 ตรวจพบ: {html.escape(doc_cls.label_th)}</span>'
             f'<span class="pk-doc-sig">{html.escape(sig_txt)}</span>'
             f'<span class="pk-doc-mode">{html.escape(mode_tag)}</span>'
@@ -321,11 +321,13 @@ def _render_status_and_audit_html(
         )
 
     banner_html = f"""
-    <div class="pk-meta-bar">
-      <span><strong>{html.escape(source_name)}</strong> ({page.width}×{page.height}px)</span>
-      <span class="pk-mono">{html.escape(timing_line)}</span>
+    <div class="pk-result-card">
+      <div class="pk-meta-row">
+        <span><strong>{html.escape(source_name)}</strong> <span class="pk-mono">({page.width}×{page.height}px)</span></span>
+        <span class="pk-mono">{html.escape(timing_line)}</span>
+      </div>
+      {doc_row_html}
     </div>
-    {doc_badge_html}
     <div class="{b_cls}">{html.escape(b_msg)}</div>
     """
 
@@ -854,13 +856,17 @@ CUSTOM_CSS = """
   box-shadow: 0 4px 14px rgba(4, 120, 87, 0.35) !important;
 }
 
-/* Clean segmented engine selector */
-.pk-engine-radio { background: transparent !important; border: none !important; padding: 2px 0 !important; }
-.pk-engine-radio .wrap { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; }
-.pk-engine-radio label { flex: 1 1 auto; justify-content: center; text-align: center; }
+/* Clean segmented 1-row engine selector */
+.pk-engine-radio { background: transparent !important; border: none !important; padding: 0 !important; }
+.pk-engine-radio .wrap {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)) !important;
+  gap: 6px !important;
+}
+.pk-engine-radio label { justify-content: center; text-align: center; white-space: nowrap; }
 .pk-auto-hint {
-  font-size: 0.77rem; color: var(--body-text-color-subdued);
-  margin: -2px 2px 6px 2px; line-height: 1.45;
+  font-size: 0.76rem; color: var(--body-text-color-subdued);
+  margin: -4px 2px 2px 2px; line-height: 1.4;
 }
 
 /* Quick sample chips */
@@ -914,18 +920,21 @@ CUSTOM_CSS = """
 .pk-dot.high { color: #ef4444; }
 .pk-dot.qr { color: #06b6d4; }
 
-/* Result metadata & classification bar */
-.pk-meta-bar {
-  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
-  font-size: 0.8rem; padding: 8px 12px; border-radius: 9px;
+/* Unified result metadata & classification card */
+.pk-result-card {
+  padding: 9px 12px; border-radius: 9px;
   background: var(--block-background-fill);
   border: 1px solid var(--border-color-primary); margin-bottom: 8px;
+  display: flex; flex-direction: column; gap: 7px;
 }
-.pk-doc-bar {
+.pk-meta-row {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+  font-size: 0.8rem;
+}
+.pk-doc-row {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-  font-size: 0.8rem; padding: 7px 12px; border-radius: 9px;
-  background: var(--block-background-fill);
-  border: 1px solid var(--border-color-primary); margin-bottom: 8px;
+  padding-top: 7px; border-top: 1px solid var(--border-color-primary);
+  font-size: 0.8rem;
 }
 .pk-doc-pill {
   display: inline-flex; align-items: center; gap: 4px;
@@ -1117,7 +1126,7 @@ def build_demo() -> gr.Blocks:
                         img_in = gr.Image(
                             type="filepath",
                             show_label=False,
-                            height=300,
+                            height=260,
                         )
                     with gr.Tab("ไฟล์ PDF"):
                         pdf_in = gr.File(
