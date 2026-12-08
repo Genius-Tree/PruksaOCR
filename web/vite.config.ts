@@ -9,10 +9,6 @@ const ORT_RUNTIME_FILES = [
   'ort-wasm-simd-threaded.jsep.wasm',
 ];
 
-/**
- * Copies only the required ONNX Runtime Web WASM/JSEP runtime binaries into public/ort (dev)
- * and dist/ort (build) so GitHub Pages serves them directly with zero external JS CDN risk.
- */
 function copyOrtAssets() {
   const copyTo = (destDir: string) => {
     const srcDir = resolve(__dirname, 'node_modules/onnxruntime-web/dist');
@@ -42,6 +38,12 @@ export default defineConfig(({ mode }) => ({
   build: {
     target: 'es2022',
     sourcemap: false,
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        wasm: resolve(__dirname, 'wasm.html'),
+      },
+    },
   },
   worker: {
     format: 'es',

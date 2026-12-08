@@ -12,17 +12,17 @@
         }
       } catch (e) {}
     </script>
-    <title>PruksaOCR Web — Zero-Hallucination Thai OCR ใน Browser (WebAssembly)</title>
+    <title>PruksaOCR — Verifiable, Zero-Hallucination Thai Document OCR (CPU ONNX)</title>
     <meta
       name="description"
-      content="ทดสอบ PruksaOCR ภาษาไทยแบบ Zero-Hallucination รัน 100% ใน Browser ด้วย WebAssembly/WebGPU ไม่ส่งไฟล์ขึ้นเซิร์ฟเวอร์ พร้อม Zero-Halu Audit, Thai ID Mod-11 และตรวจ BOT Mini-QR CRC16"
+      content="PruksaOCR เอนจินอ่านเอกสารไทยแบบ Zero-Hallucination อันดับ 1 บน CPU (87.45% OpenThaiOCR-Bench) พร้อมตารางบัญชี 2D, ตรวจสลิป BOT Mini-QR CRC16 และ Zero-Halu Audit 5 ชั้น"
     />
     <link
       rel="icon"
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Cpath d='M18 44C18 27 31 18 48 16C46 33 37 46 20 46' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M18 46L35 29' fill='none' stroke='%23a7f3d0' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="stylesheet" href="/src/landing.css" />
   </head>
   <body>
     <a href="#main-content" class="skip-link visually-hidden">ข้ามไปยังเนื้อหาหลัก</a>
@@ -51,22 +51,20 @@
             </svg>
           </span>
           <div>
-            <h1 class="brand-title">PruksaOCR <span class="brand-pill">WASM</span></h1>
-            <p class="brand-sub">Verifiable, Zero-Hallucination Thai OCR • รัน 100% ใน Browser</p>
+            <p class="brand-title">PruksaOCR <span class="brand-pill">Python CPU ONNX</span></p>
+            <p class="brand-sub">Verifiable, Zero-Hallucination Thai Document OCR • Apache-2.0</p>
           </div>
         </div>
 
-        <nav class="header-actions" aria-label="ลิงก์และตั้งค่าหน้าเว็บ">
-          <span class="privacy-badge" title="เอกสารประมวลผลบนเครื่องของคุณเท่านั้น ไม่มีการอัปโหลดขึ้นเซิร์ฟเวอร์">
-            <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M10 1.75L3 4.5v5.1c0 4.2 3 7.9 7 8.9 4-1 7-4.7 7-8.9V4.5L10 1.75zm-1.1 11.4l-2.6-2.6 1.1-1.1 1.5 1.5 3.7-3.7 1.1 1.1-4.8 4.8z"
-              />
-            </svg>
-            <span>ไม่ส่งไฟล์ขึ้น Server</span>
-          </span>
-
+        <nav class="header-actions" aria-label="ลิงก์หลัก">
+          <a
+            class="header-link"
+            href="https://huggingface.co/spaces/geniustree/PruksaOCR"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Hugging Face Space ↗
+          </a>
           <a
             class="header-link"
             href="https://github.com/Genius-Tree/PruksaOCR"
@@ -81,9 +79,11 @@
             target="_blank"
             rel="noopener noreferrer"
           >
-            Benchmarks (87.45%)
+            Benchmarks
           </a>
-
+          <a class="btn btn-sm btn-outline" href="./wasm.html">
+            🔒 โหมด Offline WASM
+          </a>
           <button
             type="button"
             id="theme-toggle"
@@ -107,269 +107,83 @@
       </div>
     </header>
 
-    <main id="main-content" class="app-main" tabindex="-1">
-      <!-- Top Control & Upload Strip -->
-      <section class="control-bar" aria-label="อัปโหลดไฟล์และตั้งค่าการอ่านเอกสาร">
-        <div class="upload-row">
-          <div
-            id="drop-zone"
-            class="drop-zone"
-            role="region"
-            aria-label="พื้นที่วางไฟล์เอกสาร"
-          >
-            <input
-              id="file-input"
-              type="file"
-              accept="image/*,application/pdf"
-              class="visually-hidden"
-            />
-            <div class="drop-zone-main">
-              <div class="drop-copy">
-                <label for="file-input" class="btn btn-primary">
-                  <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
-                    <path
-                      fill="currentColor"
-                      d="M10 3a1 1 0 01.7.3l4 4a1 1 0 01-1.4 1.4L11 6.42V14a1 1 0 11-2 0V6.42L6.7 8.7A1 1 0 015.3 7.3l4-4A1 1 0 0110 3zM4 15a1 1 0 011 1v1h10v-1a1 1 0 112 0v2a1 1 0 01-1 1H4a1 1 0 01-1-1v-2a1 1 0 011-1z"
-                    />
-                  </svg>
-                  เลือกไฟล์ภาพ หรือ PDF
-                </label>
-                <span class="drop-hint">ลากไฟล์มาวาง หรือกด <kbd>Ctrl+V</kbd> / <kbd>⌘V</kbd> วางภาพได้ทันที</span>
-              </div>
-
-              <div class="sample-strip" role="group" aria-label="ลองกับเอกสารตัวอย่างภาษาไทย">
-                <span class="sample-label">ลองทันที:</span>
-                <button type="button" class="btn btn-chip" data-sample="invoice">
-                  ใบกำกับภาษี
-                </button>
-                <button type="button" class="btn btn-chip" data-sample="slip_qr">
-                  สลิป + BOT Mini-QR
-                </button>
-                <button type="button" class="btn btn-chip" data-sample="multicolumn">
-                  รายงาน 2 คอลัมน์
-                </button>
-              </div>
-            </div>
-          </div>
+    <main id="main-content" class="landing-main" tabindex="-1">
+      <section class="hero-card" aria-labelledby="hero-heading">
+        <div class="hero-copy">
+          <h1 id="hero-heading">อ่านเอกสารไทยอย่างมั่นใจ ไม่หลอนตัวเลข ไม่วางจุด/ลูกน้ำผิดตำแหน่ง</h1>
+          <p class="hero-lead">
+            <strong>PruksaOCR</strong> ใช้เอนจิน <strong>Python CPU ONNX ตัวเต็ม</strong>
+            (PP-DocLayoutV4 D²RO + Hybrid Wired/TATR Tables + 5-Layer Zero-Halu Audit + BOT Mini-QR CRC16)
+            ได้คะแนน <strong>87.45% (#1 CPU OCR)</strong> บน OpenThaiOCR-Bench-v1 (415 หน้า)
+            และ <strong>อันดับ 1 งบประมาณรัฐสภา (78.31%)</strong>
+          </p>
         </div>
 
-        <div class="options-row">
-          <div class="opt-group">
-            <label for="reading-order-select" class="opt-label">ลำดับการอ่าน</label>
-            <select id="reading-order-select" class="opt-select">
-              <option value="rows" selected>Rows — ซ้าย→ขวาทีละแถว (ตาราง / สลิป / ใบเสร็จ • ~80 MB)</option>
-              <option value="xycut">XY-Cut — แบ่งคอลัมน์อัตโนมัติ (2 คอลัมน์เร็ว • ~80 MB)</option>
-              <option value="layout">D²RO Layout — PP-DocLayoutV4 (เอกสารซับซ้อน • +137 MB)</option>
-            </select>
-          </div>
-
-          <div class="opt-group">
-            <label for="backend-select" class="opt-label">ตัวประมวลผล</label>
-            <select id="backend-select" class="opt-select opt-select-compact">
-              <option value="wasm" selected>WebAssembly SIMD</option>
-              <option value="webgpu">WebGPU (ทดลอง)</option>
-            </select>
-          </div>
-
-          <div class="opt-switches">
-            <label class="switch-label" for="opt-audit">
-              <input id="opt-audit" type="checkbox" switch checked />
-              <span>Zero-Halu Audit</span>
-            </label>
-            <label class="switch-label" for="opt-mobile-enhance" title="เพิ่มความคมชัดและปรับคอนทราสต์สำหรับภาพถ่ายมือถือ/บัตรที่เบลอหรือมีเงา">
-              <input id="opt-mobile-enhance" type="checkbox" switch />
-              <span>ปรับภาพถ่ายมือถือ</span>
-            </label>
-            <label class="switch-label" for="opt-rotate">
-              <input id="opt-rotate" type="checkbox" switch checked />
-              <span>หมุนหน้าอัตโนมัติ</span>
-            </label>
-            <label class="switch-label" for="opt-flip">
-              <input id="opt-flip" type="checkbox" switch checked />
-              <span>ตรวจบรรทัดกลับหัว</span>
-            </label>
-          </div>
-
-          <div class="opt-actions">
-            <button type="button" id="rerun-btn" class="btn btn-secondary" disabled>
-              อ่านใหม่อีกครั้ง
-            </button>
-            <button type="button" id="cache-btn" class="btn btn-ghost" aria-haspopup="dialog">
-              แคชโมเดล: <span id="cache-badge">ตรวจสอบ...</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Download / OCR Progress Strip -->
-        <div id="progress-panel" class="progress-panel" hidden>
-          <div class="progress-head">
-            <span id="progress-label" class="progress-label">กำลังเตรียมโมเดล...</span>
-            <span id="progress-meta" class="progress-meta">0%</span>
-          </div>
-          <progress id="progress-bar" max="100" value="0" aria-labelledby="progress-label"></progress>
-        </div>
-
-        <div id="error-banner" class="error-banner" role="alert" hidden></div>
-        <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+        <ul class="stat-grid" role="list">
+          <li class="stat-item">
+            <span class="stat-val">87.45%</span>
+            <span class="stat-lbl">#1 CPU OCR (415 หน้า)</span>
+          </li>
+          <li class="stat-item">
+            <span class="stat-val">78.31%</span>
+            <span class="stat-lbl">#1 งบประมาณรัฐสภา</span>
+          </li>
+          <li class="stat-item">
+            <span class="stat-val">1.24s</span>
+            <span class="stat-lbl">ต่อหน้าบน CPU (ไม่ใช้ GPU)</span>
+          </li>
+          <li class="stat-item">
+            <span class="stat-val">5 Layers</span>
+            <span class="stat-lbl">Zero-Halu Audit + BOT QR</span>
+          </li>
+        </ul>
       </section>
 
-      <!-- Main Split Workspace: Document Canvas (left) + Results/Audit Tabs (right) -->
-      <div class="workspace-grid">
-        <section class="pane viewer-pane" aria-labelledby="viewer-heading">
-          <div class="pane-header">
-            <div class="pane-title-wrap">
-              <h2 id="viewer-heading" class="pane-title">เอกสาร &amp; พิกัดกล่องข้อความ</h2>
-              <span id="doc-meta" class="meta-pill" hidden></span>
-            </div>
-
-            <div class="viewer-controls">
-              <div id="pdf-nav" class="pdf-nav" hidden>
-                <button type="button" id="pdf-prev" class="btn btn-sm" aria-label="หน้าก่อนหน้า">◀</button>
-                <span id="pdf-page-info" class="pdf-page-info">1 / 1</span>
-                <button type="button" id="pdf-next" class="btn btn-sm" aria-label="หน้าถัดไป">▶</button>
-              </div>
-
-              <label for="overlay-select" class="visually-hidden">โหมดกรอบไฮไลต์</label>
-              <select id="overlay-select" class="opt-select opt-select-sm" aria-label="โหมดกรอบไฮไลต์">
-                <option value="all" selected>กรอบทั้งหมด + Audit</option>
-                <option value="issues">เฉพาะจุดที่ต้องตรวจทาน</option>
-                <option value="blocks">บล็อก Layout + บรรทัด</option>
-                <option value="none">ซ่อนกรอบ</option>
-              </select>
-            </div>
+      <section class="demo-shell" aria-labelledby="demo-heading">
+        <div class="demo-bar">
+          <div class="demo-bar-left">
+            <h2 id="demo-heading" class="demo-title">
+              Live Demo — เอนจิน Python ตัวเต็มบน Hugging Face Space
+            </h2>
+            <span class="engine-pill">ตรงกับ Benchmark 87.45% • ไม่ต้องโหลดโมเดลลงเครื่อง</span>
           </div>
-
-          <div class="canvas-stage" id="canvas-stage">
-            <div id="empty-state" class="empty-state">
-              <div class="empty-icon" aria-hidden="true">
-                <svg viewBox="0 0 48 48" width="44" height="44">
-                  <rect x="8" y="6" width="32" height="36" rx="4" fill="none" stroke="currentColor" stroke-width="2.5" />
-                  <line x1="15" y1="16" x2="33" y2="16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
-                  <line x1="15" y1="23" x2="29" y2="23" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
-                  <line x1="15" y1="30" x2="24" y2="30" stroke="#059669" stroke-width="2.5" stroke-linecap="round" />
-                </svg>
-              </div>
-              <p class="empty-title">อัปโหลดภาพ / PDF หรือกดปุ่มเอกสารตัวอย่างด้านบน</p>
-              <p class="empty-desc">
-                โมเดล ONNX (~80 MB) จะถูกโหลดตรงจาก Hugging Face Hub ลงแคชของ Browser เพียงครั้งเดียว
-                และรันบนเครื่องของคุณ 100% แบบออฟไลน์ในครั้งถัดไป
-              </p>
-              <ul class="legend-row" role="list">
-                <li><span class="swatch swatch-ok" aria-hidden="true"></span> มั่นใจสูง (Grounded)</li>
-                <li><span class="swatch swatch-med" aria-hidden="true"></span> ควรตรวจทาน (Medium)</li>
-                <li><span class="swatch swatch-high" aria-hidden="true"></span> เสี่ยงสูง / รูปแบบผิดปกติ</li>
-                <li><span class="swatch swatch-qr" aria-hidden="true"></span> Thai QR (CRC-16)</li>
-              </ul>
-            </div>
-
-            <div id="canvas-wrap" class="canvas-wrap" hidden>
-              <canvas id="doc-canvas" aria-label="ภาพเอกสารพร้อมกรอบพิกัดข้อความที่ตรวจพบ"></canvas>
-            </div>
+          <div class="demo-bar-actions">
+            <a
+              class="btn btn-sm btn-primary"
+              href="https://huggingface.co/spaces/geniustree/PruksaOCR"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              เปิดเต็มจอบน Hugging Face ↗
+            </a>
+            <a class="btn btn-sm btn-outline" href="./wasm.html">
+              สลับไปโหมด Offline WASM (ไม่ส่งไฟล์)
+            </a>
           </div>
+        </div>
 
-          <!-- Selected Line / Issue Inspector Footer -->
-          <div id="inspector-bar" class="inspector-bar" hidden>
-            <div class="inspector-head">
-              <strong id="inspector-title">บรรทัดที่เลือก</strong>
-              <button type="button" id="inspector-close" class="btn btn-sm btn-ghost" aria-label="ปิดรายละเอียดบรรทัด">✕</button>
-            </div>
-            <div id="inspector-body" class="inspector-body"></div>
-          </div>
-        </section>
+        <div class="iframe-wrap">
+          <iframe
+            id="hf-space-frame"
+            title="PruksaOCR Live Python Demo (Hugging Face Space)"
+            src="https://geniustree-pruksaocr.hf.space"
+            class="space-iframe"
+            allow="clipboard-read; clipboard-write"
+          ></iframe>
+        </div>
 
-        <section class="pane results-pane" aria-labelledby="results-heading">
-          <div class="pane-header results-header">
-            <h2 id="results-heading" class="visually-hidden">ผลลัพธ์การอ่านและการตรวจสอบ</h2>
-            <div class="tablist" role="tablist" aria-label="มุมมองผลลัพธ์ OCR">
-              <button type="button" role="tab" id="tab-text" aria-selected="true" tabindex="0">
-                ข้อความ
-              </button>
-              <button type="button" role="tab" id="tab-audit" aria-selected="false" tabindex="-1">
-                Zero-Halu Audit <span id="audit-tab-count" class="count-pill" hidden>0</span>
-              </button>
-              <button type="button" role="tab" id="tab-lines" aria-selected="false" tabindex="-1">
-                บรรทัด &amp; พิกัด <span id="lines-tab-count" class="count-pill" hidden>0</span>
-              </button>
-              <button type="button" role="tab" id="tab-json" aria-selected="false" tabindex="-1">
-                JSON
-              </button>
-            </div>
+        <p class="demo-note">
+          หากกล่อง Demo ด้านบนยังไม่แสดงหรือกำลังปลุกเครื่อง (Cold Start บน HF Free CPU)
+          สามารถกด <a href="https://huggingface.co/spaces/geniustree/PruksaOCR" target="_blank" rel="noopener noreferrer">เปิดที่ Hugging Face Space โดยตรง</a>
+          หรือใช้ <a href="./wasm.html">โหมด Offline WebAssembly ใน Browser</a> (ไม่ส่งไฟล์ออกจากเครื่อง) แทนได้ทันที
+        </p>
+      </section>
 
-            <div class="export-actions">
-              <button type="button" id="copy-btn" class="btn btn-sm" disabled>คัดลอก</button>
-              <button type="button" id="download-btn" class="btn btn-sm" disabled>ดาวน์โหลด</button>
-            </div>
-          </div>
-
-          <div class="tab-panels">
-            <!-- Panel 1: Extracted Text / Markdown -->
-            <div role="tabpanel" id="panel-text" aria-labelledby="tab-text" tabindex="0">
-              <div class="panel-inner">
-                <div id="timing-strip" class="timing-strip" hidden></div>
-                <div id="inline-audit-banner" class="inline-audit-banner" hidden></div>
-                <div class="text-toolbar" id="text-toolbar" hidden>
-                  <div class="segmented" role="group" aria-label="รูปแบบข้อความ">
-                    <button type="button" id="mode-audit-text" class="seg-btn active">ไฮไลต์ Audit</button>
-                    <button type="button" id="mode-plain" class="seg-btn">ข้อความล้วน</button>
-                    <button type="button" id="mode-md" class="seg-btn">Markdown</button>
-                  </div>
-                </div>
-                <div id="output-annotated" class="output-annotated" hidden></div>
-                <pre id="output-text" class="output-pre"><span class="placeholder-note">ผลลัพธ์ภาษาไทยและตัวเลขจะแสดงที่นี่หลังประมวลผล...</span></pre>
-              </div>
-            </div>
-
-            <!-- Panel 2: Zero-Halu Audit -->
-            <div role="tabpanel" id="panel-audit" aria-labelledby="tab-audit" hidden="until-found">
-              <div class="panel-inner">
-                <div id="audit-empty" class="panel-empty">
-                  เปิดใช้งาน <strong>Zero-Halu Audit</strong> แล้วอัปโหลดเอกสารเพื่อดูรายงาน CTC Margin, รูปแบบจุด/ลูกน้ำ, Thai ID Mod-11, วันที่ พ.ศ./ค.ศ. และ BOT Mini-QR CRC16
-                </div>
-                <div id="audit-content" hidden>
-                  <div id="audit-kpi-grid" class="kpi-grid"></div>
-                  <div id="qr-section" class="audit-section" hidden>
-                    <h3 class="section-subtitle">การตรวจรหัส Thai QR (CRC-16/CCITT-FALSE)</h3>
-                    <div id="qr-list" class="card-stack"></div>
-                  </div>
-                  <div class="audit-section">
-                    <h3 class="section-subtitle">รายการจุดแจ้งเตือนที่ตรวจพบ</h3>
-                    <div id="issue-list" class="card-stack"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Panel 3: Lines & Coordinates -->
-            <div role="tabpanel" id="panel-lines" aria-labelledby="tab-lines" hidden="until-found">
-              <div class="panel-inner">
-                <div class="lines-filter-row" id="lines-filter-row" hidden>
-                  <label for="lines-search" class="visually-hidden">ค้นหาข้อความในบรรทัด</label>
-                  <input
-                    id="lines-search"
-                    type="search"
-                    class="search-input"
-                    placeholder="กรองบรรทัดข้อความหรือตัวเลข..."
-                  />
-                  <label class="filter-check" for="lines-only-flagged">
-                    <input id="lines-only-flagged" type="checkbox" />
-                    <span>เฉพาะจุดที่ต้องตรวจทาน</span>
-                  </label>
-                </div>
-                <div id="lines-list" class="lines-list">
-                  <div class="panel-empty">ยังไม่มีข้อมูลบรรทัด</div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Panel 4: JSON Export -->
-            <div role="tabpanel" id="panel-json" aria-labelledby="tab-json" hidden="until-found">
-              <div class="panel-inner">
-                <pre id="output-json" class="output-pre output-code"><span class="placeholder-note">โครงสร้าง JSON พร้อม bbox, confidence และ audit_issues จะแสดงที่นี่...</span></pre>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
+      <section class="install-card" aria-labelledby="install-heading">
+        <h2 id="install-heading">ติดตั้งใช้งานในเครื่องหรือเซิร์ฟเวอร์ของคุณ (Apache-2.0 • ฟรี 100%)</h2>
+        <pre class="install-code"><code>pip install git+https://github.com/Genius-Tree/PruksaOCR
+pruksaocr financial.pdf -f json -o out/ --table-model wired --cell-recovery --audit</code></pre>
+      </section>
     </main>
 
     <footer class="site-footer">
@@ -377,31 +191,16 @@
         <p>
           <strong>PruksaOCR</strong> (Apache-2.0) โดย
           <a href="https://github.com/Genius-Tree/PruksaOCR" target="_blank" rel="noopener noreferrer">Genius-Tree</a>
-          • พัฒนาต่อยอดจาก
+          • Hugging Face:
+          <a href="https://huggingface.co/geniustree" target="_blank" rel="noopener noreferrer">huggingface.co/geniustree</a>
+          • ต่อยอดจาก
           <a href="https://github.com/Remtir/AksonOCR-Lite" target="_blank" rel="noopener noreferrer">AksonOCR-Lite</a>
           และ
-          <a href="https://huggingface.co/PaddlePaddle/PP-DocLayoutV4_onnx" target="_blank" rel="noopener noreferrer">PaddlePaddle PP-DocLayoutV4</a>
-          • รันด้วย ONNX Runtime Web (WASM / WebGPU)
+          <a href="https://huggingface.co/PaddlePaddle/PP-DocLayoutV4_onnx" target="_blank" rel="noopener noreferrer">PP-DocLayoutV4</a>
         </p>
       </div>
     </footer>
 
-    <!-- Native Modal Dialog for Model Cache Management -->
-    <dialog id="cache-dialog" class="modal-dialog" aria-labelledby="cache-dialog-title">
-      <div class="modal-head">
-        <h2 id="cache-dialog-title">จัดการแคชโมเดล ONNX ใน Browser</h2>
-        <button type="button" id="cache-close-btn" class="btn btn-sm btn-ghost" aria-label="ปิดหน้าต่าง">✕</button>
-      </div>
-      <p class="modal-desc">
-        ไฟล์โมเดลดึงตรงจาก Hugging Face Hub (CORS) และเก็บไว้ใน Cache API บนเครื่องของคุณเพื่อใช้งานซ้ำได้ทันทีโดยไม่ต้องโหลดใหม่
-      </p>
-      <ul id="cache-model-list" class="cache-list" role="list"></ul>
-      <div class="modal-actions">
-        <button type="button" id="preload-core-btn" class="btn btn-primary">โหลดแคชชุดหลัก (~80 MB)</button>
-        <button type="button" id="clear-cache-btn" class="btn btn-danger">ล้างแคชทั้งหมด</button>
-      </div>
-    </dialog>
-
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/landing.ts"></script>
   </body>
 </html>

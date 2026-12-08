@@ -1,0 +1,588 @@
+"""PruksaOCR — Full Python CPU ONNX Interactive Demo for Hugging Face Spaces.
+
+Runs the exact production Python engine (`aksonocr_lite.Converter`):
+  - PP-DocLayoutV4 (D2RO dual-relation reading order) & snowball-proof Rows / XY-Cut
+  - Hybrid Wired + TATR table extraction with cell recovery
+  - 5-Layer Zero-Halu Audit (CTC margins, Thai ID Mod-11, BE/CE dates, 2D table math,
+    specular glare occlusion, BOT Slip Mini-QR & PromptPay EMVCo CRC-16 via zxing-cpp)
+  - Optional mobile card/slip 4-pt rectification + chroma-safe CIE L*a*b* shadow flattening
+  - Optional Layer 5 Dual-Engine Verifier (iapp/OpenThai2.2-OCR-Text, Apache-2.0)
+"""
+from __future__ import annotations
+
+import html
+import inspect
+import json
+import os
+import sys
+import threading
+from pathlib import Path
+
+import cv2
+import gradio as gr
+import numpy as np
+from PIL import Image
+
+# Allow running directly inside the PruksaOCR repo without reinstalling
+_ROOT = Path(__file__).resolve().parent.parent
+if (_ROOT / "aksonocr_lite").is_dir() and str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from aksonocr_lite import Config, Converter
+from aksonocr_lite.audit import OpenThai22Verifier
+from aksonocr_lite.inputs import load_pages
+from aksonocr_lite.orient import rotate
+from aksonocr_lite.slip_audit import audit_slip_and_qr
+
+SAMPLES_DIR = Path(__file__).resolve().parent / "samples"
+
+PRESETS = {
+    "เอกสารทั่วไป / หลายคอลัมน์ (PP-DocLayoutV4 D²RO)": dict(
+        reading_order="layout", tables=True, mobile_preprocess=False, cell_recovery=False,
+    ),
+    "งบประมาณ / ตารางบัญชี (Rows + Wired Table + 2D Math)": dict(
+        reading_order="rows", tables=True, mobile_preprocess=False, cell_recovery=True,
+    ),
+    "สลิปโอนเงิน / ใบเสร็จ (Rows + BOT Mini-QR CRC16)": dict(
+        reading_order="rows", tables=False, mobile_preprocess=False, cell_recovery=False,
+    ),
+    "ภาพถ่ายมือถือ / บัตร (Mobile Rectify + Glare + Mod-11)": dict(
+        reading_order="rows", tables=False, mobile_preprocess=True, cell_recovery=False,
+    ),
+}
+
+_LOCK = threading.Lock()
+_CONVERTER: Converter | None = None
+_BASE_TATR = None
+_BASE_PAGE_ORI = None
+_DUAL_VERIFIER: OpenThai22Verifier | None = None
+
+
+def get_converter() -> Converter:
+    """Initialize a single shared CPU ONNX Converter (saves RAM on HF Free 16GB CPU Spaces)."""
+    global _CONVERTER, _BASE_TATR, _BASE_PAGE_ORI
+    if _CONVERTER is None:
+        cfg = Config(
+            device="cpu",
+            small_device="cpu",
+            layout_model="v4",
+            reading_order="layout",
+            tables=True,
+            table_model="wired",
+            table_cell_recovery=True,
+            rotate=True,
+            line_flip="auto",
+            audit=True,
+            audit_ink_loss=True,
+            audit_table_math=True,
+            audit_glare=True,
+            audit_slip_qr=True,
+            timings=True,
+        )
+        _CONVERTER = Converter(cfg)
+        _BASE_TATR = _CONVERTER.tatr
+        _BASE_PAGE_ORI = _CONVERTER.page_ori
+    return _CONVERTER
+
+
+def get_dual_verifier() -> OpenThai22Verifier:
+    global _DUAL_VERIFIER
+    if _DUAL_VERIFIER is None:
+        _DUAL_VERIFIER = OpenThai22Verifier()
+    return _DUAL_VERIFIER
+
+
+def _load_bgr_page(image_path: str | None, pdf_file: str | None, pdf_page_num: int) -> tuple[np.ndarray, str]:
+    """Load BGR numpy image from either uploaded image or selected page of an uploaded PDF."""
+    src = pdf_file or image_path
+    if not src:
+        raise gr.Error("กรุณาอัปโหลดรูปภาพหรือไฟล์ PDF หรือเลือกเอกสารตัวอย่างด้านล่างครับ")
+    p = Path(src)
+    if p.suffix.lower() == ".pdf":
+        page_idx = max(0, int(pdf_page_num) - 1)
+        pages = list(load_pages(str(p), dpi=150, pages=[page_idx]))
+        if not pages:
+            raise gr.Error(f"ไม่พบหน้า {pdf_page_num} ในไฟล์ PDF นี้")
+        return pages[0], f"{p.name} (หน้า {pdf_page_num})"
+    img = cv2.imread(str(p), cv2.IMREAD_COLOR)
+    if img is None:
+        pil = Image.open(str(p)).convert("RGB")
+        img = cv2.cvtColor(np.array(pil), cv2.COLOR_RGB2BGR)
+    return img, p.name
+
+
+def _draw_overlay(
+    img_bgr: np.ndarray,
+    page,
+    decoded_qrs: list[dict],
+    show_blocks: bool = False,
+) -> np.ndarray:
+    """Draw color-coded grounded polygons, optional layout blocks, and decoded Thai QR overlays."""
+    vis = img_bgr.copy()
+    h, w = vis.shape[:2]
+    thick = max(2, min(5, int(round(max(w, h) / 480))))
+    overlay = vis.copy()
+
+    if show_blocks:
+        for b in page.blocks:
+            x0, y0, x1, y1 = [int(round(v)) for v in b.bbox]
+            cv2.rectangle(overlay, (x0, y0), (x1, y1), (229, 70, 79), -1)
+            cv2.rectangle(vis, (x0, y0), (x1, y1), (229, 70, 79), thick)
+            tag = f"#{int(b.order) if b.order is not None else b.id + 1} {b.label}"
+            cv2.putText(
+                vis, tag, (x0 + 4, max(18, y0 - 6)),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.55, (229, 70, 79), 2, cv2.LINE_AA,
+            )
+
+    for ln in page.lines:
+        aud = ln.audit
+        color = (129, 185, 16)  # BGR emerald (#10b981)
+        if aud and aud.needs_review:
+            is_high = aud.risk_score >= 0.65 or any(s.severity == "high" for s in aud.spans)
+            color = (68, 68, 239) if is_high else (11, 158, 245)  # BGR red / amber
+        pts = np.asarray(ln.poly, dtype=np.int32).reshape(-1, 1, 2)
+        cv2.fillPoly(overlay, [pts], color)
+        cv2.polylines(vis, [pts], True, color, thick, cv2.LINE_AA)
+
+    # Blend subtle translucent fill over original image
+    vis = cv2.addWeighted(overlay, 0.16, vis, 0.84, 0)
+
+    # Draw crisp borders & QR badges on top
+    for ln in page.lines:
+        aud = ln.audit
+        color = (129, 185, 16)
+        if aud and aud.needs_review:
+            is_high = aud.risk_score >= 0.65 or any(s.severity == "high" for s in aud.spans)
+            color = (68, 68, 239) if is_high else (11, 158, 245)
+        pts = np.asarray(ln.poly, dtype=np.int32).reshape(-1, 1, 2)
+        cv2.polylines(vis, [pts], True, color, thick, cv2.LINE_AA)
+
+    for qr in decoded_qrs:
+        x0, y0, x1, y1 = [int(round(v)) for v in qr["bbox"]]
+        valid = bool(qr.get("parsed") and qr["parsed"].get("crc_valid"))
+        qcol = (212, 182, 6) if valid else (68, 68, 239)  # cyan / red
+        cv2.rectangle(vis, (x0, y0), (x1, y1), qcol, thick + 1)
+        lbl = "BOT QR OK (CRC16)" if (valid and qr["parsed"].get("standard") == "bot_slip_verify") else (
+            "PromptPay QR OK (CRC16)" if valid else "QR"
+        )
+        (tw, th), _ = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)
+        ty = max(th + 8, y0)
+        cv2.rectangle(vis, (x0, ty - th - 8), (x0 + tw + 12, ty), qcol, -1)
+        cv2.putText(vis, lbl, (x0 + 6, ty - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2, cv2.LINE_AA)
+
+    return cv2.cvtColor(vis, cv2.COLOR_BGR2RGB)
+
+
+def _render_status_and_audit_html(page, decoded_qrs: list[dict], source_name: str, preset_name: str) -> tuple[str, str]:
+    """Build (banner_html, full_audit_html) cleanly escaped against XSS."""
+    s = page.audit_summary or {}
+    timings = page.timings or {}
+    total_s = sum(timings.values())
+    t_parts = [f"Total {total_s:.2f}s CPU"]
+    for key in ("mobile", "rotate", "layout", "det", "ocr", "tables", "verify", "audit"):
+        if key in timings:
+            t_parts.append(f"{key} {timings[key]*1000:.0f}ms")
+    if page.rotation:
+        t_parts.append(f"หมุน {page.rotation}°")
+    if page.dewarped:
+        t_parts.append("Mobile Rectified")
+
+    timing_line = " • ".join(t_parts)
+    n_lines = s.get("total_lines", len(page.lines))
+    n_num = s.get("numeric_lines", 0)
+    n_flag = s.get("flagged_lines", 0)
+    rev_pct = s.get("review_rate_pct", 0.0)
+    n_high = s.get("high_severity_issues", 0)
+    n_issues = s.get("total_issues", len(page.audit_issues))
+    n_qr = s.get("qr_codes_decoded", len(decoded_qrs))
+    n_qr_ok = s.get("qr_codes_crc_verified", 0)
+    n_fix = s.get("suggested_fixes", 0)
+
+    if n_issues == 0 and n_flag == 0:
+        b_cls = "pk-banner pk-ok"
+        b_msg = (
+            f"✓ Zero-Halu Audit ผ่านครบทั้ง {n_lines} บรรทัด"
+            + (f" • Thai QR CRC-16 ยืนยันแล้ว ({n_qr_ok}/{n_qr})" if n_qr else "")
+        )
+    else:
+        b_cls = "pk-banner pk-warn" if n_high == 0 else "pk-banner pk-high"
+        b_msg = (
+            f"⚠ Zero-Halu Audit พบ {n_flag}/{n_lines} บรรทัดที่ต้องตรวจทาน ({rev_pct:.1f}%) "
+            f"• ความเสี่ยงสูง {n_high} จุด (ดูรายละเอียดที่แท็บ Zero-Halu Audit)"
+        )
+
+    banner_html = f"""
+    <div class="pk-meta-bar">
+      <span><strong>{html.escape(source_name)}</strong> ({page.width}×{page.height}px)</span>
+      <span class="pk-mono">{html.escape(timing_line)}</span>
+    </div>
+    <div class="{b_cls}">{html.escape(b_msg)}</div>
+    """
+
+    # Full Audit tab HTML
+    kpis = [
+        ("บรรทัดทั้งหมด", str(n_lines), ""),
+        ("บรรทัดตัวเลข", str(n_num), ""),
+        ("ต้องตรวจทาน", f"{n_flag} ({rev_pct:.1f}%)", "ok" if n_flag == 0 else "warn"),
+        ("ความเสี่ยงสูง", str(n_high), "ok" if n_high == 0 else "high"),
+    ]
+    if n_qr > 0:
+        kpis.append(("Thai QR CRC16", f"{n_qr_ok}/{n_qr} ✓", "ok" if n_qr_ok == n_qr else "high"))
+    if n_fix > 0:
+        kpis.append(("คำแนะนำปลอดภัย", str(n_fix), "ok"))
+
+    kpi_html = "".join(
+        f'<div class="pk-kpi"><div class="pk-kpi-v {cls}">{html.escape(val)}</div>'
+        f'<div class="pk-kpi-l">{html.escape(lbl)}</div></div>'
+        for lbl, val, cls in kpis
+    )
+
+    qr_cards = []
+    for qr in decoded_qrs:
+        p = qr.get("parsed")
+        if p:
+            std = "BOT Slip-Verify Mini-QR" if p.get("standard") == "bot_slip_verify" else "PromptPay EMVCo QR"
+            bank = f" ({p['bank_name']})" if p.get("bank_name") else ""
+            ok = bool(p.get("crc_valid"))
+            badge = '<span class="pk-badge ok">CRC-16 VERIFIED ✓</span>' if ok else '<span class="pk-badge high">CRC-16 INVALID</span>'
+            details = []
+            if p.get("trans_ref"):
+                details.append(f"transRef: <code>{html.escape(str(p['trans_ref']))}</code>")
+            if p.get("amount") is not None:
+                details.append(f"Amount: <code>{p['amount']:,.2f} {html.escape(str(p.get('currency') or 'THB'))}</code>")
+            qr_cards.append(
+                f'<div class="pk-card qr"><div class="pk-card-top"><strong>{html.escape(std + bank)}</strong>{badge}</div>'
+                f'<div class="pk-card-msg">{" • ".join(details)}</div></div>'
+            )
+
+    qr_section = (
+        f'<h4 class="pk-sub">การตรวจรหัส Thai QR (CRC-16/CCITT-FALSE via zxing-cpp)</h4>{"".join(qr_cards)}'
+        if qr_cards
+        else ""
+    )
+
+    if not page.audit_issues:
+        issues_html = (
+            '<div class="pk-card ok"><strong>✓ ไม่พบความผิดปกติหรือจุดเสี่ยงในหน้านี้</strong>'
+            '<div class="pk-card-msg">ทุกตัวเลข จุดทศนิยม/ลูกน้ำ รูปแบบ Mod-11 และผลรวมผ่านเกณฑ์ Zero-Halu Audit</div></div>'
+        )
+    else:
+        cards = []
+        for sp in page.audit_issues:
+            sev = sp.severity
+            bbox_s = ", ".join(str(int(round(v))) for v in sp.bbox)
+            cands_s = ""
+            if sp.candidates:
+                top_c = ", ".join(f"'{c[0]}' ({c[1]:.2f})" for c in sp.candidates[:3])
+                cands_s = f'<div class="pk-card-sub">Candidates: <code>{html.escape(top_c)}</code></div>'
+            fix_s = (
+                f'<div class="pk-fix">คำแนะนำปลอดภัย (Advisory): <code>{html.escape(str(sp.suggested_fix))}</code></div>'
+                if sp.suggested_fix
+                else ""
+            )
+            cards.append(
+                f'<div class="pk-card {html.escape(sev)}">'
+                f'<div class="pk-card-top">'
+                f'<span class="pk-badge {html.escape(sev)}">{html.escape(sev.upper())} • {html.escape(sp.kind)}</span>'
+                f'<span class="pk-mono">bbox [{bbox_s}]</span>'
+                f'</div>'
+                f'<div class="pk-card-msg">{html.escape(sp.message)}</div>'
+                f'{cands_s}{fix_s}'
+                f'</div>'
+            )
+        issues_html = "".join(cards)
+
+    audit_html = f"""
+    <div class="pk-audit-wrap">
+      <div class="pk-kpi-grid">{kpi_html}</div>
+      {qr_section}
+      <h4 class="pk-sub">รายการจุดแจ้งเตือน Zero-Halu Audit ({len(page.audit_issues)} จุด • {html.escape(preset_name)})</h4>
+      <div class="pk-stack">{issues_html}</div>
+    </div>
+    """
+    return banner_html, audit_html
+
+
+def run_ocr(
+    image_path: str | None,
+    pdf_file: str | None,
+    pdf_page_num: int,
+    preset_name: str,
+    enable_audit: bool,
+    enable_rotate: bool,
+    enable_dual_verifier: bool,
+    show_blocks: bool,
+):
+    img_bgr, src_name = _load_bgr_page(image_path, pdf_file, pdf_page_num)
+    preset = PRESETS.get(preset_name, next(iter(PRESETS.values())))
+
+    with _LOCK:
+        conv = get_converter()
+        conv.cfg.reading_order = preset["reading_order"]
+        conv.cfg.tables = preset["tables"]
+        conv.cfg.table_cell_recovery = preset["cell_recovery"]
+        conv.cfg.mobile_preprocess = preset["mobile_preprocess"]
+        conv.cfg.audit = bool(enable_audit or enable_dual_verifier)
+        conv.tatr = _BASE_TATR if preset["tables"] else None
+        conv.page_ori = _BASE_PAGE_ORI if enable_rotate else None
+        if enable_dual_verifier:
+            conv.verifier = get_dual_verifier()
+            conv._verifier_label = "OpenThai2.2"
+        else:
+            conv.verifier = None
+            conv._verifier_label = ""
+
+        page = conv.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
+
+        # Reconstruct upright display image matching page coordinates (for overlay & QR highlight)
+        disp_bgr = img_bgr
+        if preset["mobile_preprocess"]:
+            from aksonocr_lite.mobile import flatten_illumination_lab, rectify_card_or_doc
+            disp_bgr, _ = rectify_card_or_doc(disp_bgr)
+            disp_bgr, _ = flatten_illumination_lab(disp_bgr)
+        if page.rotation:
+            disp_bgr = rotate(disp_bgr, page.rotation)
+
+        decoded_qrs: list[dict] = []
+        if enable_audit and page.audit_summary.get("qr_codes_decoded", 0) > 0:
+            _, decoded_qrs = audit_slip_and_qr(
+                disp_bgr,
+                [dict(text=l.text, bbox=l.bbox, char_confidence=l.char_confidence) for l in page.lines],
+            )
+
+    overlay_rgb = _draw_overlay(disp_bgr, page, decoded_qrs, show_blocks=show_blocks)
+    banner_html, audit_html = _render_status_and_audit_html(page, decoded_qrs, src_name, preset_name)
+    md_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
+    json_text = json.dumps(page.to_dict(), ensure_ascii=False, indent=2)
+    return overlay_rgb, banner_html, md_text, audit_html, md_text, json_text
+
+
+CUSTOM_CSS = """
+.pk-hero {
+  background: linear-gradient(135deg, #064e3b 0%, #059669 60%, #0d9488 100%);
+  color: #ffffff;
+  border-radius: 14px;
+  padding: 20px 24px;
+  margin-bottom: 12px;
+}
+.pk-hero h1 { margin: 0 0 6px 0; font-size: 1.6rem; color: #ffffff; }
+.pk-hero p { margin: 0; font-size: 0.94rem; opacity: 0.94; color: #ecfdf5; }
+.pk-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.pk-pill {
+  background: rgba(255,255,255,0.16);
+  border: 1px solid rgba(255,255,255,0.28);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+.pk-meta-bar {
+  display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  font-size: 0.82rem; padding: 8px 12px; border-radius: 8px;
+  background: var(--background-fill-secondary); margin-bottom: 8px;
+}
+.pk-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.79rem; }
+.pk-banner {
+  padding: 10px 14px; border-radius: 8px; font-weight: 600; font-size: 0.88rem; margin-bottom: 10px;
+}
+.pk-banner.pk-ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+.pk-banner.pk-warn { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; }
+.pk-banner.pk-high { background: #fef2f2; color: #991b1b; border: 1px solid #fca5a5; }
+.dark .pk-banner.pk-ok { background: #064e3b; color: #a7f3d0; border-color: #059669; }
+.dark .pk-banner.pk-warn { background: #451a03; color: #fde68a; border-color: #d97706; }
+.dark .pk-banner.pk-high { background: #450a0a; color: #fecaca; border-color: #dc2626; }
+.pk-kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; margin-bottom: 14px;
+}
+.pk-kpi {
+  padding: 10px 12px; border-radius: 8px; background: var(--background-fill-secondary);
+  border: 1px solid var(--border-color-primary);
+}
+.pk-kpi-v { font-family: ui-monospace, monospace; font-size: 1.2rem; font-weight: 700; }
+.pk-kpi-v.ok { color: #059669; }
+.pk-kpi-v.warn { color: #d97706; }
+.pk-kpi-v.high { color: #dc2626; }
+.pk-kpi-l { font-size: 0.78rem; opacity: 0.8; }
+.pk-sub { margin: 12px 0 8px; font-size: 0.92rem; font-weight: 700; }
+.pk-stack { display: flex; flex-direction: column; gap: 8px; }
+.pk-card {
+  padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color-primary);
+  border-left: 4px solid #64748b; background: var(--background-fill-primary);
+}
+.pk-card.high { border-left-color: #ef4444; }
+.pk-card.medium { border-left-color: #f59e0b; }
+.pk-card.low { border-left-color: #94a3b8; }
+.pk-card.ok { border-left-color: #10b981; }
+.pk-card.qr { border-left-color: #06b6d4; }
+.pk-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.pk-badge {
+  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+  font-family: ui-monospace, monospace;
+}
+.pk-badge.high { background: #fee2e2; color: #b91c1c; }
+.pk-badge.medium { background: #fef3c7; color: #b45309; }
+.pk-badge.low { background: #f1f5f9; color: #475569; }
+.pk-badge.ok { background: #d1fae5; color: #065f46; }
+.pk-card-msg { font-size: 0.88rem; }
+.pk-card-sub { font-size: 0.8rem; opacity: 0.85; margin-top: 3px; }
+.pk-fix {
+  display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 6px;
+  background: #ecfdf5; color: #065f46; font-size: 0.82rem; font-weight: 600;
+}
+.pk-md-box table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 0.9rem; }
+.pk-md-box th, .pk-md-box td { border: 1px solid var(--border-color-primary); padding: 6px 10px; }
+.pk-md-box th { background: var(--background-fill-secondary); font-weight: 700; }
+"""
+
+
+def build_demo() -> gr.Blocks:
+    with gr.Blocks(title="PruksaOCR — Verifiable, Zero-Hallucination Thai OCR (CPU ONNX)") as demo:
+        gr.HTML(
+            """
+            <div class="pk-hero">
+              <h1>🌿 PruksaOCR — Verifiable, Zero-Hallucination Thai Document OCR</h1>
+              <p>
+                เอนจิน Python CPU ONNX ตัวจริงจาก <strong>Genius-Tree</strong> (ต่อยอดจาก AksonOCR-Lite + PP-DocLayoutV4, Apache-2.0)
+                — อ่านเอกสารไทย ตารางบัญชี สลิปโอนเงิน และบัตรอย่างแม่นยำ <strong>ไม่หลอนตัวเลข (Zero Hallucination)</strong> พร้อมตรวจ 5 ชั้น
+              </p>
+              <div class="pk-pills">
+                <span class="pk-pill">🏆 87.45% OpenThaiOCR-Bench (#1 CPU OCR)</span>
+                <span class="pk-pill">📊 #1 Budget PDFs (78.31%)</span>
+                <span class="pk-pill">⚡ 1.24 s/page บน CPU</span>
+                <span class="pk-pill">🛡️ 5-Layer Zero-Halu Audit + BOT Mini-QR CRC16</span>
+                <span class="pk-pill">Apache-2.0 Open Source</span>
+              </div>
+            </div>
+            """
+        )
+
+        with gr.Row():
+            with gr.Column(scale=5):
+                with gr.Tabs():
+                    with gr.Tab("🖼️ รูปภาพ"):
+                        img_in = gr.Image(
+                            type="filepath",
+                            label="วางรูปภาพ ลากมาวาง หรือถ่ายภาพเอกสาร",
+                            height=320,
+                        )
+                    with gr.Tab("📄 ไฟล์ PDF"):
+                        pdf_in = gr.File(
+                            file_types=[".pdf"],
+                            type="filepath",
+                            label="เลือกไฟล์ PDF",
+                        )
+                        pdf_page = gr.Number(
+                            value=1,
+                            minimum=1,
+                            precision=0,
+                            label="เลือกหมายเลขหน้า PDF (เริ่มจาก 1)",
+                        )
+
+                preset_in = gr.Radio(
+                    choices=list(PRESETS.keys()),
+                    value="งบประมาณ / ตารางบัญชี (Rows + Wired Table + 2D Math)",
+                    label="เลือกโหมดให้เหมาะกับประเภทเอกสาร",
+                )
+
+                with gr.Row():
+                    audit_in = gr.Checkbox(value=True, label="Zero-Halu Audit (5 Layers)")
+                    rotate_in = gr.Checkbox(value=True, label="หมุนหน้าอัตโนมัติ (0/90/180/270°)")
+                with gr.Row():
+                    blocks_in = gr.Checkbox(value=False, label="แสดงกรอบลำดับ Layout (#1, #2...)")
+                    dual_in = gr.Checkbox(
+                        value=False,
+                        label="Dual-Verifier (OpenThai2.2 ตรวจซ้ำตัวเลข)",
+                    )
+
+                run_btn = gr.Button("🌿 อ่านเอกสาร (Run PruksaOCR)", variant="primary", size="lg")
+
+                # 3 clean, zero-PII synthetic Thai examples
+                examples_data = [
+                    [
+                        str(SAMPLES_DIR / "invoice.png"),
+                        None,
+                        1,
+                        "งบประมาณ / ตารางบัญชี (Rows + Wired Table + 2D Math)",
+                        True,
+                        True,
+                        False,
+                        False,
+                    ],
+                    [
+                        str(SAMPLES_DIR / "slip_qr.png"),
+                        None,
+                        1,
+                        "สลิปโอนเงิน / ใบเสร็จ (Rows + BOT Mini-QR CRC16)",
+                        True,
+                        True,
+                        False,
+                        False,
+                    ],
+                    [
+                        str(SAMPLES_DIR / "multicolumn.png"),
+                        None,
+                        1,
+                        "เอกสารทั่วไป / หลายคอลัมน์ (PP-DocLayoutV4 D²RO)",
+                        True,
+                        True,
+                        False,
+                        True,
+                    ],
+                ]
+                gr.Examples(
+                    examples=examples_data,
+                    inputs=[img_in, pdf_in, pdf_page, preset_in, audit_in, rotate_in, dual_in, blocks_in],
+                    label="ลองกดทดสอบทันที (เอกสารสังเคราะห์ ไม่มีข้อมูลส่วนบุคคล)",
+                    cache_examples=False,
+                )
+
+            with gr.Column(scale=7):
+                banner_out = gr.HTML()
+                with gr.Tabs():
+                    with gr.Tab("🖼️ กรอบพิกัด"):
+                        overlay_out = gr.Image(
+                            type="numpy",
+                            label="เขียว = มั่นใจสูง • ส้ม = ควรตรวจทาน • แดง = เสี่ยงสูง • ฟ้า = Thai QR (CRC-16)",
+                            height=520,
+                        )
+                    with gr.Tab("📝 ข้อความ & ตาราง"):
+                        md_preview_out = gr.Markdown(elem_classes=["pk-md-box"])
+                    with gr.Tab("🛡️ Zero-Halu Audit"):
+                        audit_out = gr.HTML()
+                    with gr.Tab("📋 Markdown"):
+                        raw_md_out = gr.Code(language="markdown", label="คัดลอก Markdown")
+                    with gr.Tab("{ } JSON"):
+                        json_out = gr.Code(language="json", label="โครงสร้าง JSON (bbox + audit_issues)")
+
+        run_btn.click(
+            fn=run_ocr,
+            inputs=[img_in, pdf_in, pdf_page, preset_in, audit_in, rotate_in, dual_in, blocks_in],
+            outputs=[overlay_out, banner_out, md_preview_out, audit_out, raw_md_out, json_out],
+        )
+
+        gr.Markdown(
+            """
+            ---
+            **PruksaOCR (Apache-2.0)** โดย [Genius-Tree](https://github.com/Genius-Tree/PruksaOCR) •
+            [Benchmarks (87.45%)](https://github.com/Genius-Tree/PruksaOCR/blob/main/BENCHMARKS.md) •
+            [โหมด Offline WebAssembly (ไม่ส่งไฟล์ออกจากเครื่อง)](https://genius-tree.github.io/PruksaOCR/wasm.html)
+            """
+        )
+    return demo
+
+
+demo = build_demo()
+
+if __name__ == "__main__":
+    launch_sig = inspect.signature(demo.launch).parameters
+    kw = dict(
+        server_name="0.0.0.0" if os.getenv("SPACE_ID") else "127.0.0.1",
+        server_port=int(os.getenv("PORT", "7860")),
+        ssr_mode=False,
+    )
+    if "theme" in launch_sig:
+        kw["theme"] = gr.themes.Soft(primary_hue="emerald", neutral_hue="slate")
+    if "css" in launch_sig:
+        kw["css"] = CUSTOM_CSS
+    demo.launch(**kw)
