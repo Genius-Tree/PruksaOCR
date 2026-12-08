@@ -38,11 +38,16 @@ from aksonocr_lite.models import session as ort_session
 from aksonocr_lite.orient import rotate
 from aksonocr_lite.pipeline import _sort_lines_rows_only
 from aksonocr_lite.slip_audit import audit_slip_and_qr
+from aksonocr_lite.vlm import VLMConfig, VLMConverter
 
 SAMPLES_DIR = Path(__file__).resolve().parent / "samples"
 THERMAL_REC_PATH = os.getenv("PRUKSAOCR_THERMAL_REC", "/cache/rec_thermal.onnx")
+VLM_URL = os.getenv("PRUKSAOCR_VLM_URL", "").strip()
+VLM_MODEL = os.getenv("PRUKSAOCR_VLM_MODEL", "typhoon-ocr2-2b").strip()
+VLM_API_KEY = os.getenv("PRUKSAOCR_VLM_API_KEY", "local").strip()
 REC_MODEL_THERMAL = "🔥 Thermal-Tuned rec.onnx (ข้อ 1: ปรับจูนฟอนต์สลิป/POS 4.5MB)"
 REC_MODEL_STOCK = "📦 Stock rec.onnx (AksonOCR-Lite เดิม 4.5MB)"
+REC_MODEL_VLM = f"🚀 PruksaOCR-VLM ({VLM_MODEL} Apache-2.0 + Zero-Halu Audit)"
 
 PRESETS = {
     "เอกสารทั่วไป / หลายคอลัมน์ (PP-DocLayoutV4 D²RO)": dict(
@@ -65,12 +70,27 @@ _BASE_TATR = None
 _BASE_PAGE_ORI = None
 _STOCK_REC_SESS = None
 _THERMAL_REC_SESS = None
+_VLM_CONVERTER: VLMConverter | None = None
 _DUAL_VERIFIER: OpenThai22Verifier | None = None
 _THAI_RESCORER: Rescorer | None = None
 
 
 def _has_thermal_rec() -> bool:
     return bool(THERMAL_REC_PATH) and Path(THERMAL_REC_PATH).is_file()
+
+
+def _has_vlm() -> bool:
+    return bool(VLM_URL)
+
+
+def get_vlm_converter() -> VLMConverter:
+    global _VLM_CONVERTER
+    if _VLM_CONVERTER is None:
+        _VLM_CONVERTER = VLMConverter(
+            VLMConfig(base_url=VLM_URL, model=VLM_MODEL, api_key=VLM_API_KEY),
+            page_ori=_BASE_PAGE_ORI,
+        )
+    return _VLM_CONVERTER
 
 
 def get_thermal_rec_session():
@@ -536,49 +556,86 @@ def run_ocr(
     preset = PRESETS.get(preset_name, next(iter(PRESETS.values())))
 
     with _LOCK:
-        conv = get_converter()
-        # Switch 4.5MB recognizer ONNX weights seamlessly for live A/B testing (Track 1)
-        if rec_model_choice == REC_MODEL_THERMAL and _has_thermal_rec():
-            conv.rec.sess = get_thermal_rec_session()
+        if rec_model_choice == REC_MODEL_VLM and _has_vlm():
+            vlm_conv = get_vlm_converter()
+            vlm_conv.cfg.rotate = bool(enable_rotate)
+            vlm_conv.cfg.mobile_preprocess = bool(preset["mobile_preprocess"])
+            vlm_conv.cfg.audit = bool(enable_audit)
+            vlm_conv.cfg.audit_table_math = bool(enable_audit)
+            vlm_conv.cfg.audit_glare = bool(enable_audit)
+            vlm_conv.cfg.audit_slip_qr = bool(enable_audit)
+            cpu_ref = None
+            if enable_dual_verifier:
+                c_cpu = get_converter()
+                c_cpu.cfg.rotate = bool(enable_rotate)
+                c_cpu.cfg.mobile_preprocess = bool(preset["mobile_preprocess"])
+                c_cpu.cfg.tables = False
+                c_cpu.cfg.audit = False
+                c_cpu.tatr = None
+                c_cpu.page_ori = _BASE_PAGE_ORI if enable_rotate else None
+                cpu_ref = c_cpu.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
+            page = vlm_conv.convert_image(img_bgr, page_num=max(1, int(pdf_page_num)), cpu_ref_page=cpu_ref)
+
+            disp_bgr = img_bgr
+            if preset["mobile_preprocess"]:
+                from aksonocr_lite.mobile import rectify_card_or_doc
+                disp_bgr, _ = rectify_card_or_doc(disp_bgr)
+            if page.rotation:
+                disp_bgr = rotate(disp_bgr, page.rotation)
+
+            decoded_qrs = []
+            if enable_audit and page.audit_summary.get("qr_codes_decoded", 0) > 0:
+                _, decoded_qrs = audit_slip_and_qr(
+                    disp_bgr,
+                    [dict(text=l.text, bbox=l.bbox, char_confidence=l.char_confidence) for l in page.lines],
+                )
         else:
-            conv.rec.sess = _STOCK_REC_SESS
-        conv.cfg.reading_order = preset["reading_order"]
-        conv.cfg.tables = preset["tables"]
-        conv.cfg.table_cell_recovery = preset["cell_recovery"]
-        conv.cfg.mobile_preprocess = preset["mobile_preprocess"]
-        conv.cfg.audit = bool(enable_audit or enable_dual_verifier)
-        conv.tatr = _BASE_TATR if preset["tables"] else None
-        conv.page_ori = _BASE_PAGE_ORI if enable_rotate else None
-        conv.rec.rescorer = get_thai_rescorer(conv.rec.chars) if enable_thai_lm else None
-        if enable_dual_verifier:
-            conv.verifier = get_dual_verifier()
-            conv._verifier_label = "OpenThai2.2"
-        else:
-            conv.verifier = None
-            conv._verifier_label = ""
+            conv = get_converter()
+            # Switch 4.5MB recognizer ONNX weights seamlessly for live A/B testing (Track 1)
+            if rec_model_choice == REC_MODEL_THERMAL and _has_thermal_rec():
+                conv.rec.sess = get_thermal_rec_session()
+            else:
+                conv.rec.sess = _STOCK_REC_SESS
+            conv.cfg.reading_order = preset["reading_order"]
+            conv.cfg.tables = preset["tables"]
+            conv.cfg.table_cell_recovery = preset["cell_recovery"]
+            conv.cfg.mobile_preprocess = preset["mobile_preprocess"]
+            conv.cfg.audit = bool(enable_audit or enable_dual_verifier)
+            conv.tatr = _BASE_TATR if preset["tables"] else None
+            conv.page_ori = _BASE_PAGE_ORI if enable_rotate else None
+            conv.rec.rescorer = get_thai_rescorer(conv.rec.chars) if enable_thai_lm else None
+            if enable_dual_verifier:
+                conv.verifier = get_dual_verifier()
+                conv._verifier_label = "OpenThai2.2"
+            else:
+                conv.verifier = None
+                conv._verifier_label = ""
 
-        page = conv.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
+            page = conv.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
 
-        # Reconstruct upright display image matching page coordinates (for overlay & QR highlight)
-        disp_bgr = img_bgr
-        if preset["mobile_preprocess"]:
-            from aksonocr_lite.mobile import flatten_illumination_lab, rectify_card_or_doc
-            disp_bgr, _ = rectify_card_or_doc(disp_bgr)
-            disp_bgr, _ = flatten_illumination_lab(disp_bgr)
-        if page.rotation:
-            disp_bgr = rotate(disp_bgr, page.rotation)
+            # Reconstruct upright display image matching page coordinates (for overlay & QR highlight)
+            disp_bgr = img_bgr
+            if preset["mobile_preprocess"]:
+                from aksonocr_lite.mobile import flatten_illumination_lab, rectify_card_or_doc
+                disp_bgr, _ = rectify_card_or_doc(disp_bgr)
+                disp_bgr, _ = flatten_illumination_lab(disp_bgr)
+            if page.rotation:
+                disp_bgr = rotate(disp_bgr, page.rotation)
 
-        decoded_qrs: list[dict] = []
-        if enable_audit and page.audit_summary.get("qr_codes_decoded", 0) > 0:
-            _, decoded_qrs = audit_slip_and_qr(
-                disp_bgr,
-                [dict(text=l.text, bbox=l.bbox, char_confidence=l.char_confidence) for l in page.lines],
-            )
+            decoded_qrs: list[dict] = []
+            if enable_audit and page.audit_summary.get("qr_codes_decoded", 0) > 0:
+                _, decoded_qrs = audit_slip_and_qr(
+                    disp_bgr,
+                    [dict(text=l.text, bbox=l.bbox, char_confidence=l.char_confidence) for l in page.lines],
+                )
 
     overlay_rgb = _draw_overlay(disp_bgr, page, decoded_qrs, show_blocks=show_blocks)
     banner_html, audit_html = _render_status_and_audit_html(page, decoded_qrs, src_name, preset_name)
     has_formal_table = "<table" in (page.markdown or "").lower()
-    if preset["reading_order"] == "rows" and not has_formal_table:
+    if rec_model_choice == REC_MODEL_VLM and _has_vlm():
+        raw_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
+        md_preview = _format_markdown_preview(raw_text)
+    elif preset["reading_order"] == "rows" and not has_formal_table:
         md_preview, raw_text = _format_receipt_rows(page.lines, page.width, page.height)
     else:
         raw_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
@@ -715,11 +772,16 @@ def build_demo() -> gr.Blocks:
                     label="เลือกโหมดให้เหมาะกับประเภทเอกสาร",
                 )
 
-                rec_choices = [REC_MODEL_THERMAL, REC_MODEL_STOCK] if _has_thermal_rec() else [REC_MODEL_STOCK]
+                rec_choices = []
+                if _has_vlm():
+                    rec_choices.append(REC_MODEL_VLM)
+                if _has_thermal_rec():
+                    rec_choices.append(REC_MODEL_THERMAL)
+                rec_choices.append(REC_MODEL_STOCK)
                 rec_model_in = gr.Radio(
                     choices=rec_choices,
                     value=rec_choices[0],
-                    label="เลือกโมเดล Recognizer (เทียบ A/B ข้อ 1 ได้ทันที)",
+                    label="เลือกเอนจิน OCR (เทียบ A/B ได้ทันที: VLM vs Thermal CPU vs Stock)",
                 )
 
                 with gr.Row():
