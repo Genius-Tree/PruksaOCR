@@ -94,7 +94,7 @@ Instead of silently guessing when OCR is uncertain, `--audit` pinpoints the exac
 
 ### 3. Hybrid Tables & Mobile Preprocessing
 - **Hybrid Table Structure (`--table-model`):** Choose `tatr` (default), `wired` (pixel-exact OpenCV wired grid → TATR fallback), or Apache-2.0 `PP-TableMagic` (`slanet_plus`, `slanet_det`, `slanext`) with `--cell-recovery` (recovers missed `-` / `0` / short numbers in empty cells) and bar/pie chart disambiguation.
-- **Dash Cells:** A lone `-` that the detector boxed inside a table but the recognizer left blank (or guessed a glyph for at `p < 0.5`) is read from its shape; a mark that is not a dash stays unread and is reported by `--audit` rather than shown as a guess. This is always on. `--cell-recovery` goes further and searches every empty cell for ink the detector missed.
+- **Dash Cells:** A lone `-` that the detector boxed inside a table but the recognizer left blank (or guessed a glyph for at `p < 0.5`) is read from its shape (one short, solid, horizontal bar); any other mark is left as it was read. This is always on. `--cell-recovery` goes further and searches every empty cell for ink the detector missed.
 - **Text Inside Pictures (`--figure-text`):** `keep` (default) emits it, which suits slides, screenshots and infographics. `confident` emits it only when it reads like print, and `drop` never does — use one of these when pages carry product or site photographs, whose packaging and signage otherwise come out as noise.
 - **Mobile Photo Rectification (`--mobile-preprocess`):** 4-point card/slip perspective rectification + chroma-preserving CIE L\*a\*b\* shadow flattening that keeps colored ink on Thai ID cards and pastel bank slips crisp.
 
