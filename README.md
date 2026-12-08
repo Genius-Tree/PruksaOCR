@@ -84,16 +84,18 @@ With `--reading-order rows`, PruksaOCR leads the entire 37-model leaderboard on 
 
 ### 2. Verifiable 5-Layer Zero-Halu Audit Engine (`--audit`)
 Instead of silently guessing when OCR is uncertain, `--audit` pinpoints the exact pixel `bbox`, severity (`high` / `medium` / `low`), reason, and safe `suggested_fix` so humans or downstream validators only review ~8–10% of flagged lines:
-1. **Token-Level CTC Margins:** Catches numeric confusions (`5↔6`, `0↔8`, `.↔,`) and near-dropped decimals (`blank_dotcomma_drop`).
+1. **Token-Level CTC Margins:** Catches numeric confusions (`5↔6`, `0↔8`, `.↔,`) and near-dropped decimals (`blank_dotcomma_drop`). A `.`/`,` whose only rival would make the figure malformed (`160,861.42` against `160,861,42`) is not flagged; `1,234` against `1.234` still is.
 2. **Deterministic Thai Syntax & Checksums:** Flags malformed commas/decimals (`12,34`), invalid 13-digit Thai National ID / Tax ID Mod-11 checksums (`invalid_thai_id_checksum`), and bilingual BE/CE date mismatches (`date_be_ce_mismatch`).
 3. **Ink-Loss & Specular Glare Detection:** Flags un-boxed dark ink clusters (`ink_loss`), empty detections (`empty_recognition`), and flash/hologram glare occluding glossy ID cards (`glare_occlusion`).
 4. **2D Table Math & Cryptographic BOT Mini-QR Verification:**
-   - Cross-checks financial table column/row totals, 7% VAT, `qty × price`, and multi-page table carry-over (`table_math_mismatch`).
+   - Cross-checks financial table column/row totals, 7% VAT, `qty × price`, and multi-page table carry-over (`table_math_mismatch`). A sum is only held against a printed total once it is established: every figure in it was read, and a derived column (`ร้อยละ`, `เฉลี่ย`) has been shown to add up elsewhere in the table. When a row identity (`คงเหลือ = งบประมาณ − ค่าใช้จ่าย`) pins the fault to one cell, that cell is reported (`table_cell_math_triangulated`); if it was read without doubt the message says the printed figures themselves disagree and its text is left alone.
    - Decodes **BOT Slip-Verify Mini-QR** & **PromptPay EMVCo QR (CRC16)** on Thai mobile bank slips to cross-verify `transRef`, sending bank, and date (`slip_qr_ref_mismatch` — detects both OCR errors and tampered slips).
 5. **Optional Dual-Engine Verifier (`--verifier`):** Cross-checks numeric lines with a second Apache-2.0 engine (`openthai22`, `akson_num_h64`, or `triple`) and supports audited opt-in `--numeric-rescue`.
 
 ### 3. Hybrid Tables & Mobile Preprocessing
 - **Hybrid Table Structure (`--table-model`):** Choose `tatr` (default), `wired` (pixel-exact OpenCV wired grid → TATR fallback), or Apache-2.0 `PP-TableMagic` (`slanet_plus`, `slanet_det`, `slanext`) with `--cell-recovery` (recovers missed `-` / `0` / short numbers in empty cells) and bar/pie chart disambiguation.
+- **Dash Cells:** A lone `-` that the detector boxed inside a table but the recognizer left blank (or guessed a glyph for at `p < 0.5`) is read from its shape (one short, solid, horizontal bar); any other mark is left as it was read. This is always on. `--cell-recovery` goes further and searches every empty cell for ink the detector missed.
+- **Text Inside Pictures (`--figure-text`):** `keep` (default) emits it, which suits slides, screenshots and infographics. `confident` emits it only when it reads like print, and `drop` never does — use one of these when pages carry product or site photographs, whose packaging and signage otherwise come out as noise.
 - **Mobile Photo Rectification (`--mobile-preprocess`):** 4-point card/slip perspective rectification + chroma-preserving CIE L\*a\*b\* shadow flattening that keeps colored ink on Thai ID cards and pastel bank slips crisp.
 
 ---
@@ -131,6 +133,8 @@ conv = aksonocr_lite.load(
     layout_model="v4",       # "v4" (PP-DocLayoutV4 D2RO, default) | "v3"
     reading_order="layout",  # "layout" | "rows" | "xycut"
     table_model="wired",     # "tatr" | "wired" | "slanext" | "slanet_det"
+    table_cell_recovery=True,  # CLI: --cell-recovery (re-read empty table cells that hold ink)
+    figure_text="confident", # "keep" (default) | "confident" | "drop": text found inside pictures
     audit=True,              # 5-layer zero-halu audit telemetry
 )
 
@@ -140,6 +144,11 @@ for page in conv.convert("financial_report.pdf"):
     for issue in page.audit_issues:
         print(issue.severity, issue.kind, issue.bbox, issue.message)
 ```
+
+Keyword arguments are the fields of `aksonocr_lite.Config`. Most CLI flags share the field's name; the ones that
+do not are `--cell-recovery` → `table_cell_recovery` (`cell_recovery=True` is accepted as well), `--no-rotate` →
+`rotate=False`, `--no-tables` → `tables=False` and `--line-flip on|off|auto` → `line_flip=True|False|"auto"`.
+A name `load()` does not know raises `TypeError` naming the closest field.
 
 ---
 

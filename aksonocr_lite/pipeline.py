@@ -28,7 +28,7 @@ from .mobile import detect_glare_occlusion, flatten_illumination_lab, rectify_ca
 from .orient import LineOrientation, PageOrientation, rotate
 from .rec import Recognizer
 from .slip_audit import audit_slip_and_qr
-from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, grid_to_html, is_likely_chart_crop
+from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, grid_to_html, is_dash_ink, is_likely_chart_crop
 
 HEADING_LABELS = {"doc_title", "paragraph_title"}
 TABLE_LABELS = {"table"}
@@ -73,6 +73,14 @@ class Config:
     row_overlap: float = 0.3             # y-overlap (fraction of the shorter block) to count as the same row
     keep_short_captions: bool = False    # emit a figure's text even when it is a single short line. Off keeps
                                          # 1.0.0 behaviour, which discards it silently.
+    figure_text: str = "keep"            # keep | confident | drop: text the detector finds inside a picture.
+                                         # keep: emit it (a picture holding 3+ lines is treated as a text block);
+                                         #   right for slides, screenshots and infographics, but a product photo
+                                         #   contributes whatever could be made of its packaging.
+                                         # confident: emit it only when it reads like print (median line confidence
+                                         #   >= figure_text_min_conf); otherwise the picture is just <figure>.
+                                         # drop: pictures never contribute text; captions outside them still do.
+    figure_text_min_conf: float = 0.90   # per-line char_confidence a picture's text must reach under "confident"
     lm_path: str | None = None           # character n-gram model (see lm.py). None: plain greedy decode (1.0.0).
                                          # With a model, uncertain Thai clusters are re-read against it; digits,
                                          # Latin and punctuation are never changed.
@@ -95,10 +103,33 @@ class Config:
     extra: dict = field(default_factory=dict)
 
 
+# Options the CLI spells differently from the Config field (`--cell-recovery`)
+_CONFIG_ALIASES = {"cell_recovery": "table_cell_recovery"}
+
+
+def config_from_kwargs(**kw) -> Config:
+    """Config(**kw) that accepts the CLI's spelling of an option and, for a name it does not know, says which
+    field was probably meant instead of the dataclass's bare "unexpected keyword argument"."""
+    kw = {_CONFIG_ALIASES.get(k, k): v for k, v in kw.items()}
+    fields = Config.__dataclass_fields__
+    unknown = [k for k in kw if k not in fields]
+    if unknown:
+        import difflib
+
+        named = []
+        for k in unknown:
+            near = difflib.get_close_matches(k, fields, n=1, cutoff=0.6)
+            named.append(repr(k) + (f" (did you mean {near[0]!r}?)" if near else ""))
+        raise TypeError("unknown Config option: " + ", ".join(named))
+    return Config(**kw)
+
+
 class Converter:
     def __init__(self, config: Config | None = None, **kw):
-        self.cfg = config or Config(**kw)
+        self.cfg = config or config_from_kwargs(**kw)
         c = self.cfg
+        if c.figure_text not in ("keep", "confident", "drop"):
+            raise ValueError(f"unsupported figure_text: {c.figure_text!r} (expected 'keep', 'confident' or 'drop')")
         self.layout = LayoutDetector(c.device, threshold=c.layout_threshold, model=c.layout_model)
         self.det = TextDetector(c.device, limit_side_len=c.det_limit_side_len, thresh=c.det_thresh,
                                 box_thresh=c.det_box_thresh, unclip_ratio=c.det_unclip_ratio)
@@ -247,7 +278,7 @@ class Converter:
             tick("det")
 
             e_drops: list[dict] = []
-            lns = self._recognize_quads(page_img, q_all, keep_crops=keep_crops, empty_drops=e_drops if audit_on else None)
+            lns = self._recognize_quads(page_img, q_all, keep_crops=keep_crops, empty_drops=e_drops)
             tick("ocr")
             return blks, lns, e_drops
 
@@ -273,6 +304,7 @@ class Converter:
                     b["label"] = "chart"
 
         tables = [b for b in blocks if b["label"] in TABLE_LABELS] if self.tatr is not None else []
+        lines, empty_drops = recover_table_dashes(img, lines, empty_drops, tables, keep_crops=keep_crops)
         rest = [b for b in blocks if b not in tables]
         table_lines = {id(b): [] for b in tables}
         free = []
@@ -344,7 +376,7 @@ class Converter:
             rest.extend(orphan_blocks)
             blocks.extend(orphan_blocks)
             fill_missing_order_dicts(blocks)
-        promote_text_rich_figures(rest, lines, w * h)
+        promote_text_rich_figures(rest, lines, w * h, mode=self.cfg.figure_text, min_conf=self.cfg.figure_text_min_conf)
         for b in rest:
             b["_lines"] = sort_block_lines(b["_lines"], lines, split_columns=(b["label"] not in TABLE_LABELS))
 
@@ -359,7 +391,8 @@ class Converter:
         for k, b in enumerate(seq):
             idx = sort_block_lines(b.get("_lines", []), lines, split_columns=(b["label"] not in TABLE_LABELS))
             b["_lines"] = idx
-            text = "\n".join(lines[i]["text"] for i in idx if lines[i]["text"])
+            # A muted picture keeps its lines (boxes stay in `line_ids`) but contributes no text
+            text = "" if b.get("_mute_text") else "\n".join(lines[i]["text"] for i in idx if lines[i]["text"])
             md_part = block_markdown(b, text, len(idx), self.cfg.keep_short_captions)
             if md_part:
                 md.append(md_part)
@@ -373,11 +406,15 @@ class Converter:
         audit_summary: dict = {}
         if audit_on:
             line_to_block = {li: b.id for b in out_blocks for li in b.line_ids}
+            # Lines inside a muted picture are not in the output: nothing there for a reviewer to check
+            muted = {li for b in seq if b.get("_mute_text") for li in b.get("_lines", [])}
             for i, l in enumerate(lines):
                 a: schema.LineAudit = l["_audit"]
                 bid = line_to_block.get(i)
                 for sp in a.spans:
                     sp.block_id = bid
+                if i in muted:
+                    continue
                 if a.needs_review:
                     if a.spans:
                         audit_issues.extend(a.spans)
@@ -463,10 +500,11 @@ class Converter:
                 slip_issues, decoded_qrs = audit_slip_and_qr(img, lines, blocks=seq)
                 audit_issues.extend(slip_issues)
             audit_issues.sort(key=lambda s: (_SEV_RANK.get(s.severity, 9), s.bbox[1], s.bbox[0]))
-            n_lines = len(lines)
-            n_num = sum(1 for l in lines if l["_audit"].has_numeric)
-            n_flag = sum(1 for l in lines if l["_audit"].needs_review)
-            n_flag_num = sum(1 for l in lines if l["_audit"].needs_review and l["_audit"].has_numeric)
+            emitted = [l for i, l in enumerate(lines) if i not in muted]
+            n_lines = len(emitted)
+            n_num = sum(1 for l in emitted if l["_audit"].has_numeric)
+            n_flag = sum(1 for l in emitted if l["_audit"].needs_review)
+            n_flag_num = sum(1 for l in emitted if l["_audit"].needs_review and l["_audit"].has_numeric)
             n_ver = sum(1 for l in lines if l["_audit"].verifier_text is not None)
             n_dis = sum(1 for l in lines if l["_audit"].verifier_agrees_num is False)
             audit_summary = {
@@ -883,12 +921,23 @@ def assign_lines(lines, idxs, regions, create_orphan_blocks: bool = False) -> li
     return new_blocks
 
 
-def promote_text_rich_figures(blocks, lines, page_area):
-    """Slides and screenshots are often labelled `image`: keep their text by relabelling text-rich ones."""
+def promote_text_rich_figures(blocks, lines, page_area, mode: str = "keep", min_conf: float = 0.90):
+    """Slides and screenshots are often labelled `image`: keep their text by relabelling text-rich ones.
+
+    `mode` is `Config.figure_text`. A photograph is labelled `image` too, and what the recognizer makes of the
+    packaging or signage in it is not the document's text: under "drop", or under "confident" when the lines
+    inside do not read like print, the picture is muted (`_mute_text`) and stays a bare <figure>.
+    """
     for b in blocks:
-        if b["label"] not in FIGURE_LABELS or b["label"] == "chart":
+        if b["label"] not in FIGURE_LABELS:
             continue
         idx = b.get("_lines", [])
+        if mode != "keep" and idx:
+            if mode == "drop" or statistics.median(lines[i]["char_confidence"] for i in idx) < min_conf:
+                b["_mute_text"] = True
+                continue
+        if b["label"] == "chart":
+            continue
         text = "\n".join(lines[i]["text"] for i in idx).strip()
         if len(idx) >= 3 or len(text) >= 50 or (_area(b["bbox"]) >= 0.18 * page_area and idx and len(text) >= 15):
             b["label"] = "text"
@@ -1044,6 +1093,70 @@ def pad_small_crops(crops: list[np.ndarray], bboxes: list[list[float]]) -> list[
         else:
             out.append(crop)
     return out
+
+
+_DASH_CHARS = frozenset("-–—")
+_UNREAD_MARK_CONF = 0.5   # a lone glyph the recognizer itself rates below even odds is not a reading
+
+
+def recover_table_dashes(img, lines, empty_drops, tables, keep_crops: bool = False):
+    """Read the lone dashes the detector boxed inside a table but the recognizer could not.
+
+    '-' is how Thai financial tables print "nothing here", and it is the one cell the recognizer fails on: a
+    dash alone in a box comes back blank, or as a stray '1' / '■' at p < 0.4. A box that is tiny against the
+    page's line height, sits inside a table, was read as nothing or as one glyph below even odds, and whose ink
+    is a single solid horizontal bar becomes '-'. Every other box is returned exactly as it came in.
+    Returns (lines, empty_drops) with the recovered dashes moved into `lines`.
+    """
+    if not tables or (not empty_drops and not lines):
+        return lines, empty_drops
+    heights = [max(1.0, l["bbox"][3] - l["bbox"][1]) for l in lines]
+    if len(heights) < 3:
+        return lines, empty_drops
+    med_h = statistics.median(heights)
+    H, W = img.shape[:2]
+
+    def tiny_in_table(b):
+        return (b[3] - b[1]) < 0.65 * med_h and (b[2] - b[0]) < 0.85 * med_h and any(_inside(_center(b), t["bbox"]) for t in tables)
+
+    # The detector sometimes boxes a dash edge to edge; look a little wider so the whole mark and the white
+    # around it are in view. Any neighbouring ink that comes into view makes the shape test refuse.
+    pad = max(2, int(round(0.12 * med_h)))
+
+    def dash_line(item):
+        x0, y0 = max(0, int(item["bbox"][0]) - pad), max(0, int(item["bbox"][1]) - pad)
+        x1, y1 = min(W, int(round(item["bbox"][2])) + pad), min(H, int(round(item["bbox"][3])) + pad)
+        if x1 <= x0 or y1 <= y0 or not is_dash_ink(img[y0:y1, x0:x1], med_h):
+            return None
+        entry = dict(
+            text="-", confidence=0.75, char_confidence=0.75, poly=item["poly"], bbox=item["bbox"], _flipped=False,
+            _raw_audit={
+                "risk_score": 0.15, "needs_review": False, "has_numeric": False,
+                "min_char_conf": 0.75, "min_margin": 0.75, "min_num_conf": 1.0,
+                "min_num_margin": 1.0, "min_dotcomma_margin": 1.0,
+                "max_blank_num_alt": 0.0, "max_blank_dotcomma_alt": 0.0,
+                "reasons": ["dash_shape_recovered"], "suggested_fix": None, "raw_spans": [],
+            },
+        )
+        if keep_crops:
+            entry["_crop"] = item.get("_crop", np.ascontiguousarray(img[y0:y1, x0:x1]))
+        return entry
+
+    out_lines, out_drops = [], []
+    for l in lines:
+        text = (l.get("text") or "").strip()
+        unread = len(text) == 1 and text not in _DASH_CHARS and l.get("char_confidence", 1.0) < _UNREAD_MARK_CONF
+        if not (unread and tiny_in_table(l["bbox"])):
+            out_lines.append(l)
+            continue
+        out_lines.append(dash_line(l) or l)
+    for ed in empty_drops:
+        dash = dash_line(ed) if tiny_in_table(ed["bbox"]) else None
+        if dash is not None:
+            out_lines.append(dash)
+        else:
+            out_drops.append(ed)
+    return out_lines, out_drops
 
 
 def filter_bad_lines(lines, overlap_min=0.5, band=0.45, page_wh: tuple[int, int] | None = None):
