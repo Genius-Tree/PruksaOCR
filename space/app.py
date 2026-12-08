@@ -1152,6 +1152,7 @@ def build_demo() -> gr.Blocks:
                     choices=rec_choices,
                     value=rec_choices[0],
                     label="เอนจิน OCR",
+                    container=False,
                     elem_classes=["pk-engine-radio"],
                 )
                 gr.HTML(
