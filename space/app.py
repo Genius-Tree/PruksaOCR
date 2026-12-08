@@ -375,6 +375,62 @@ def _render_status_and_audit_html(page, decoded_qrs: list[dict], source_name: st
 _RECEIPT_QTY_RE = re.compile(r"^\d{1,3}$")
 _RECEIPT_QTY_LOOSE_RE = re.compile(r"^(?:\d{1,3}|[lI|])$")
 _RECEIPT_AMT_RE = re.compile(r"^-?\d[\d,]*\.\d{2}[A-Za-z]?$")
+_VLM_RECEIPT_ITEM_RE = re.compile(r"^(\d{1,3})\s+(.+?)\s+(-?\d[\d,]*\.\d{2}[A-Za-z]?)$")
+
+
+def _format_vlm_receipt_markdown(md: str) -> tuple[str, str]:
+    """Turn >=2 consecutive VLM receipt item lines ('1 item 17.00') into an aligned 3-column table
+    without inventing headers or modifying any text. Returns (markdown_preview, raw_markdown)."""
+    lines = [ln.strip() for ln in (md or "").splitlines() if ln.strip()]
+    if not lines:
+        return "(ไม่พบข้อความในหน้านี้)", ""
+
+    def _esc_md(row: str) -> str:
+        esc = row.replace("\\", "\\\\").replace("*", "\\*").replace("_", "\\_").replace("`", "\\`")
+        return esc
+
+    parsed = [_VLM_RECEIPT_ITEM_RE.match(ln) for ln in lines]
+    md_blocks: list[str] = []
+    raw_blocks: list[str] = []
+    i, n = 0, len(lines)
+    while i < n:
+        if parsed[i]:
+            j = i
+            while j < n and parsed[j]:
+                j += 1
+            if j - i >= 2:
+                trs, md_tbl = [], []
+                for k in range(i, j):
+                    c0, c1, c2 = parsed[k].group(1), parsed[k].group(2).strip(), parsed[k].group(3)
+                    trs.append(
+                        f"<tr><td style='width:42px'>{html.escape(c0)}</td>"
+                        f"<td>{html.escape(c1)}</td>"
+                        f"<td style='text-align:right;font-family:ui-monospace,monospace'>{html.escape(c2)}</td></tr>"
+                    )
+                    md_tbl.append(f"| {c0} | {c1} | {c2} |")
+                md_blocks.append("<table><tbody>" + "".join(trs) + "</tbody></table>")
+                raw_blocks.append("\n".join(md_tbl))
+                i = j
+                continue
+        ln = lines[i]
+        if ln.startswith("#"):
+            md_blocks.append(ln)
+        else:
+            md_blocks.append(_esc_md(ln) + "  ")
+        raw_blocks.append(ln)
+        i += 1
+
+    md_out: list[str] = []
+    for idx, blk in enumerate(md_blocks):
+        if blk.startswith("<table>") or blk.startswith("#"):
+            if md_out and md_out[-1] != "":
+                md_out.append("")
+            md_out.append(blk)
+            if idx + 1 < len(md_blocks):
+                md_out.append("")
+        else:
+            md_out.append(blk)
+    return "\n".join(md_out), "\n".join(raw_blocks)
 
 
 def _is_receipt_item_row(cells: list[str], allow_loose_qty: bool = False) -> bool:
@@ -640,8 +696,11 @@ def run_ocr(
     banner_html, audit_html = _render_status_and_audit_html(page, decoded_qrs, src_name, preset_name)
     has_formal_table = "<table" in (page.markdown or "").lower()
     if rec_model_choice == REC_MODEL_VLM and _has_vlm():
-        raw_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
-        md_preview = _format_markdown_preview(raw_text)
+        if preset["reading_order"] == "rows" and not has_formal_table:
+            md_preview, raw_text = _format_vlm_receipt_markdown(page.markdown or "")
+        else:
+            raw_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
+            md_preview = _format_markdown_preview(raw_text)
     elif preset["reading_order"] == "rows" and not has_formal_table:
         md_preview, raw_text = _format_receipt_rows(page.lines, page.width, page.height)
     else:
