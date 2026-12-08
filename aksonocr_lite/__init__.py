@@ -1,4 +1,12 @@
 """AksonOCR-Lite: Thai document OCR with a grapheme-cluster CTC recognizer (layout, text, tables) on ONNX Runtime."""
+from .highlight import (
+    FlagEntry,
+    FlagIndex,
+    build_flag_index,
+    render_blocks_html,
+    render_receipt_rows_html,
+    render_vlm_receipt_html,
+)
 from .pipeline import Config, Converter, config_from_kwargs
 from .router import DocumentClassification, PreRouteResult, classify_document_post, route_document_pre
 from .schema import AuditSpan, Block, Line, LineAudit, Page
@@ -14,6 +22,12 @@ __all__ = [
     "Line",
     "LineAudit",
     "AuditSpan",
+    "FlagEntry",
+    "FlagIndex",
+    "build_flag_index",
+    "render_blocks_html",
+    "render_receipt_rows_html",
+    "render_vlm_receipt_html",
     "PreRouteResult",
     "DocumentClassification",
     "route_document_pre",

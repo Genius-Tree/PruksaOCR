@@ -32,6 +32,13 @@ for _cand in (Path(__file__).resolve().parent, Path(__file__).resolve().parent.p
 
 from aksonocr_lite import Config, Converter
 from aksonocr_lite.audit import OpenThai22Verifier
+from aksonocr_lite.highlight import (
+    FlagIndex,
+    build_flag_index,
+    render_blocks_html,
+    render_receipt_rows_html,
+    render_vlm_receipt_html,
+)
 from aksonocr_lite.inputs import load_pages
 from aksonocr_lite.lm import CharLM, Rescorer, default_latin_document_words, load_words
 from aksonocr_lite.models import session as ort_session
@@ -201,9 +208,10 @@ def _draw_overlay(
     img_bgr: np.ndarray,
     page,
     decoded_qrs: list[dict],
+    flag_index: FlagIndex | None = None,
     show_blocks: bool = False,
 ) -> np.ndarray:
-    """Draw color-coded grounded polygons, optional layout blocks, and decoded Thai QR overlays."""
+    """Draw color-coded grounded polygons, synchronized #N audit pills, layout blocks, and Thai QR overlays."""
     vis = img_bgr.copy()
     h, w = vis.shape[:2]
     thick = max(2, min(5, int(round(max(w, h) / 480))))
@@ -233,7 +241,7 @@ def _draw_overlay(
     # Blend subtle translucent fill over original image
     vis = cv2.addWeighted(overlay, 0.16, vis, 0.84, 0)
 
-    # Draw crisp borders & QR badges on top
+    # Draw crisp borders on top
     for ln in page.lines:
         aud = ln.audit
         color = (129, 185, 16)
@@ -242,6 +250,31 @@ def _draw_overlay(
             color = (68, 68, 239) if is_high else (11, 158, 245)
         pts = np.asarray(ln.poly, dtype=np.int32).reshape(-1, 1, 2)
         cv2.polylines(vis, [pts], True, color, thick, cv2.LINE_AA)
+
+    # Draw synchronized #1, #2, #3... badges matching inline highlights & Audit tab
+    if flag_index and flag_index.entries:
+        fscale = max(0.45, min(0.75, max(w, h) / 1700.0))
+        fthick = max(1, int(round(fscale * 2.5)))
+        for e in flag_index.entries:
+            if len(e.bbox) < 4:
+                continue
+            bx0, by0, bx1, by1 = [int(round(v)) for v in e.bbox]
+            if bx1 <= bx0 or by1 <= by0:
+                continue
+            pcol = (38, 38, 220) if e.severity == "high" else (6, 119, 217)  # BGR crimson / amber
+            if e.line_id is None:
+                cv2.rectangle(vis, (bx0, by0), (bx1, by1), pcol, thick)
+            lbl = f"#{e.num}"
+            (tw, th), _ = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, fscale, fthick)
+            pad_x, pad_y = 5, 4
+            rx0 = max(0, min(w - tw - 2 * pad_x, bx0))
+            ry1 = by0 - 2 if by0 >= th + 2 * pad_y + 2 else min(h - 1, by0 + th + 2 * pad_y)
+            ry0 = max(0, ry1 - th - 2 * pad_y)
+            cv2.rectangle(vis, (rx0, ry0), (rx0 + tw + 2 * pad_x, ry1), pcol, -1)
+            cv2.putText(
+                vis, lbl, (rx0 + pad_x, ry1 - pad_y),
+                cv2.FONT_HERSHEY_SIMPLEX, fscale, (255, 255, 255), fthick, cv2.LINE_AA,
+            )
 
     for qr in decoded_qrs:
         x0, y0, x1, y1 = [int(round(v)) for v in qr["bbox"]]
@@ -265,6 +298,7 @@ def _render_status_and_audit_html(
     source_name: str,
     preset_name: str,
     doc_cls: DocumentClassification | None = None,
+    flag_index: FlagIndex | None = None,
     is_vlm: bool = False,
 ) -> tuple[str, str]:
     """Build (banner_html, full_audit_html) cleanly escaped against XSS."""
@@ -373,11 +407,48 @@ def _render_status_and_audit_html(
         else ""
     )
 
-    if not page.audit_issues:
+    entries = flag_index.entries if flag_index is not None else []
+    if not entries and not page.audit_issues:
         issues_html = (
             '<div class="pk-card ok"><strong>✓ ไม่พบความผิดปกติหรือจุดเสี่ยงในหน้านี้</strong>'
             '<div class="pk-card-msg">ทุกตัวเลข จุดทศนิยม/ลูกน้ำ รูปแบบ Mod-11 และผลรวมผ่านเกณฑ์ Zero-Halu Audit</div></div>'
         )
+        issue_count = 0
+    elif entries:
+        cards = []
+        for e in entries:
+            sev = "high" if e.severity == "high" else "medium"
+            icon = "◆" if sev == "high" else "▲"
+            bbox_s = ", ".join(str(int(round(v))) for v in e.bbox)
+            kind_s = " • ".join(e.reasons[:2]) if e.reasons else "review"
+            text_s = (
+                f'<div class="pk-card-quote">ข้อความ: <code>{html.escape(e.text)}</code></div>'
+                if e.text
+                else ""
+            )
+            msg_s = " • ".join(e.messages[:2]) if e.messages else "ควรตรวจทาน"
+            cands_s = ""
+            if e.candidates:
+                top_c = ", ".join(f"'{c[0]}' ({float(c[1]):.2f})" for c in e.candidates[:3])
+                cands_s = f'<div class="pk-card-sub">ตัวเลือกอื่น: <code>{html.escape(top_c)}</code></div>'
+            fix_s = (
+                f'<div class="pk-fix">คำแนะนำปลอดภัย (Advisory): <code>{html.escape(str(e.suggested_fix))}</code></div>'
+                if e.suggested_fix
+                else ""
+            )
+            cards.append(
+                f'<div class="pk-card {sev}">'
+                f'<div class="pk-card-top">'
+                f'<span class="pk-badge {sev}">#{e.num} {icon} {sev.upper()} • {html.escape(kind_s)}</span>'
+                f'<span class="pk-mono">risk {e.risk_score:.2f} • bbox [{bbox_s}]</span>'
+                f'</div>'
+                f'{text_s}'
+                f'<div class="pk-card-msg">{html.escape(msg_s)}</div>'
+                f'{cands_s}{fix_s}'
+                f'</div>'
+            )
+        issues_html = "".join(cards)
+        issue_count = len(entries)
     else:
         cards = []
         for sp in page.audit_issues:
@@ -403,12 +474,13 @@ def _render_status_and_audit_html(
                 f'</div>'
             )
         issues_html = "".join(cards)
+        issue_count = len(page.audit_issues)
 
     audit_html = f"""
     <div class="pk-audit-wrap">
       <div class="pk-kpi-grid">{kpi_html}</div>
       {qr_section}
-      <h4 class="pk-sub">รายการจุดแจ้งเตือน Zero-Halu Audit ({len(page.audit_issues)} จุด • {html.escape(preset_name)})</h4>
+      <h4 class="pk-sub">รายการจุดแจ้งเตือน Zero-Halu Audit ({issue_count} จุด • {html.escape(preset_name)})</h4>
       <div class="pk-stack">{issues_html}</div>
     </div>
     """
@@ -763,9 +835,10 @@ def run_ocr(
         resolved_preset=effective_preset_label.split(" (")[0],
     )
 
-    overlay_rgb = _draw_overlay(disp_bgr, page, decoded_qrs, show_blocks=show_blocks)
+    flag_index = build_flag_index(page)
+    overlay_rgb = _draw_overlay(disp_bgr, page, decoded_qrs, flag_index=flag_index, show_blocks=show_blocks)
     banner_html, audit_html = _render_status_and_audit_html(
-        page, decoded_qrs, src_name, effective_preset_label, doc_cls=doc_cls, is_vlm=use_vlm,
+        page, decoded_qrs, src_name, effective_preset_label, doc_cls=doc_cls, flag_index=flag_index, is_vlm=use_vlm,
     )
     want_receipt_fmt = (
         not has_formal_table
@@ -773,25 +846,36 @@ def run_ocr(
     )
     if use_vlm:
         if want_receipt_fmt:
-            md_preview, raw_text = _format_vlm_receipt_markdown(page.markdown or "")
+            doc_preview_html, raw_text = render_vlm_receipt_html(page, flag_index)
         else:
             raw_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
-            md_preview = _format_markdown_preview(raw_text)
+            doc_preview_html = render_blocks_html(page, flag_index)
     elif want_receipt_fmt:
-        md_preview, raw_text = _format_receipt_rows(page.lines, page.width, page.height)
+        doc_preview_html, raw_text = render_receipt_rows_html(
+            page,
+            flag_index,
+            sort_rows_fn=_sort_lines_rows_only,
+            filter_lines_fn=_filter_thai_id_portrait_noise,
+        )
     else:
         raw_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
-        md_preview = _format_markdown_preview(raw_text)
+        doc_preview_html = render_blocks_html(page, flag_index)
     out_dict = page.to_dict()
     out_dict["document_classification"] = doc_cls.to_dict()
     json_text = json.dumps(out_dict, ensure_ascii=False, indent=2)
-    return overlay_rgb, banner_html, md_preview, audit_html, raw_text, json_text
+    return overlay_rgb, banner_html, doc_preview_html, audit_html, raw_text, json_text
 
 
 EMPTY_BANNER_HTML = """
 <div class="pk-empty-state">
   <span class="pk-empty-dot" aria-hidden="true">✦</span>
   <span>วางรูปภาพหรือไฟล์ PDF ด้านซ้าย แล้วกด <strong>อ่านเอกสาร</strong> — ระบบจะแยกประเภทเอกสารและตรวจตัวเลข 5 ชั้นให้อัตโนมัติ</span>
+</div>
+"""
+
+EMPTY_DOC_HTML = """
+<div class="pk-empty-audit">
+  ผลลัพธ์ข้อความและตารางจะแสดงที่นี่ พร้อมไฮไลต์สีส้ม/แดงตรงจุดที่ควรตรวจทาน
 </div>
 """
 
@@ -1002,8 +1086,102 @@ CUSTOM_CSS = """
 .dark .pk-fix { color: #6ee7b7; }
 .pk-md-box { padding: 4px 2px; }
 .pk-md-box table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 0.9rem; }
-.pk-md-box th, .pk-md-box td { border: 1px solid var(--border-color-primary); padding: 7px 11px; }
+.pk-md-box th, .pk-md-box td { border: 1px solid var(--border-color-primary); padding: 7px 11px; vertical-align: top; }
 .pk-md-box th { background: var(--background-fill-secondary); font-weight: 600; }
+.pk-tbl-wrap { overflow-x: auto; margin: 10px 0; }
+.pk-tbl-notes { margin-top: 6px; font-size: 0.84rem; display: flex; flex-wrap: wrap; gap: 6px; }
+.pk-doc-view { font-size: 0.94rem; line-height: 1.75; color: var(--body-text-color); padding: 6px 4px; }
+.pk-doc-h { margin: 12px 0 6px; font-weight: 700; line-height: 1.35; }
+.pk-doc-para { margin: 0 0 10px; }
+.pk-doc-meta { font-size: 0.84rem; color: var(--body-text-color-subdued); margin: 4px 0; }
+.pk-line { margin: 2px 0; }
+.pk-empty-doc { padding: 24px 12px; text-align: center; color: var(--body-text-color-subdued); font-size: 0.86rem; }
+.pk-card-quote { font-size: 0.82rem; margin: 3px 0 4px; color: var(--body-text-color-subdued); }
+
+/* Inline uncertainty highlight summary bar */
+.pk-hl-bar {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding: 8px 12px; margin-bottom: 10px; border-radius: 9px; font-size: 0.8rem;
+  background: var(--background-fill-secondary); border: 1px solid var(--border-color-primary);
+}
+.pk-hl-bar-tip { color: var(--body-text-color-subdued); font-size: 0.76rem; }
+.pk-sum-high { color: #ef4444; font-weight: 600; }
+.pk-sum-med { color: #f59e0b; font-weight: 600; }
+
+/* Inline highlighted spans (pure copy-paste: badge + popover are user-select: none) */
+.pk-hl { display: inline; position: relative; }
+.pk-hl-txt {
+  background: transparent; color: inherit; padding: 1px 3px; border-radius: 4px;
+}
+.pk-hl-med .pk-hl-txt {
+  background: rgba(245, 158, 11, 0.16);
+  border-bottom: 2px solid #f59e0b;
+}
+.pk-hl-high .pk-hl-txt {
+  background: rgba(239, 68, 68, 0.18);
+  border-bottom: 2px solid #ef4444;
+}
+.pk-td-med { background: rgba(245, 158, 11, 0.08) !important; }
+.pk-td-high { background: rgba(239, 68, 68, 0.10) !important; }
+
+.pk-hl-tag {
+  user-select: none; -webkit-user-select: none;
+  display: inline-flex; align-items: center; gap: 2px;
+  margin-left: 4px; padding: 0 6px; height: 19px; line-height: 17px;
+  border-radius: 999px; font-size: 0.68rem; font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  vertical-align: middle; cursor: pointer;
+  border: 1px solid transparent; transition: transform 0.12s ease, opacity 0.12s ease;
+}
+.pk-hl-tag:hover { transform: translateY(-1px); }
+.pk-hl-tag:focus-visible { outline: 2px solid #10b981; outline-offset: 2px; }
+.pk-hl-med .pk-hl-tag {
+  background: #fef3c7; color: #92400e; border-color: #f59e0b;
+}
+.pk-hl-high .pk-hl-tag {
+  background: #fee2e2; color: #991b1b; border-color: #ef4444;
+}
+.dark .pk-hl-med .pk-hl-tag {
+  background: rgba(245, 158, 11, 0.22); color: #fde68a; border-color: rgba(245, 158, 11, 0.55);
+}
+.dark .pk-hl-high .pk-hl-tag {
+  background: rgba(239, 68, 68, 0.25); color: #fecaca; border-color: rgba(239, 68, 68, 0.6);
+}
+
+/* Native Top-Layer Popover detail card (accessible, light-dismiss, never clipped by overflow) */
+.pk-tip[popover] {
+  user-select: none; -webkit-user-select: none;
+  max-width: min(360px, 90vw);
+  padding: 12px 14px; border-radius: 11px;
+  background: var(--block-background-fill);
+  color: var(--body-text-color);
+  border: 1px solid var(--border-color-primary);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  font-size: 0.82rem; line-height: 1.5; text-align: left;
+}
+.pk-tip.pk-tip-high[popover] { border-left: 4px solid #ef4444; }
+.pk-tip.pk-tip-med[popover] { border-left: 4px solid #f59e0b; }
+@supports (position-area: block-start) {
+  .pk-tip[popover] {
+    inset: auto; margin: 6px 0;
+    position-area: block-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+.pk-tip-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+.pk-tip-risk { font-family: ui-monospace, monospace; font-size: 0.72rem; color: var(--body-text-color-subdued); }
+.pk-tip-kinds { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.pk-tip-kind {
+  font-size: 0.72rem; padding: 1px 7px; border-radius: 6px;
+  background: var(--background-fill-secondary); border: 1px solid var(--border-color-primary);
+}
+.pk-tip-msg { font-size: 0.82rem; margin-bottom: 4px; }
+.pk-tip-sub { font-size: 0.76rem; color: var(--body-text-color-subdued); margin-top: 4px; }
+.pk-tip-fix {
+  display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 6px;
+  background: rgba(16, 185, 129, 0.14); color: #059669; font-size: 0.78rem; font-weight: 600;
+}
+.dark .pk-tip-fix { color: #6ee7b7; }
 
 /* Subtle footer */
 .pk-footer {
@@ -1014,7 +1192,8 @@ CUSTOM_CSS = """
 .pk-footer a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
 @media (forced-colors: active) {
-  .pk-header, .pk-card, .pk-banner, .pk-doc-pill, .pk-chip { border: 1px solid CanvasText; }
+  .pk-header, .pk-card, .pk-banner, .pk-doc-pill, .pk-chip, .pk-hl-tag, .pk-tip[popover] { border: 1px solid CanvasText; }
+  .pk-hl-txt { text-decoration: underline; }
 }
 """
 
@@ -1192,7 +1371,7 @@ def build_demo() -> gr.Blocks:
                         )
                         gr.HTML(OVERLAY_LEGEND_HTML)
                     with gr.Tab("ข้อความ & ตาราง"):
-                        md_preview_out = gr.Markdown(elem_classes=["pk-md-box"])
+                        md_preview_out = gr.HTML(value=EMPTY_DOC_HTML, elem_classes=["pk-md-box"])
                     with gr.Tab("Audit"):
                         audit_out = gr.HTML(value=EMPTY_AUDIT_HTML)
                     with gr.Tab("Markdown"):
