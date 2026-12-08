@@ -47,15 +47,15 @@ VLM_URL = os.getenv("PRUKSAOCR_VLM_URL", "").strip()
 VLM_MODEL = os.getenv("PRUKSAOCR_VLM_MODEL", "typhoon-ocr2-2b").strip()
 VLM_API_KEY = os.getenv("PRUKSAOCR_VLM_API_KEY", "local").strip()
 VLM_MODEL_LABEL = VLM_MODEL.split("/")[-1].split(":")[0] if VLM_MODEL else "typhoon-ocr2-2b"
-REC_MODEL_THERMAL = "🔥 Thermal-Tuned rec.onnx (ข้อ 1: ปรับจูนฟอนต์สลิป/POS 4.5MB)"
-REC_MODEL_STOCK = "📦 Stock rec.onnx (AksonOCR-Lite เดิม 4.5MB)"
-REC_MODEL_VLM = f"🚀 PruksaOCR-VLM ({VLM_MODEL_LABEL} Apache-2.0 + Zero-Halu Audit)"
+REC_MODEL_VLM = "VLM แม่นยำสูง (Typhoon-OCR2)"
+REC_MODEL_THERMAL = "CPU เร็ว (Thermal 4.5MB)"
+REC_MODEL_STOCK = "CPU มาตรฐาน (4.5MB)"
 
-PRESET_AUTO = "✨ อัตโนมัติ — ตรวจจับประเภทเอกสารและ Layout เอง (Auto-Detect)"
-PRESET_GENERAL = "เอกสารทั่วไป / หลายคอลัมน์ (PP-DocLayoutV4 D²RO)"
-PRESET_TABLE = "งบประมาณ / ตารางบัญชี (Rows + Wired Table + 2D Math)"
-PRESET_SLIP = "สลิปโอนเงิน / ใบเสร็จ (Rows + BOT Mini-QR CRC16)"
-PRESET_MOBILE = "ภาพถ่ายมือถือ / บัตร (Mobile Rectify + Glare + Mod-11)"
+PRESET_AUTO = "อัตโนมัติ (แยกสลิป / บัตร / ตาราง / หลายคอลัมน์เอง)"
+PRESET_GENERAL = "เอกสารทั่วไป / หลายคอลัมน์"
+PRESET_TABLE = "ตารางบัญชี / งบประมาณ"
+PRESET_SLIP = "สลิปโอนเงิน / ใบเสร็จ"
+PRESET_MOBILE = "ภาพถ่ายมือถือ / บัตร"
 
 PRESETS = {
     PRESET_AUTO: dict(
@@ -692,7 +692,7 @@ def run_ocr(
             except RuntimeError as exc:
                 raise gr.Error(
                     f"เซิร์ฟเวอร์ VLM ไม่พร้อมใช้งานชั่วคราว ({exc}) — "
-                    "สามารถสลับไปใช้โหมด 🔥 Thermal-Tuned rec.onnx (CPU 4.5MB) แทนได้ทันทีครับ"
+                    f"สามารถสลับไปใช้โหมด {REC_MODEL_THERMAL} แทนได้ทันทีครับ"
                 ) from exc
 
             disp_bgr = img_bgr
@@ -786,71 +786,185 @@ def run_ocr(
     return overlay_rgb, banner_html, md_preview, audit_html, raw_text, json_text
 
 
+EMPTY_BANNER_HTML = """
+<div class="pk-empty-state">
+  <span class="pk-empty-dot" aria-hidden="true">✦</span>
+  <span>วางรูปภาพหรือไฟล์ PDF ด้านซ้าย แล้วกด <strong>อ่านเอกสาร</strong> — ระบบจะแยกประเภทเอกสารและตรวจตัวเลข 5 ชั้นให้อัตโนมัติ</span>
+</div>
+"""
+
+EMPTY_AUDIT_HTML = """
+<div class="pk-empty-audit">
+  ยังไม่มีผลตรวจ — อัปโหลดเอกสารหรือเลือกตัวอย่างด้านซ้ายเพื่อดูรายงาน Zero-Halu Audit
+</div>
+"""
+
+OVERLAY_LEGEND_HTML = """
+<div class="pk-legend" role="note" aria-label="คำอธิบายสีกรอบพิกัด">
+  <span><i class="pk-dot ok" aria-hidden="true">●</i> มั่นใจสูง</span>
+  <span><i class="pk-dot warn" aria-hidden="true">▲</i> ควรตรวจทาน</span>
+  <span><i class="pk-dot high" aria-hidden="true">◆</i> เสี่ยงสูง</span>
+  <span><i class="pk-dot qr" aria-hidden="true">■</i> Thai QR (CRC-16)</span>
+</div>
+"""
+
 CUSTOM_CSS = """
-.pk-hero {
-  background: linear-gradient(135deg, #064e3b 0%, #059669 60%, #0d9488 100%);
-  color: #ffffff;
-  border-radius: 14px;
-  padding: 20px 24px;
-  margin-bottom: 12px;
+:root { color-scheme: light dark; accent-color: #059669; }
+.gradio-container { max-width: 1360px !important; padding-top: 14px !important; }
+
+/* Compact, calm product header */
+.pk-header {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 12px;
+  padding: 12px 16px; margin-bottom: 14px;
+  border-radius: 12px;
+  background: var(--block-background-fill);
+  border: 1px solid var(--border-color-primary);
 }
-.pk-hero h1 { margin: 0 0 6px 0; font-size: 1.6rem; color: #ffffff; }
-.pk-hero p { margin: 0; font-size: 0.94rem; opacity: 0.94; color: #ecfdf5; }
-.pk-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.pk-pill {
-  background: rgba(255,255,255,0.16);
-  border: 1px solid rgba(255,255,255,0.28);
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #ffffff;
+.pk-brand { display: flex; align-items: center; gap: 11px; }
+.pk-logo {
+  width: 36px; height: 36px; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 1.15rem;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.32);
 }
+.pk-title {
+  font-size: 1.12rem; font-weight: 700; letter-spacing: -0.015em;
+  line-height: 1.2; color: var(--body-text-color);
+}
+.pk-tagline { font-size: 0.8rem; color: var(--body-text-color-subdued); margin-top: 2px; }
+.pk-header-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.pk-chip {
+  padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 500;
+  color: var(--body-text-color-subdued);
+  background: var(--background-fill-secondary);
+  border: 1px solid var(--border-color-primary);
+}
+
+/* Primary CTA hierarchy */
+.pk-run-btn button {
+  font-weight: 600 !important;
+  font-size: 0.96rem !important;
+  letter-spacing: 0.01em;
+  min-height: 46px !important;
+  box-shadow: 0 2px 10px rgba(4, 120, 87, 0.25) !important;
+}
+.pk-run-btn button:hover {
+  box-shadow: 0 4px 14px rgba(4, 120, 87, 0.35) !important;
+}
+
+/* Clean segmented engine selector */
+.pk-engine-radio { background: transparent !important; border: none !important; padding: 2px 0 !important; }
+.pk-engine-radio .wrap { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; }
+.pk-engine-radio label { flex: 1 1 auto; justify-content: center; text-align: center; }
+.pk-auto-hint {
+  font-size: 0.77rem; color: var(--body-text-color-subdued);
+  margin: -2px 2px 6px 2px; line-height: 1.45;
+}
+
+/* Quick sample chips */
+.pk-section-label {
+  font-size: 0.78rem; font-weight: 600; color: var(--body-text-color-subdued);
+  margin: 6px 0 -4px 2px;
+}
+.pk-sample-row { gap: 6px !important; }
+.pk-sample-row button {
+  font-size: 0.8rem !important; font-weight: 500 !important;
+  padding: 6px 10px !important; min-height: 34px !important;
+}
+
+/* Collapsed advanced settings */
+.pk-adv {
+  margin-top: 6px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--border-color-primary) !important;
+  background: var(--block-background-fill) !important;
+}
+.pk-adv > button.label-wrap {
+  padding: 10px 14px !important;
+  font-size: 0.84rem !important;
+  font-weight: 600 !important;
+  color: var(--body-text-color-subdued) !important;
+}
+
+/* Empty & status states */
+.pk-empty-state {
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 14px; border-radius: 10px; font-size: 0.84rem;
+  color: var(--body-text-color-subdued);
+  background: var(--block-background-fill);
+  border: 1px dashed var(--border-color-primary);
+  margin-bottom: 10px;
+}
+.pk-empty-dot { color: #10b981; font-size: 0.95rem; }
+.pk-empty-audit {
+  padding: 28px 16px; text-align: center; font-size: 0.86rem;
+  color: var(--body-text-color-subdued);
+}
+
+/* Compact overlay legend */
+.pk-legend {
+  display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+  padding: 8px 4px 2px 4px; font-size: 0.78rem; color: var(--body-text-color-subdued);
+}
+.pk-dot { font-style: normal; margin-right: 4px; font-size: 0.8rem; }
+.pk-dot.ok { color: #10b981; }
+.pk-dot.warn { color: #f59e0b; }
+.pk-dot.high { color: #ef4444; }
+.pk-dot.qr { color: #06b6d4; }
+
+/* Result metadata & classification bar */
 .pk-meta-bar {
-  display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
-  font-size: 0.82rem; padding: 8px 12px; border-radius: 8px;
-  background: var(--background-fill-secondary); margin-bottom: 8px;
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+  font-size: 0.8rem; padding: 8px 12px; border-radius: 9px;
+  background: var(--block-background-fill);
+  border: 1px solid var(--border-color-primary); margin-bottom: 8px;
 }
 .pk-doc-bar {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-  font-size: 0.82rem; padding: 7px 12px; border-radius: 8px;
-  background: var(--background-fill-secondary);
+  font-size: 0.8rem; padding: 7px 12px; border-radius: 9px;
+  background: var(--block-background-fill);
   border: 1px solid var(--border-color-primary); margin-bottom: 8px;
 }
 .pk-doc-pill {
-  display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 0.78rem;
   background: #e0f2fe; color: #075985; border: 1px solid #bae6fd;
 }
-.dark .pk-doc-pill { background: #0c4a6e; color: #bae6fd; border-color: #0284c7; }
-.pk-doc-sig { opacity: 0.9; font-size: 0.8rem; }
-.pk-doc-mode { margin-left: auto; opacity: 0.72; font-size: 0.76rem; }
-.pk-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.79rem; }
+.dark .pk-doc-pill { background: rgba(14, 165, 233, 0.16); color: #bae6fd; border-color: rgba(56, 189, 248, 0.35); }
+.pk-doc-sig { color: var(--body-text-color-subdued); font-size: 0.78rem; }
+.pk-doc-mode { margin-left: auto; color: var(--body-text-color-subdued); font-size: 0.75rem; opacity: 0.85; }
+.pk-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem; color: var(--body-text-color-subdued); }
+
 .pk-banner {
-  padding: 10px 14px; border-radius: 8px; font-weight: 600; font-size: 0.88rem; margin-bottom: 10px;
+  padding: 9px 14px; border-radius: 9px; font-weight: 600; font-size: 0.85rem; margin-bottom: 10px;
 }
 .pk-banner.pk-ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
 .pk-banner.pk-warn { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; }
 .pk-banner.pk-high { background: #fef2f2; color: #991b1b; border: 1px solid #fca5a5; }
-.dark .pk-banner.pk-ok { background: #064e3b; color: #a7f3d0; border-color: #059669; }
-.dark .pk-banner.pk-warn { background: #451a03; color: #fde68a; border-color: #d97706; }
-.dark .pk-banner.pk-high { background: #450a0a; color: #fecaca; border-color: #dc2626; }
+.dark .pk-banner.pk-ok { background: rgba(16, 185, 129, 0.14); color: #a7f3d0; border-color: rgba(16, 185, 129, 0.35); }
+.dark .pk-banner.pk-warn { background: rgba(245, 158, 11, 0.14); color: #fde68a; border-color: rgba(245, 158, 11, 0.35); }
+.dark .pk-banner.pk-high { background: rgba(239, 68, 68, 0.15); color: #fecaca; border-color: rgba(239, 68, 68, 0.38); }
+
+/* Audit cards & KPIs */
 .pk-kpi-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; margin-bottom: 14px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 14px;
 }
 .pk-kpi {
-  padding: 10px 12px; border-radius: 8px; background: var(--background-fill-secondary);
+  padding: 10px 12px; border-radius: 9px; background: var(--background-fill-secondary);
   border: 1px solid var(--border-color-primary);
 }
-.pk-kpi-v { font-family: ui-monospace, monospace; font-size: 1.2rem; font-weight: 700; }
-.pk-kpi-v.ok { color: #059669; }
-.pk-kpi-v.warn { color: #d97706; }
-.pk-kpi-v.high { color: #dc2626; }
-.pk-kpi-l { font-size: 0.78rem; opacity: 0.8; }
-.pk-sub { margin: 12px 0 8px; font-size: 0.92rem; font-weight: 700; }
+.pk-kpi-v { font-family: ui-monospace, monospace; font-size: 1.15rem; font-weight: 700; }
+.pk-kpi-v.ok { color: #10b981; }
+.pk-kpi-v.warn { color: #f59e0b; }
+.pk-kpi-v.high { color: #ef4444; }
+.pk-kpi-l { font-size: 0.76rem; color: var(--body-text-color-subdued); margin-top: 2px; }
+.pk-sub { margin: 12px 0 8px; font-size: 0.88rem; font-weight: 600; }
 .pk-stack { display: flex; flex-direction: column; gap: 8px; }
 .pk-card {
-  padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color-primary);
-  border-left: 4px solid #64748b; background: var(--background-fill-primary);
+  padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border-color-primary);
+  border-left: 3px solid #64748b; background: var(--block-background-fill);
 }
 .pk-card.high { border-left-color: #ef4444; }
 .pk-card.medium { border-left-color: #f59e0b; }
@@ -859,56 +973,153 @@ CUSTOM_CSS = """
 .pk-card.qr { border-left-color: #06b6d4; }
 .pk-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
 .pk-badge {
-  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700;
   font-family: ui-monospace, monospace;
 }
 .pk-badge.high { background: #fee2e2; color: #b91c1c; }
 .pk-badge.medium { background: #fef3c7; color: #b45309; }
 .pk-badge.low { background: #f1f5f9; color: #475569; }
 .pk-badge.ok { background: #d1fae5; color: #065f46; }
-.pk-card-msg { font-size: 0.88rem; }
-.pk-card-sub { font-size: 0.8rem; opacity: 0.85; margin-top: 3px; }
+.dark .pk-badge.high { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+.dark .pk-badge.medium { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+.dark .pk-badge.low { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+.dark .pk-badge.ok { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+.pk-card-msg { font-size: 0.86rem; }
+.pk-card-sub { font-size: 0.78rem; color: var(--body-text-color-subdued); margin-top: 3px; }
 .pk-fix {
   display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 6px;
-  background: #ecfdf5; color: #065f46; font-size: 0.82rem; font-weight: 600;
+  background: rgba(16, 185, 129, 0.14); color: #059669; font-size: 0.8rem; font-weight: 600;
 }
+.dark .pk-fix { color: #6ee7b7; }
+.pk-md-box { padding: 4px 2px; }
 .pk-md-box table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 0.9rem; }
-.pk-md-box th, .pk-md-box td { border: 1px solid var(--border-color-primary); padding: 6px 10px; }
-.pk-md-box th { background: var(--background-fill-secondary); font-weight: 700; }
+.pk-md-box th, .pk-md-box td { border: 1px solid var(--border-color-primary); padding: 7px 11px; }
+.pk-md-box th { background: var(--background-fill-secondary); font-weight: 600; }
+
+/* Subtle footer */
+.pk-footer {
+  margin-top: 14px; padding-top: 10px;
+  border-top: 1px solid var(--border-color-primary);
+  text-align: center; font-size: 0.78rem; color: var(--body-text-color-subdued);
+}
+.pk-footer a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+@media (forced-colors: active) {
+  .pk-header, .pk-card, .pk-banner, .pk-doc-pill, .pk-chip { border: 1px solid CanvasText; }
+}
 """
 
 
+def build_theme() -> gr.themes.ThemeClass:
+    """Clean, high-hierarchy modern theme (single emerald primary CTA, quiet neutral labels)."""
+    return gr.themes.Default(
+        primary_hue=gr.themes.colors.emerald,
+        neutral_hue=gr.themes.colors.slate,
+        font=[gr.themes.GoogleFont("Noto Sans Thai"), "system-ui", "-apple-system", "sans-serif"],
+        font_mono=[gr.themes.GoogleFont("JetBrains Mono"), "ui-monospace", "SFMono-Regular", "monospace"],
+    ).set(
+        body_background_fill="#f8fafc",
+        body_background_fill_dark="#0b0f17",
+        block_background_fill="#ffffff",
+        block_background_fill_dark="#111827",
+        block_border_color="#e2e8f0",
+        block_border_color_dark="#1f2937",
+        block_border_width="1px",
+        block_border_width_dark="1px",
+        block_radius="12px",
+        container_radius="12px",
+        input_radius="9px",
+        button_large_radius="10px",
+        button_medium_radius="8px",
+        block_label_background_fill="transparent",
+        block_label_background_fill_dark="transparent",
+        block_label_border_width="0px",
+        block_label_border_width_dark="0px",
+        block_label_text_color="#475569",
+        block_label_text_color_dark="#94a3b8",
+        block_label_text_size="0.78rem",
+        block_label_text_weight="600",
+        block_title_background_fill="transparent",
+        block_title_background_fill_dark="transparent",
+        block_title_border_width="0px",
+        block_title_border_width_dark="0px",
+        block_title_text_color="#334155",
+        block_title_text_color_dark="#cbd5e1",
+        block_title_text_size="0.82rem",
+        block_title_text_weight="600",
+        block_title_padding="0 0 6px 0",
+        checkbox_label_background_fill="#f8fafc",
+        checkbox_label_background_fill_dark="#0f172a",
+        checkbox_label_background_fill_hover="#f1f5f9",
+        checkbox_label_background_fill_hover_dark="#1e293b",
+        checkbox_label_background_fill_selected="#ecfdf5",
+        checkbox_label_background_fill_selected_dark="rgba(16, 185, 129, 0.16)",
+        checkbox_label_border_color="#cbd5e1",
+        checkbox_label_border_color_dark="#334155",
+        checkbox_label_border_color_hover="#94a3b8",
+        checkbox_label_border_color_hover_dark="#475569",
+        checkbox_label_border_color_selected="#059669",
+        checkbox_label_border_color_selected_dark="#10b981",
+        checkbox_label_border_width="1px",
+        checkbox_label_border_width_dark="1px",
+        checkbox_label_text_color="#334155",
+        checkbox_label_text_color_dark="#cbd5e1",
+        checkbox_label_text_color_selected="#065f46",
+        checkbox_label_text_color_selected_dark="#ecfdf5",
+        checkbox_label_padding="7px 11px",
+        checkbox_label_text_size="0.82rem",
+        checkbox_label_text_weight="500",
+        checkbox_label_shadow="none",
+        checkbox_label_shadow_dark="none",
+        button_primary_background_fill="#047857",
+        button_primary_background_fill_dark="#059669",
+        button_primary_background_fill_hover="#065f46",
+        button_primary_background_fill_hover_dark="#047857",
+        button_primary_border_color="#047857",
+        button_primary_border_color_dark="#059669",
+        button_primary_text_color="#ffffff",
+        button_primary_text_color_dark="#ffffff",
+    )
+
+
 def build_demo() -> gr.Blocks:
-    with gr.Blocks(title="PruksaOCR — Verifiable, Zero-Hallucination Thai OCR (CPU ONNX)") as demo:
+    with gr.Blocks(title="PruksaOCR — Verifiable, Zero-Hallucination Thai OCR") as demo:
         gr.HTML(
             """
-            <div class="pk-hero">
-              <h1>🌿 PruksaOCR — Verifiable, Zero-Hallucination Thai Document OCR</h1>
-              <p>
-                เอนจิน Python CPU ONNX ตัวจริงจาก <strong>Genius-Tree</strong> (ต่อยอดจาก AksonOCR-Lite + PP-DocLayoutV4, Apache-2.0)
-                — อ่านเอกสารไทย ตารางบัญชี สลิปโอนเงิน และบัตรอย่างแม่นยำ <strong>ไม่หลอนตัวเลข (Zero Hallucination)</strong> พร้อมตรวจ 5 ชั้น
-              </p>
-              <div class="pk-pills">
-                <span class="pk-pill">🏆 87.45% OpenThaiOCR-Bench (#1 CPU OCR)</span>
-                <span class="pk-pill">📊 #1 Budget PDFs (78.31%)</span>
-                <span class="pk-pill">⚡ 1.24 s/page บน CPU</span>
-                <span class="pk-pill">🛡️ 5-Layer Zero-Halu Audit + BOT Mini-QR CRC16</span>
-                <span class="pk-pill">Apache-2.0 Open Source</span>
+            <header class="pk-header">
+              <div class="pk-brand">
+                <span class="pk-logo" aria-hidden="true">🌿</span>
+                <div>
+                  <div class="pk-title">PruksaOCR</div>
+                  <div class="pk-tagline">Verifiable Thai Document OCR • Zero-Hallucination Audit</div>
+                </div>
               </div>
-            </div>
+              <div class="pk-header-meta">
+                <span class="pk-chip">87.45% OpenThaiOCR</span>
+                <span class="pk-chip">Zero-Halu 5 ชั้น</span>
+                <span class="pk-chip">Apache-2.0</span>
+              </div>
+            </header>
             """
         )
 
-        with gr.Row():
-            with gr.Column(scale=5):
+        rec_choices = []
+        if _has_vlm():
+            rec_choices.append(REC_MODEL_VLM)
+        if _has_thermal_rec():
+            rec_choices.append(REC_MODEL_THERMAL)
+        rec_choices.append(REC_MODEL_STOCK)
+
+        with gr.Row(equal_height=False):
+            with gr.Column(scale=5, min_width=340):
                 with gr.Tabs():
-                    with gr.Tab("🖼️ รูปภาพ"):
+                    with gr.Tab("รูปภาพ"):
                         img_in = gr.Image(
                             type="filepath",
-                            label="วางรูปภาพ ลากมาวาง หรือถ่ายภาพเอกสาร",
-                            height=320,
+                            show_label=False,
+                            height=300,
                         )
-                    with gr.Tab("📄 ไฟล์ PDF"):
+                    with gr.Tab("ไฟล์ PDF"):
                         pdf_in = gr.File(
                             file_types=[".pdf"],
                             type="filepath",
@@ -918,120 +1129,95 @@ def build_demo() -> gr.Blocks:
                             value=1,
                             minimum=1,
                             precision=0,
-                            label="เลือกหมายเลขหน้า PDF (เริ่มจาก 1)",
+                            label="หน้า PDF (เริ่มจาก 1)",
                         )
 
-                preset_in = gr.Radio(
-                    choices=list(PRESETS.keys()),
-                    value=PRESET_AUTO,
-                    label="เลือกโหมดให้เหมาะกับประเภทเอกสาร (ค่าเริ่มต้น: ตรวจจับอัตโนมัติ)",
+                run_btn = gr.Button(
+                    "อ่านเอกสาร",
+                    variant="primary",
+                    size="lg",
+                    elem_classes=["pk-run-btn"],
                 )
 
-                rec_choices = []
-                if _has_vlm():
-                    rec_choices.append(REC_MODEL_VLM)
-                if _has_thermal_rec():
-                    rec_choices.append(REC_MODEL_THERMAL)
-                rec_choices.append(REC_MODEL_STOCK)
                 rec_model_in = gr.Radio(
                     choices=rec_choices,
                     value=rec_choices[0],
-                    label="เลือกเอนจิน OCR (เทียบ A/B ได้ทันที: VLM vs Thermal CPU vs Stock)",
+                    label="เอนจิน OCR",
+                    elem_classes=["pk-engine-radio"],
+                )
+                gr.HTML(
+                    '<div class="pk-auto-hint">'
+                    'โหมดอัตโนมัติทำงานอยู่: แยกสลิป / บัตร / ตาราง / หลายคอลัมน์เอง พร้อม Zero-Halu Audit'
+                    '</div>'
                 )
 
-                with gr.Row():
-                    audit_in = gr.Checkbox(value=True, label="Zero-Halu Audit (5 Layers)")
-                    rotate_in = gr.Checkbox(value=True, label="หมุนหน้าอัตโนมัติ (0/90/180/270°)")
-                with gr.Row():
-                    thai_lm_in = gr.Checkbox(
-                        value=True,
-                        label="ข้อ 2: แก้คำไทย/อังกฤษจาก CTC Top-K (ไม่แตะตัวเลข)",
+                gr.HTML('<div class="pk-section-label">ลองเอกสารตัวอย่าง</div>')
+                with gr.Row(elem_classes=["pk-sample-row"]):
+                    ex_inv_btn = gr.Button("📄 ใบแจ้งหนี้", variant="secondary", size="sm")
+                    ex_slip_btn = gr.Button("🧾 สลิป QR", variant="secondary", size="sm")
+                    ex_mc_btn = gr.Button("📰 2 คอลัมน์", variant="secondary", size="sm")
+
+                with gr.Accordion("ตั้งค่าขั้นสูง", open=False, elem_classes=["pk-adv"]):
+                    preset_in = gr.Dropdown(
+                        choices=list(PRESETS.keys()),
+                        value=PRESET_AUTO,
+                        label="ประเภทเอกสาร (ค่าเริ่มต้น: อัตโนมัติ)",
                     )
-                    blocks_in = gr.Checkbox(value=False, label="แสดงกรอบลำดับ Layout (#1, #2...)")
-                with gr.Row():
-                    dual_in = gr.Checkbox(
-                        value=False,
-                        label="Dual-Verifier (OpenThai2.2 ตรวจซ้ำตัวเลข)",
-                    )
+                    with gr.Row():
+                        audit_in = gr.Checkbox(value=True, label="Zero-Halu Audit (5 ชั้น)")
+                        rotate_in = gr.Checkbox(value=True, label="หมุนภาพอัตโนมัติ")
+                    with gr.Row():
+                        thai_lm_in = gr.Checkbox(value=True, label="แก้คำไทย/อังกฤษ (CTC)")
+                        blocks_in = gr.Checkbox(value=False, label="แสดงกรอบ Layout")
+                    dual_in = gr.Checkbox(value=False, label="ตรวจซ้ำตัวเลข (Dual-Verifier)")
 
-                run_btn = gr.Button("🌿 อ่านเอกสาร (Run PruksaOCR)", variant="primary", size="lg")
-
-                # 3 clean, zero-PII synthetic Thai examples (all run through Auto-Detect by default)
-                examples_data = [
-                    [
-                        str(SAMPLES_DIR / "invoice.png"),
-                        None,
-                        1,
-                        PRESET_AUTO,
-                        rec_choices[0],
-                        True,
-                        True,
-                        True,
-                        False,
-                        False,
-                    ],
-                    [
-                        str(SAMPLES_DIR / "slip_qr.png"),
-                        None,
-                        1,
-                        PRESET_AUTO,
-                        rec_choices[0],
-                        True,
-                        True,
-                        True,
-                        False,
-                        False,
-                    ],
-                    [
-                        str(SAMPLES_DIR / "multicolumn.png"),
-                        None,
-                        1,
-                        PRESET_AUTO,
-                        rec_choices[0],
-                        True,
-                        True,
-                        True,
-                        False,
-                        True,
-                    ],
-                ]
-                gr.Examples(
-                    examples=examples_data,
-                    inputs=[img_in, pdf_in, pdf_page, preset_in, rec_model_in, audit_in, rotate_in, thai_lm_in, dual_in, blocks_in],
-                    label="ลองกดทดสอบทันที (เอกสารสังเคราะห์ ไม่มีข้อมูลส่วนบุคคล)",
-                    cache_examples=False,
-                )
-
-            with gr.Column(scale=7):
-                banner_out = gr.HTML()
+            with gr.Column(scale=7, min_width=420):
+                banner_out = gr.HTML(value=EMPTY_BANNER_HTML)
                 with gr.Tabs():
-                    with gr.Tab("🖼️ กรอบพิกัด"):
+                    with gr.Tab("กรอบพิกัด"):
                         overlay_out = gr.Image(
                             type="numpy",
-                            label="เขียว = มั่นใจสูง • ส้ม = ควรตรวจทาน • แดง = เสี่ยงสูง • ฟ้า = Thai QR (CRC-16)",
-                            height=520,
+                            show_label=False,
+                            height=510,
                         )
-                    with gr.Tab("📝 ข้อความ & ตาราง"):
+                        gr.HTML(OVERLAY_LEGEND_HTML)
+                    with gr.Tab("ข้อความ & ตาราง"):
                         md_preview_out = gr.Markdown(elem_classes=["pk-md-box"])
-                    with gr.Tab("🛡️ Zero-Halu Audit"):
-                        audit_out = gr.HTML()
-                    with gr.Tab("📋 Markdown"):
-                        raw_md_out = gr.Code(language="markdown", label="คัดลอก Markdown")
-                    with gr.Tab("{ } JSON"):
-                        json_out = gr.Code(language="json", label="โครงสร้าง JSON (bbox + audit_issues)")
+                    with gr.Tab("Audit"):
+                        audit_out = gr.HTML(value=EMPTY_AUDIT_HTML)
+                    with gr.Tab("Markdown"):
+                        raw_md_out = gr.Code(language="markdown", show_label=False)
+                    with gr.Tab("JSON"):
+                        json_out = gr.Code(language="json", show_label=False)
 
-        run_btn.click(
-            fn=run_ocr,
-            inputs=[img_in, pdf_in, pdf_page, preset_in, rec_model_in, audit_in, rotate_in, thai_lm_in, dual_in, blocks_in],
-            outputs=[overlay_out, banner_out, md_preview_out, audit_out, raw_md_out, json_out],
-        )
+        ocr_inputs = [img_in, pdf_in, pdf_page, preset_in, rec_model_in, audit_in, rotate_in, thai_lm_in, dual_in, blocks_in]
+        ocr_outputs = [overlay_out, banner_out, md_preview_out, audit_out, raw_md_out, json_out]
 
-        gr.Markdown(
+        run_btn.click(fn=run_ocr, inputs=ocr_inputs, outputs=ocr_outputs)
+
+        # One-click sample chips: load image & immediately run Auto-Detect OCR
+        def _load_sample(fname: str):
+            return str(SAMPLES_DIR / fname), None, 1, PRESET_AUTO
+
+        for btn, fname in (
+            (ex_inv_btn, "invoice.png"),
+            (ex_slip_btn, "slip_qr.png"),
+            (ex_mc_btn, "multicolumn.png"),
+        ):
+            btn.click(
+                fn=lambda f=fname: _load_sample(f),
+                inputs=[],
+                outputs=[img_in, pdf_in, pdf_page, preset_in],
+            ).then(fn=run_ocr, inputs=ocr_inputs, outputs=ocr_outputs)
+
+        gr.HTML(
             """
-            ---
-            **PruksaOCR (Apache-2.0)** โดย [Genius-Tree](https://github.com/Genius-Tree/PruksaOCR) •
-            [Benchmarks (87.45%)](https://github.com/Genius-Tree/PruksaOCR/blob/main/BENCHMARKS.md) •
-            [โหมด Offline WebAssembly (ไม่ส่งไฟล์ออกจากเครื่อง)](https://genius-tree.github.io/PruksaOCR/wasm.html)
+            <footer class="pk-footer">
+              <strong>PruksaOCR</strong> (Apache-2.0) โดย
+              <a href="https://github.com/Genius-Tree/PruksaOCR" target="_blank" rel="noopener">Genius-Tree</a> •
+              <a href="https://github.com/Genius-Tree/PruksaOCR/blob/main/BENCHMARKS.md" target="_blank" rel="noopener">Benchmarks (87.45%)</a> •
+              <a href="https://genius-tree.github.io/PruksaOCR/wasm.html" target="_blank" rel="noopener">โหมด Offline WebAssembly</a>
+            </footer>
             """
         )
     return demo
@@ -1057,12 +1243,7 @@ if __name__ == "__main__":
         ssr_mode=False,
     )
     if "theme" in launch_sig:
-        kw["theme"] = gr.themes.Soft(
-            primary_hue="emerald",
-            neutral_hue="slate",
-            font=[gr.themes.GoogleFont("Noto Sans Thai"), "system-ui", "-apple-system", "sans-serif"],
-            font_mono=[gr.themes.GoogleFont("JetBrains Mono"), "ui-monospace", "SFMono-Regular", "monospace"],
-        )
+        kw["theme"] = build_theme()
     if "css" in launch_sig:
         kw["css"] = CUSTOM_CSS
     demo.launch(**kw)
