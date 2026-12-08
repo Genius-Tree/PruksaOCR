@@ -28,7 +28,7 @@ from .mobile import detect_glare_occlusion, flatten_illumination_lab, rectify_ca
 from .orient import LineOrientation, PageOrientation, rotate
 from .rec import Recognizer
 from .slip_audit import audit_slip_and_qr
-from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, grid_to_html, is_likely_chart_crop
+from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, grid_to_html, is_dash_ink, is_likely_chart_crop
 
 HEADING_LABELS = {"doc_title", "paragraph_title"}
 TABLE_LABELS = {"table"}
@@ -247,7 +247,7 @@ class Converter:
             tick("det")
 
             e_drops: list[dict] = []
-            lns = self._recognize_quads(page_img, q_all, keep_crops=keep_crops, empty_drops=e_drops if audit_on else None)
+            lns = self._recognize_quads(page_img, q_all, keep_crops=keep_crops, empty_drops=e_drops)
             tick("ocr")
             return blks, lns, e_drops
 
@@ -273,6 +273,7 @@ class Converter:
                     b["label"] = "chart"
 
         tables = [b for b in blocks if b["label"] in TABLE_LABELS] if self.tatr is not None else []
+        lines, empty_drops = recover_table_dashes(img, lines, empty_drops, tables, keep_crops=keep_crops)
         rest = [b for b in blocks if b not in tables]
         table_lines = {id(b): [] for b in tables}
         free = []
@@ -1044,6 +1045,70 @@ def pad_small_crops(crops: list[np.ndarray], bboxes: list[list[float]]) -> list[
         else:
             out.append(crop)
     return out
+
+
+_DASH_CHARS = frozenset("-–—")
+_UNREAD_MARK_CONF = 0.5   # a lone glyph the recognizer itself rates below even odds is not a reading
+
+
+def recover_table_dashes(img, lines, empty_drops, tables, keep_crops: bool = False):
+    """Read the lone dashes the detector boxed inside a table but the recognizer could not.
+
+    '-' is how Thai financial tables print "nothing here", and it is the one cell the recognizer fails on: a
+    dash alone in a box comes back blank, or as a stray '1' / '■' at p < 0.4. A box that is tiny against the
+    page's line height, sits inside a table, was read as nothing or as one glyph below even odds, and whose ink
+    is a single solid horizontal bar becomes '-'. Every other box is returned exactly as it came in.
+    Returns (lines, empty_drops) with the recovered dashes moved into `lines`.
+    """
+    if not tables or (not empty_drops and not lines):
+        return lines, empty_drops
+    heights = [max(1.0, l["bbox"][3] - l["bbox"][1]) for l in lines]
+    if len(heights) < 3:
+        return lines, empty_drops
+    med_h = statistics.median(heights)
+    H, W = img.shape[:2]
+
+    def tiny_in_table(b):
+        return (b[3] - b[1]) < 0.65 * med_h and (b[2] - b[0]) < 0.85 * med_h and any(_inside(_center(b), t["bbox"]) for t in tables)
+
+    # The detector sometimes boxes a dash edge to edge; look a little wider so the whole mark and the white
+    # around it are in view. Any neighbouring ink that comes into view makes the shape test refuse.
+    pad = max(2, int(round(0.12 * med_h)))
+
+    def dash_line(item):
+        x0, y0 = max(0, int(item["bbox"][0]) - pad), max(0, int(item["bbox"][1]) - pad)
+        x1, y1 = min(W, int(round(item["bbox"][2])) + pad), min(H, int(round(item["bbox"][3])) + pad)
+        if x1 <= x0 or y1 <= y0 or not is_dash_ink(img[y0:y1, x0:x1], med_h):
+            return None
+        entry = dict(
+            text="-", confidence=0.75, char_confidence=0.75, poly=item["poly"], bbox=item["bbox"], _flipped=False,
+            _raw_audit={
+                "risk_score": 0.15, "needs_review": False, "has_numeric": False,
+                "min_char_conf": 0.75, "min_margin": 0.75, "min_num_conf": 1.0,
+                "min_num_margin": 1.0, "min_dotcomma_margin": 1.0,
+                "max_blank_num_alt": 0.0, "max_blank_dotcomma_alt": 0.0,
+                "reasons": ["dash_shape_recovered"], "suggested_fix": None, "raw_spans": [],
+            },
+        )
+        if keep_crops:
+            entry["_crop"] = item.get("_crop", np.ascontiguousarray(img[y0:y1, x0:x1]))
+        return entry
+
+    out_lines, out_drops = [], []
+    for l in lines:
+        text = (l.get("text") or "").strip()
+        unread = len(text) == 1 and text not in _DASH_CHARS and l.get("char_confidence", 1.0) < _UNREAD_MARK_CONF
+        if not (unread and tiny_in_table(l["bbox"])):
+            out_lines.append(l)
+            continue
+        out_lines.append(dash_line(l) or l)
+    for ed in empty_drops:
+        dash = dash_line(ed) if tiny_in_table(ed["bbox"]) else None
+        if dash is not None:
+            out_lines.append(dash)
+        else:
+            out_drops.append(ed)
+    return out_lines, out_drops
 
 
 def filter_bad_lines(lines, overlap_min=0.5, band=0.45, page_wh: tuple[int, int] | None = None):

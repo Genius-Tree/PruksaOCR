@@ -983,6 +983,41 @@ def _prune_empty_columns(cells: list[dict], matched: dict[int, list[int]]) -> li
     return out
 
 
+def is_dash_ink(crop_bgr: np.ndarray, line_h: float) -> bool:
+    """True when the only ink in `crop_bgr` is one short, solid, horizontal bar: a lone '-' in a table cell.
+
+    The recognizer reads a line of text; a single dash floating in an otherwise empty box gives it nothing to
+    anchor on and it answers blank (or a stray glyph at p < 0.4). The shape itself is unambiguous, so it is
+    tested directly. `line_h` is the page's median text-line height, which keeps the limits DPI-independent.
+    """
+    if crop_bgr is None or crop_bgr.size == 0 or line_h <= 0:
+        return False
+    gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY) if crop_bgr.ndim == 3 else crop_bgr
+    h, w = gray.shape[:2]
+    if h < 2 or w < 3:
+        return False
+    border = np.concatenate([gray[0, :], gray[-1, :], gray[:, 0], gray[:, -1]])
+    bg = float(np.percentile(border, 80))
+    ink = ((bg - gray.astype(np.float32) > 28) & (gray < 195)).astype(np.uint8)
+    n_cc, _, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    if n_cc < 2:
+        return False
+    areas = stats[1:, cv2.CC_STAT_AREA]
+    main = 1 + int(np.argmax(areas))
+    x, y, bw, bh, area = (int(v) for v in stats[main])
+    if int(areas.sum()) - area > max(2, 0.10 * area):
+        return False  # something else is in the box: not a lone mark
+    if x == 0 or y == 0 or x + bw == w or y + bh == h:
+        return False  # runs off the box: a fragment of a ruling line or of a neighbouring glyph
+    return bool(
+        bw >= 3
+        and bw >= 2.0 * bh
+        and bh <= max(2.0, 0.30 * line_h)
+        and bw <= 1.2 * line_h
+        and area >= 0.5 * bw * bh
+    )
+
+
 def find_empty_ink_cells(
     crop_bgr: np.ndarray,
     cells: list[dict],
