@@ -1,0 +1,85 @@
+"""Command line: aksonocr FILE [FILE ...] [--format md|text|json] [--out DIR]."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="aksonocr", description="Thai document OCR: PDF/image -> Markdown, text or JSON.")
+    ap.add_argument("inputs", nargs="+", help="PDF or image files")
+    ap.add_argument("--format", "-f", choices=["md", "text", "json"], default="md")
+    ap.add_argument("--out", "-o", help="output directory (default: print to stdout)")
+    ap.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
+    ap.add_argument("--dpi", type=int, default=150, help="PDF render resolution")
+    ap.add_argument("--max-pages", type=int, default=None)
+    ap.add_argument("--dewarp", action="store_true", help="flatten curled/photographed pages")
+    ap.add_argument("--mobile-preprocess", action="store_true",
+                    help="4-pt card/slip perspective rectification + chroma-safe CIE L*a*b* shadow flattening")
+    ap.add_argument("--no-rotate", action="store_true", help="skip page orientation correction")
+    ap.add_argument("--no-tables", action="store_true", help="emit tables as plain text (skip table structure)")
+    ap.add_argument("--table-model", choices=["tatr", "wired", "slanet_plus", "slanet_det", "slanext", "slanext_wireless"], default="tatr",
+                    help="table structure backend (slanet_det/slanext fuse Apache-2.0 PaddlePaddle structure + RT-DETR-L cell det)")
+    ap.add_argument("--no-table-cell-det", action="store_true",
+                    help="disable RT-DETR-L cell box fusion for slanext/slanet_det modes")
+    ap.add_argument("--cell-recovery", action="store_true",
+                    help="crop and re-read empty table cells containing dark ink (recovers missed '-' / short numbers)")
+    ap.add_argument("--layout-model", choices=["v3", "v4"], default="v4",
+                    help="layout backend: v4 (PP-DocLayoutV4 quad + D2RO reading order, default) or v3 (PP-DocLayoutV3)")
+    ap.add_argument("--reading-order", choices=["layout", "rows", "xycut"], default="layout")
+    ap.add_argument("--line-flip", choices=["on", "off", "auto"], default="on",
+                    help="180-deg line re-read: on (always), auto (uncertain lines only), off")
+    ap.add_argument("--audit", action="store_true",
+                    help="enable 5-layer zero-halu audit engine (numeric margins, blank drops, ink loss, table math)")
+    ap.add_argument("--audit-threshold", type=float, default=0.25, help="risk_score cutoff for flagging lines")
+    ap.add_argument("--verifier", choices=["none", "openthai22", "akson_num_h64", "triple"], default="none",
+                    help="optional Apache-2.0 verifier (openthai22 | akson_num_h64 | triple)")
+    ap.add_argument("--verifier-dir", default=None, help="optional weights directory for verifier")
+    ap.add_argument("--numeric-rescue", action="store_true",
+                    help="opt-in conservative AksonNum-H64 rescue on syntax-error / low-margin numeric cells (audited)")
+    ap.add_argument("--quiet", "-q", action="store_true")
+    a = ap.parse_args(argv)
+
+    from . import load
+
+    flip_val = {"on": True, "off": False, "auto": "auto"}[a.line_flip]
+    verifier_val = None if a.verifier == "none" else a.verifier
+    conv = load(
+        device=a.device, dpi=a.dpi, dewarp=a.dewarp, mobile_preprocess=a.mobile_preprocess,
+        rotate=not a.no_rotate, tables=not a.no_tables,
+        table_model=a.table_model, table_cell_det=not a.no_table_cell_det, table_cell_recovery=a.cell_recovery,
+        layout_model=a.layout_model, reading_order=a.reading_order, line_flip=flip_val,
+        audit=a.audit or (verifier_val is not None), audit_threshold=a.audit_threshold,
+        verifier=verifier_val, verifier_dir=a.verifier_dir, numeric_rescue=a.numeric_rescue,
+    )
+    out_dir = Path(a.out) if a.out else None
+    if out_dir:
+        out_dir.mkdir(parents=True, exist_ok=True)
+    ext = {"md": ".md", "text": ".txt", "json": ".json"}[a.format]
+    for src in a.inputs:
+        t0 = time.time()
+        pages = list(conv.convert(src, max_pages=a.max_pages))
+        if a.format == "json":
+            body = json.dumps({"source": src, "pages": [p.to_dict() for p in pages]}, ensure_ascii=False, indent=1)
+        else:
+            sep = "\n\n<!-- page break -->\n\n" if a.format == "md" else "\n\n\f"
+            body = sep.join(p.markdown if a.format == "md" else p.text for p in pages)
+        if out_dir:
+            (out_dir / (Path(src).stem + ext)).write_text(body, encoding="utf-8")
+        else:
+            sys.stdout.write(body + "\n")
+        if not a.quiet:
+            extra = ""
+            if a.audit or verifier_val:
+                fl = sum(p.audit_summary.get("flagged_lines", 0) for p in pages)
+                tl = sum(p.audit_summary.get("total_lines", 0) for p in pages)
+                hi = sum(p.audit_summary.get("high_severity_issues", 0) for p in pages)
+                extra = f" | audit: {fl}/{tl} lines flagged, {hi} high-severity issues"
+            print(f"{src}: {len(pages)} page(s) in {time.time() - t0:.2f}s{extra}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,36 @@
+Pruksa-OCR (https://github.com/Genius-Tree/pruksa-ocr)
+Copyright 2026 Genius-Tree
+
+Derived from AksonOCR-Lite (https://github.com/Remtir/AksonOCR-Lite)
+Copyright 2026 Teetouch Jaknamon
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It includes or downloads the following third-party components:
+
+1. PaddleX post-processing code (aksonocr_lite/_vendor/paddlex_layout.py, and the
+   DB text-detection post-processing in aksonocr_lite/det.py)
+   Copyright (c) 2024 PaddlePaddle Authors. Apache License 2.0.
+   https://github.com/PaddlePaddle/PaddleX
+
+2. Model weights downloaded from Hugging Face Hub (official ONNX exports, Apache License 2.0):
+   - layout_v4.onnx           PP-DocLayoutV4                 (PaddlePaddle/PP-DocLayoutV4_onnx)
+   - layout.onnx              PP-DocLayoutV3                 (PaddlePaddle/PP-DocLayoutV3_onnx via Remtir/AksonOCR-Lite)
+   - det.onnx                 PP-OCRv6_medium_det            (PaddlePaddle/PP-OCRv6_medium_det_onnx via Remtir/AksonOCR-Lite)
+   - doc_ori.onnx             PP-LCNet_x1_0_doc_ori          (PaddlePaddle/PP-LCNet_x1_0_doc_ori_onnx via Remtir/AksonOCR-Lite)
+   - textline_ori.onnx        PP-LCNet_x1_0_textline_ori     (PaddlePaddle/PP-LCNet_x1_0_textline_ori_onnx via Remtir/AksonOCR-Lite)
+   - table_cls.onnx           PP-LCNet_x1_0_table_cls        (PaddlePaddle/PP-LCNet_x1_0_table_cls_onnx)
+   - slanet_plus.onnx         SLANet_plus                    (PaddlePaddle/SLANet_plus_onnx)
+   - slanext_wired.onnx       SLANeXt_wired                  (PaddlePaddle/SLANeXt_wired_onnx)
+   - slanext_wireless.onnx    SLANeXt_wireless               (PaddlePaddle/SLANeXt_wireless_onnx)
+   - table_cell_det_wired     RT-DETR-L_wired_table_cell_det (PaddlePaddle/RT-DETR-L_wired_table_cell_det_onnx)
+   - table_cell_det_wireless  RT-DETR-L_wireless_table_cell_det (PaddlePaddle/RT-DETR-L_wireless_table_cell_det_onnx)
+   Copyright (c) PaddlePaddle Authors.
+
+3. Model weights converted to ONNX and redistributed in Remtir/AksonOCR-Lite:
+   - tatr.onnx: microsoft/table-transformer-structure-recognition-v1.1-all
+     Copyright (c) Microsoft Corporation. MIT License.
+   - dewarp_mask.onnx, dewarp_grid.onnx: MonkeyOCRv2 document preprocessor
+     (https://github.com/Yuliang-Liu/MonkeyOCRv2). Apache License 2.0.
+   - rec.onnx: AksonOCR-Lite Thai recognizer, fine-tuned from PaddlePaddle
+     PP-OCRv6_tiny_rec (Apache License 2.0). Released under Apache License 2.0.

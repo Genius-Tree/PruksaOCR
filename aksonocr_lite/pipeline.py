@@ -1,0 +1,1079 @@
+"""Page pipeline: (dewarp) -> page rotation -> layout + text lines -> tables -> reading-order merge -> (audit) -> Markdown."""
+from __future__ import annotations
+
+import re
+import statistics
+import time
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Iterator
+
+import cv2
+import numpy as np
+
+from . import schema
+from .audit import (
+    CTCAnalyzer,
+    OpenThai22Verifier,
+    audit_table_arithmetic,
+    audit_thai_id_and_dates,
+    detect_ink_loss,
+    extract_table_continuation_state,
+    materialize_line_audit,
+)
+from .det import TextDetector, crop_quad
+from .inputs import load_pages
+from .layout import LayoutDetector, _row_major_generic, fill_missing_order_dicts
+from .mobile import detect_glare_occlusion, flatten_illumination_lab, rectify_card_or_doc
+from .orient import LineOrientation, PageOrientation, rotate
+from .rec import Recognizer
+from .slip_audit import audit_slip_and_qr
+from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, grid_to_html, is_likely_chart_crop
+
+HEADING_LABELS = {"doc_title", "paragraph_title"}
+TABLE_LABELS = {"table"}
+FIGURE_LABELS = {"image", "chart", "seal"}
+FORMULA_LABELS = {"display_formula", "inline_formula", "algorithm"}  # read as OCR text (no formula model)
+_SEV_RANK = {"high": 0, "medium": 1, "low": 2}
+
+
+@dataclass
+class Config:
+    device: str = "auto"                 # auto | cpu | cuda: layout, detection, tables, dewarp
+    small_device: str = "cpu"            # recognizer + orientation classifiers. These are tiny and see a new input
+                                         # shape for almost every crop width; on CUDA each new shape costs ~50 ms of
+                                         # setup, so CPU is several times faster even on a GPU machine.
+    dpi: int = 150                       # PDF render resolution
+    rotate: bool = True                  # page orientation correction (0/90/180/270)
+    dewarp: bool = False                 # flatten curled/photographed pages (needs the [dewarp] extra)
+    mobile_preprocess: bool = False      # Phase 4B: 4-pt card/slip rectification + chroma-safe CIE L*a*b* shadow flatten (Apache-2.0 OpenCV)
+    tables: bool = True                  # table structure (off: tables are emitted as plain OCR text)
+    table_model: str = "tatr"            # tatr (default 1.0.0) | wired (OpenCV wired -> TATR) | slanet_plus (7.8MB) | slanet_det (137MB) | slanext (PP-TableMagic) | slanext_wireless
+    table_wired_grid: bool = True        # use pixel-exact OpenCV wired-line grid on fully bordered tables (non-tatr modes)
+    table_cell_det: bool = True          # fuse SLANeXt/slanet_det topology with RT-DETR-L physical cell bboxes (Apache-2.0)
+    table_prune_empty_cols: bool = True  # prune phantom 100%-empty spacer columns in non-tatr modes
+    table_cell_recovery: bool = False    # crop & re-read empty table cells that contain dark ink (recovers missed '-' / '0' / short numbers)
+    table_min_score: float = 0.9         # layout confidence a table region needs to be parsed as a table
+    table_ocr: bool = True               # re-detect text inside table/chart crops (tighter boxes per cell)
+    det_limit_side_len: int = 1280
+    det_thresh: float = 0.3
+    det_box_thresh: float = 0.3
+    det_unclip_ratio: float = 2.0
+    table_det_unclip_ratio: float = 1.2
+    layout_model: str = "v4"             # v4 (PP-DocLayoutV4 quad + D2RO reading order, 1.5x faster) | v3 (PP-DocLayoutV3)
+    layout_threshold: float = 0.1
+    line_flip: bool | str = True         # True: always read 180 deg too; False: upright only; "auto": only uncertain lines
+    rec_budget: int = 3_000_000          # recognizer batch size in pixels
+    timings: bool = True
+    reading_order: str = "layout"        # layout | rows | xycut.
+                                         # layout: PP-DocLayoutV4 D2RO (or V3 + column-aware row-major fill_missing_order).
+                                         # rows: snowball-proof horizontal row-major (best for row-aligned tables/forms).
+                                         # xycut: recursive XY-Cut (handles multi-column pages + full-width headers).
+    row_overlap: float = 0.3             # y-overlap (fraction of the shorter block) to count as the same row
+    keep_short_captions: bool = False    # emit a figure's text even when it is a single short line. Off keeps
+                                         # 1.0.0 behaviour, which discards it silently.
+    lm_path: str | None = None           # character n-gram model (see lm.py). None: plain greedy decode (1.0.0).
+                                         # With a model, uncertain Thai clusters are re-read against it; digits,
+                                         # Latin and punctuation are never changed.
+    lexicon_path: str | None = None      # word list, one per line, for the rescoring guard (default: PyThaiNLP's)
+    lm_alpha: float = 0.2                # weight of the language model against the recognizer's own probability
+    lm_gate: float = 0.98                # clusters the recognizer is at least this sure of are left alone
+    lm_margin: float = 2.0               # score gain required to swap one dictionary word for another
+    lm_min_thai: int = 4                 # lines with fewer Thai characters than this are not rescored (no context)
+    # Phase 1: Verifiable Zero-Halu Audit Engine (all off by default for 1.0.0 backward compatibility)
+    audit: bool = False                  # enable 5-layer audit telemetry & localized review flags
+    audit_threshold: float = 0.25        # composite risk_score threshold for needs_review
+    audit_ink_loss: bool = True          # detect un-boxed dark ink clusters inside text/table blocks
+    audit_table_math: bool = True        # cross-check column/row totals, 2D triangulation, % share, 7% VAT, qty*price
+    audit_glare: bool = True             # Phase 4B: detect specular glare occlusion on glossy IDs/photos (0 FP on white paper)
+    audit_slip_qr: bool = True           # Phase 4B: BOT Mini-QR & PromptPay EMVCo QR cross-verifier + slip arithmetic rules
+    verifier: str | None = None          # optional secondary verifier: None | "openthai22" | "akson_num_h64" | "triple" (Apache-2.0)
+    verifier_risk_gate: float = 0.0      # 0.0 = verify all numeric lines; >0 = verify only risk >= gate
+    verifier_dir: str | None = None      # optional directory for verifier weights (e.g. .cache/akson_num_h64)
+    numeric_rescue: bool = False         # opt-in conservative H64 rescue on syntax-error / low-margin numeric cells (audited)
+    extra: dict = field(default_factory=dict)
+
+
+class Converter:
+    def __init__(self, config: Config | None = None, **kw):
+        self.cfg = config or Config(**kw)
+        c = self.cfg
+        self.layout = LayoutDetector(c.device, threshold=c.layout_threshold, model=c.layout_model)
+        self.det = TextDetector(c.device, limit_side_len=c.det_limit_side_len, thresh=c.det_thresh,
+                                box_thresh=c.det_box_thresh, unclip_ratio=c.det_unclip_ratio)
+        self.line_ori = LineOrientation(c.small_device)
+        self.rec = Recognizer(c.small_device, budget=c.rec_budget, flip=c.line_flip)
+        if c.audit or c.verifier:
+            self.rec.analyzer = CTCAnalyzer(self.rec.chars, risk_threshold=c.audit_threshold)
+        if c.lm_path:
+            from .lm import CharLM, Rescorer, load_words
+            self.rec.rescorer = Rescorer(CharLM.load(c.lm_path), load_words(c.lexicon_path), self.rec.chars,
+                                         alpha=c.lm_alpha, gate=c.lm_gate, margin=c.lm_margin,
+                                         min_thai=c.lm_min_thai)
+        if c.verifier == "openthai22":
+            self.verifier = OpenThai22Verifier(local_dir=c.verifier_dir)
+            self._verifier_label = "OpenThai2.2"
+        elif c.verifier == "akson_num_h64":
+            from .num_h64 import AksonNumH64Verifier
+            self.verifier = AksonNumH64Verifier(local_dir=c.verifier_dir, device=c.small_device)
+            self._verifier_label = "AksonNum-H64"
+        elif c.verifier == "triple":
+            from .num_h64 import TripleVerifier
+            self.verifier = TripleVerifier(h64_dir=c.verifier_dir, device=c.small_device)
+            self._verifier_label = "AksonNum-H64+OT2.2"
+        elif c.verifier is None:
+            self.verifier = None
+            self._verifier_label = ""
+        else:
+            raise ValueError(f"unsupported verifier: {c.verifier!r} (expected None, 'openthai22', 'akson_num_h64', or 'triple')")
+        self.page_ori = PageOrientation(c.small_device) if c.rotate else None
+        if c.tables:
+            self.tatr = TableStructure(c.device) if c.table_model == "tatr" else HybridTableStructure(
+                mode=c.table_model, device=c.device, use_wired_grid=c.table_wired_grid, use_cell_det=c.table_cell_det,
+            )
+        else:
+            self.tatr = None
+        self.dewarper = None
+        if c.dewarp:
+            from .dewarp import Dewarper
+            self.dewarper = Dewarper(c.device)
+        self._last_table_carry: dict | None = None
+
+    # ---------------------------------------------------------------- public API
+    def convert(self, src, max_pages: int | None = None, pages: list[int] | None = None) -> Iterator[schema.Page]:
+        """Yield one Page per input page (path, bytes, PIL image or BGR numpy array)."""
+        self._last_table_carry = None
+        prev_carry: dict | None = None
+        for i, img in enumerate(load_pages(src, dpi=self.cfg.dpi, max_pages=max_pages, pages=pages)):
+            pg = self.page(img, index=i, _table_carry=prev_carry)
+            prev_carry = self._last_table_carry
+            yield pg
+
+    def ocr(self, img: np.ndarray) -> list[schema.Line]:
+        """Text lines only (no layout), in top-to-bottom order."""
+        audit_on = self.cfg.audit or self.verifier is not None
+        raw_lines = self._lines(img, self.cfg.det_unclip_ratio, keep_crops=self.verifier is not None)
+        if audit_on:
+            audits = [
+                materialize_line_audit(l["_raw_audit"], l["poly"], i, l.get("_flipped", False), self.cfg.audit_threshold)
+                if l.get("_raw_audit") else None
+                for i, l in enumerate(raw_lines)
+            ]
+            if self.verifier is not None:
+                valid_crops = [l["_crop"] for l in raw_lines]
+                valid_audits = [a for a in audits if a is not None]
+                if len(valid_audits) == len(raw_lines):
+                    vkw = dict(risk_gate=self.cfg.verifier_risk_gate, risk_threshold=self.cfg.audit_threshold)
+                    if self.cfg.verifier in ("akson_num_h64", "triple"):
+                        vkw["numeric_rescue"] = self.cfg.numeric_rescue
+                    self.verifier.verify_lines(valid_crops, raw_lines, valid_audits, **vkw)
+            for l, a in zip(raw_lines, audits):
+                l["audit"] = a
+        return [schema.Line(**{k: v for k, v in l.items() if not k.startswith("_")}) for l in raw_lines]
+
+    def page(self, img: np.ndarray, index: int = 0, _table_carry: dict | None = None) -> schema.Page:
+        t, T = time.perf_counter(), {}
+        audit_on = self.cfg.audit or self.verifier is not None
+        keep_crops = self.verifier is not None
+
+        def tick(name):
+            nonlocal t
+            now = time.perf_counter()
+            T[name] = round(now - t, 4)
+            t = now
+
+        dewarped = False
+        if self.cfg.mobile_preprocess:
+            img, did_rect = rectify_card_or_doc(img)
+            img, did_flat = flatten_illumination_lab(img)
+            if did_rect or did_flat:
+                dewarped = dewarped or did_rect
+                tick("mobile")
+        if self.dewarper is not None:
+            img, dewarped = self.dewarper(img)
+            tick("dewarp")
+        angle = 0
+        if self.page_ori is not None:
+            angle = self.page_ori(img)
+            img = rotate(img, angle)
+            tick("rotate")
+        h, w = img.shape[:2]
+        # Phase 4A: Run layout BEFORE text-line recognition so table/chart regions are detected once
+        # with tight unclip and NEVER OCR'd twice (eliminates full-page double recognition over tables).
+        def _run_layout_det_rec(page_img: np.ndarray):
+            ph, pw = page_img.shape[:2]
+            blks = [dict(label=b.label, score=b.score, bbox=b.bbox, order=b.order) for b in self.layout(page_img)]
+            blks = [b for b in blks if b["label"] not in TABLE_LABELS or b["score"] >= self.cfg.table_min_score]
+            for b in blks:
+                if b["label"] in FORMULA_LABELS:
+                    b["label"] = "text"
+            tick("layout")
+
+            p_quads = self.det(page_img, unclip_ratio=self.cfg.det_unclip_ratio)
+            q_all = p_quads
+            if self.cfg.table_ocr:
+                regions = [b for b in blks if b["label"] in TABLE_LABELS | {"chart"}]
+                if regions:
+                    p_bboxes = [
+                        [float(q[:, 0].min()), float(q[:, 1].min()), float(q[:, 0].max()), float(q[:, 1].max())]
+                        for q in p_quads
+                    ]
+                    owner = {}
+                    for i, qb in enumerate(p_bboxes):
+                        c = _center(qb)
+                        hits = [r for r in regions if _inside(c, r["bbox"])]
+                        if hits:
+                            owner[i] = id(max(hits, key=lambda r: _overlap(qb, r["bbox"])))
+                    replaced, extra_q = set(), []
+                    for r in regions:
+                        rx0, ry0, rx1, ry1 = [max(0, int(v)) for v in r["bbox"]]
+                        rx1, ry1 = min(pw, rx1), min(ph, ry1)
+                        if rx1 <= rx0 or ry1 <= ry0:
+                            continue
+                        r_quads = self.det(np.ascontiguousarray(page_img[ry0:ry1, rx0:rx1]), unclip_ratio=self.cfg.table_det_unclip_ratio)
+                        if not r_quads:
+                            continue
+                        offset = np.array([rx0, ry0], dtype=np.float32)
+                        for rq in r_quads:
+                            extra_q.append(rq + offset)
+                        replaced.add(id(r))
+                    q_all = [q for i, q in enumerate(p_quads) if owner.get(i) not in replaced] + extra_q
+            tick("det")
+
+            e_drops: list[dict] = []
+            lns = self._recognize_quads(page_img, q_all, keep_crops=keep_crops, empty_drops=e_drops if audit_on else None)
+            tick("ocr")
+            return blks, lns, e_drops
+
+        blocks, lines, empty_drops = _run_layout_det_rec(img)
+        # Self-verifying 180-deg orientation guard: if >=70% of substantial recognized lines had to be
+        # flipped 180 deg by LineOrientation/Recognizer to read upright, doc_ori mis-oriented the page
+        # (either false 180 or missed 180) — rotate 180 deg and re-run once so reading order is top-to-bottom.
+        if self.page_ori is not None:
+            sub_lines = [l for l in lines if len((l.get("text") or "").strip()) >= 4]
+            if len(sub_lines) >= 4 and (sum(1 for l in sub_lines if l.get("_flipped")) / len(sub_lines)) >= 0.70:
+                img = rotate(img, 180)
+                angle = (angle + 180) % 360
+                h, w = img.shape[:2]
+                blocks, lines, empty_drops = _run_layout_det_rec(img)
+        lines = filter_bad_lines(lines, page_wh=(w, h))
+
+        # Phase 4B: Chart-vs-Table disambiguation guard — demote mislabelled bar/pie charts before table parsing
+        for b in blocks:
+            if b["label"] in TABLE_LABELS:
+                bx0, by0, bx1, by1 = [max(0, int(v)) for v in b["bbox"]]
+                bx1, by1 = min(w, bx1), min(h, by1)
+                if bx1 > bx0 and by1 > by0 and is_likely_chart_crop(img[by0:by1, bx0:bx1], b["bbox"], blocks):
+                    b["label"] = "chart"
+
+        tables = [b for b in blocks if b["label"] in TABLE_LABELS] if self.tatr is not None else []
+        rest = [b for b in blocks if b not in tables]
+        table_lines = {id(b): [] for b in tables}
+        free = []
+        for i, l in enumerate(lines):
+            c = _center(l["bbox"])
+            hits = [b for b in tables if _inside(c, b["bbox"])]
+            if hits:
+                table_lines[id(max(hits, key=lambda b: _overlap(l["bbox"], b["bbox"])))].append(i)
+            else:
+                free.append(i)
+        cell_audit_spans: list[schema.AuditSpan] = []
+        recovered_count = 0
+        for b in tables:
+            b["html"], extra_lines, extra_spans = self._table_html(
+                img, b, [lines[i] for i in table_lines[id(b)]],
+                keep_crops=keep_crops, audit_on=audit_on,
+            )
+            if extra_lines:
+                base_idx = len(lines)
+                lines.extend(extra_lines)
+                table_lines[id(b)].extend(range(base_idx, len(lines)))
+                recovered_count += len(extra_lines)
+            if extra_spans:
+                cell_audit_spans.extend(extra_spans)
+            b["_lines"] = table_lines[id(b)]
+        tick("tables")
+
+        # Materialize line-level audits + Glare Occlusion + optional Dual-Engine Verifier on ALL surviving lines
+        glare_issues: list[schema.AuditSpan] = []
+        if audit_on:
+            line_audits: list[schema.LineAudit] = []
+            for i, l in enumerate(lines):
+                l["_line_id"] = i
+                raw_a = l.get("_raw_audit")
+                a = materialize_line_audit(raw_a, l["poly"], i, l.get("_flipped", False), self.cfg.audit_threshold) if raw_a else schema.LineAudit(
+                    risk_score=0.0, needs_review=False, has_numeric=False, min_char_conf=1.0, min_margin=1.0,
+                    min_num_conf=1.0, min_num_margin=1.0, min_dotcomma_margin=1.0,
+                    max_blank_num_alt=0.0, max_blank_dotcomma_alt=0.0,
+                )
+                l["_audit"] = a
+                line_audits.append(a)
+            # Detect specular glare BEFORE verifier so glare-occluded lines block opt-in --numeric-rescue!
+            if self.cfg.audit_glare and lines:
+                glare_issues = detect_glare_occlusion(img, lines)
+            if self.verifier is not None and lines:
+                before_texts = [l["text"] for l in lines] if self.cfg.numeric_rescue else None
+                vkw = dict(risk_gate=self.cfg.verifier_risk_gate, risk_threshold=self.cfg.audit_threshold)
+                if self.cfg.verifier in ("akson_num_h64", "triple"):
+                    vkw["numeric_rescue"] = self.cfg.numeric_rescue
+                self.verifier.verify_lines([l["_crop"] for l in lines], lines, line_audits, **vkw)
+                # If opt-in numeric_rescue updated any table cell line, rebuild that table's HTML cleanly!
+                if before_texts is not None:
+                    prune = self.cfg.table_prune_empty_cols and self.cfg.table_model != "tatr"
+                    for b in tables:
+                        idxs_t = b.get("_lines", [])
+                        if b.get("_cells") and any(lines[i]["text"] != before_texts[i] for i in idxs_t):
+                            x0, y0 = max(0, int(b["bbox"][0])), max(0, int(b["bbox"][1]))
+                            cl = [dict(text=lines[i]["text"], bbox=[lines[i]["bbox"][0] - x0, lines[i]["bbox"][1] - y0,
+                                                                    lines[i]["bbox"][2] - x0, lines[i]["bbox"][3] - y0])
+                                  for i in idxs_t]
+                            b["html"] = grid_to_html(b["_cells"], cl, prune_empty_cols=prune)
+                tick("verify")
+
+        if not rest and free:
+            rest = [dict(label="text", score=1.0, bbox=[0.0, 0.0, float(w), float(h)], order=0.0)]
+            blocks.append(rest[0])
+        orphan_blocks = assign_lines(lines, free, rest, create_orphan_blocks=True)
+        if orphan_blocks:
+            rest.extend(orphan_blocks)
+            blocks.extend(orphan_blocks)
+            fill_missing_order_dicts(blocks)
+        promote_text_rich_figures(rest, lines, w * h)
+        for b in rest:
+            b["_lines"] = sort_block_lines(b["_lines"], lines, split_columns=(b["label"] not in TABLE_LABELS))
+
+        out_blocks, md = [], []
+        if self.cfg.reading_order == "rows":
+            seq = row_major(blocks, self.cfg.row_overlap)
+        elif self.cfg.reading_order == "xycut":
+            seq = xy_cut_order(blocks, row_overlap=self.cfg.row_overlap)
+        else:
+            seq = sorted(blocks, key=lambda b: b["order"] if b.get("order") is not None else 1e9)
+
+        for k, b in enumerate(seq):
+            idx = sort_block_lines(b.get("_lines", []), lines, split_columns=(b["label"] not in TABLE_LABELS))
+            b["_lines"] = idx
+            text = "\n".join(lines[i]["text"] for i in idx if lines[i]["text"])
+            md_part = block_markdown(b, text, len(idx), self.cfg.keep_short_captions)
+            if md_part:
+                md.append(md_part)
+            out_blocks.append(schema.Block(id=k, label=b["label"], bbox=[round(v, 1) for v in b["bbox"]],
+                                           score=round(b["score"], 4), order=b["order"], text=text,
+                                           html=b.get("html") or None, line_ids=list(idx)))
+        tick("merge")
+
+        # Page-level audit aggregation: Layer 1-3 line spans + Layer 4A ink loss + Layer 4B table math + Layer 5 dual
+        audit_issues: list[schema.AuditSpan] = []
+        audit_summary: dict = {}
+        if audit_on:
+            line_to_block = {li: b.id for b in out_blocks for li in b.line_ids}
+            for i, l in enumerate(lines):
+                a: schema.LineAudit = l["_audit"]
+                bid = line_to_block.get(i)
+                for sp in a.spans:
+                    sp.block_id = bid
+                if a.needs_review:
+                    if a.spans:
+                        audit_issues.extend(a.spans)
+                    else:
+                        audit_issues.append(schema.AuditSpan(
+                            kind="low_line_confidence",
+                            severity="medium",
+                            bbox=list(l["bbox"]),
+                            text=l["text"],
+                            message="; ".join(a.reasons) or f"risk={a.risk_score:.2f}",
+                            line_id=i,
+                            block_id=bid,
+                        ))
+                else:
+                    # Preserve transparent low-severity audit trail for opt-in numeric_rescued cells
+                    for sp in a.spans:
+                        if sp.kind == "numeric_rescued":
+                            audit_issues.append(sp)
+            if cell_audit_spans:
+                audit_issues.extend(cell_audit_spans)
+            if glare_issues:
+                for gsp in glare_issues:
+                    if gsp.line_id is not None:
+                        gsp.block_id = line_to_block.get(gsp.line_id)
+                audit_issues.extend(glare_issues)
+            if self.cfg.audit_ink_loss:
+                audit_issues.extend(detect_ink_loss(img, seq, lines))
+            surviving_drops = [
+                ed for ed in empty_drops
+                if not any(_inside(_center(ed["bbox"]), l["bbox"]) for l in lines)
+            ]
+            if surviving_drops:
+                drop_ot: dict[int, tuple[str, float]] = {}
+                if self.verifier is not None:
+                    v_idxs = [k for k, ed in enumerate(surviving_drops) if "_crop" in ed]
+                    if v_idxs:
+                        ot_batch = self.verifier.engine.recognize([surviving_drops[k]["_crop"] for k in v_idxs])
+                        for k, item_r in zip(v_idxs, ot_batch):
+                            ot_t = str(item_r[0]) if isinstance(item_r, tuple) else str(item_r)
+                            ot_c = float(item_r[1]) if isinstance(item_r, tuple) and len(item_r) > 1 else 1.0
+                            if ot_t.strip():
+                                drop_ot[k] = (ot_t, ot_c)
+                for k, ed in enumerate(surviving_drops):
+                    cands = []
+                    msg = "detected text box produced empty recognition — possible dropped text/number"
+                    if k in drop_ot:
+                        ot_t, ot_c = drop_ot[k]
+                        cands = [[ot_t, round(ot_c, 4)]]
+                        msg = f"empty recognition on detected box ({self._verifier_label} read '{ot_t}')"
+                    audit_issues.append(schema.AuditSpan(
+                        kind="empty_recognition",
+                        severity="high",
+                        bbox=ed["bbox"],
+                        text="",
+                        message=msg,
+                        candidates=cands,
+                    ))
+            next_table_carry: dict | None = None
+            if self.cfg.audit_table_math:
+                used_carry = False
+                for k, b in enumerate(seq):
+                    if b.get("html"):
+                        blines = [lines[i] for i in b.get("_lines", [])]
+                        cur_carry = None
+                        if (
+                            not used_carry
+                            and _table_carry is not None
+                            and b["bbox"][1] <= 0.35 * h
+                            and abs((b["bbox"][0] / max(w, 1)) - _table_carry["norm_x0"]) <= 0.06
+                            and abs((b["bbox"][2] / max(w, 1)) - _table_carry["norm_x1"]) <= 0.06
+                        ):
+                            cur_carry = _table_carry
+                            used_carry = True
+                        audit_issues.extend(audit_table_arithmetic(
+                            b["html"], b["bbox"], block_id=k, block_lines=blines, carry_in=cur_carry,
+                        ))
+                        if b["bbox"][3] >= 0.55 * h:
+                            next_table_carry = extract_table_continuation_state(b["html"], b["bbox"], float(w))
+            self._last_table_carry = next_table_carry
+            audit_issues.extend(audit_thai_id_and_dates(lines))
+            decoded_qrs: list[dict] = []
+            if self.cfg.audit_slip_qr:
+                slip_issues, decoded_qrs = audit_slip_and_qr(img, lines, blocks=seq)
+                audit_issues.extend(slip_issues)
+            audit_issues.sort(key=lambda s: (_SEV_RANK.get(s.severity, 9), s.bbox[1], s.bbox[0]))
+            n_lines = len(lines)
+            n_num = sum(1 for l in lines if l["_audit"].has_numeric)
+            n_flag = sum(1 for l in lines if l["_audit"].needs_review)
+            n_flag_num = sum(1 for l in lines if l["_audit"].needs_review and l["_audit"].has_numeric)
+            n_ver = sum(1 for l in lines if l["_audit"].verifier_text is not None)
+            n_dis = sum(1 for l in lines if l["_audit"].verifier_agrees_num is False)
+            audit_summary = {
+                "total_lines": n_lines,
+                "numeric_lines": n_num,
+                "flagged_lines": n_flag,
+                "flagged_numeric_lines": n_flag_num,
+                "review_rate_pct": round(100.0 * n_flag / max(n_lines, 1), 2),
+                "numeric_review_rate_pct": round(100.0 * n_flag_num / max(n_num, 1), 2) if n_num else 0.0,
+                "total_issues": len(audit_issues),
+                "high_severity_issues": sum(1 for s in audit_issues if s.severity == "high"),
+                "issues_by_kind": dict(Counter(s.kind for s in audit_issues)),
+                "dual_verified_lines": n_ver,
+                "dual_disagreements": n_dis,
+                "recovered_table_cells": recovered_count,
+                "suggested_fixes": sum(1 for l in lines if l["_audit"].suggested_fix is not None),
+                "qr_codes_decoded": len(decoded_qrs),
+                "qr_codes_crc_verified": sum(1 for q in decoded_qrs if q.get("parsed") and q["parsed"].get("crc_valid")),
+            }
+            tick("audit")
+        else:
+            self._last_table_carry = None
+
+        schema_lines = [
+            schema.Line(
+                text=l["text"], confidence=l["confidence"], char_confidence=l["char_confidence"],
+                bbox=l["bbox"], poly=l["poly"], audit=l.get("_audit") if audit_on else None,
+            )
+            for l in lines
+        ]
+        return schema.Page(
+            index=index, width=w, height=h, rotation=angle, dewarped=dewarped,
+            markdown=format_html_tables("\n\n".join(md)), lines=schema_lines,
+            blocks=out_blocks, timings=T if self.cfg.timings else {},
+            audit_issues=audit_issues, audit_summary=audit_summary,
+        )
+
+    # ---------------------------------------------------------------- stages
+    def _recognize_quads(self, img, quads, keep_crops: bool = False, empty_drops: list[dict] | None = None):
+        if not quads:
+            return []
+        bboxes = [
+            [float(q[:, 0].min()), float(q[:, 1].min()), float(q[:, 0].max()), float(q[:, 1].max())]
+            for q in quads
+        ]
+        crops = [crop_quad(img, q) for q in quads]
+        # Pad tiny isolated single-symbol crops (centered dashes '-'/'–', footnote '*') to median line height
+        # so vertical resize to H=48/H=64 does not stretch a 2px dash 5-9x into a solid black block.
+        crops = pad_small_crops(crops, bboxes)
+        ori_flipped = [False] * len(crops)
+        if crops:
+            for k, up in enumerate(self.line_ori(crops)):
+                if up:
+                    crops[k] = np.ascontiguousarray(crops[k][::-1, ::-1])
+                    ori_flipped[k] = True
+        want_audit = self.rec.analyzer is not None
+        out = []
+        for q, bbox, crop, oflip, (text, conf, cconf, raw_audit, rflip) in zip(
+            quads, bboxes, crops, ori_flipped, self.rec.recognize_detailed(crops, collect_audit=want_audit)
+        ):
+            if not text:
+                if empty_drops is not None:
+                    item = {"bbox": bbox, "poly": [[float(x), float(y)] for x, y in q]}
+                    if keep_crops:
+                        item["_crop"] = crop
+                    empty_drops.append(item)
+                continue
+            entry = dict(
+                text=text, confidence=round(conf, 4), char_confidence=round(cconf, 4),
+                poly=[[float(x), float(y)] for x, y in q],
+                bbox=bbox,
+                _flipped=bool(oflip ^ rflip),
+            )
+            if want_audit:
+                entry["_raw_audit"] = raw_audit
+            if keep_crops:
+                entry["_crop"] = np.ascontiguousarray(crop[::-1, ::-1]) if rflip else crop
+            out.append(entry)
+        return out
+
+    def _lines(self, img, unclip_ratio, keep_crops: bool = False, empty_drops: list[dict] | None = None):
+        quads = self.det(img, unclip_ratio=unclip_ratio)
+        return self._recognize_quads(img, quads, keep_crops=keep_crops, empty_drops=empty_drops)
+
+    def _region_ocr(self, img, lines, regions, keep_crops: bool = False, empty_drops: list[dict] | None = None):
+        """Re-run detection + recognition inside each table/chart crop with a tighter unclip ratio, so text in
+        neighbouring cells is not merged into one page-level box; the crop's lines replace the page lines whose
+        centre falls in that region."""
+        if not regions:
+            return lines
+        H, W = img.shape[:2]
+        owner = {}
+        for i, l in enumerate(lines):
+            c = _center(l["bbox"])
+            hits = [r for r in regions if _inside(c, r["bbox"])]
+            if hits:
+                owner[i] = id(max(hits, key=lambda r: _overlap(l["bbox"], r["bbox"])))
+        replaced, extra = set(), []
+        for r in regions:
+            x0, y0, x1, y1 = [max(0, int(v)) for v in r["bbox"]]
+            x1, y1 = min(W, x1), min(H, y1)
+            if x1 <= x0 or y1 <= y0:
+                continue
+            sub_drops: list[dict] | None = [] if empty_drops is not None else None
+            got = self._lines(np.ascontiguousarray(img[y0:y1, x0:x1]), self.cfg.table_det_unclip_ratio,
+                              keep_crops=keep_crops, empty_drops=sub_drops)
+            if sub_drops:
+                for ed in sub_drops:
+                    ed["bbox"] = [ed["bbox"][0] + x0, ed["bbox"][1] + y0, ed["bbox"][2] + x0, ed["bbox"][3] + y0]
+                    ed["poly"] = [[p[0] + x0, p[1] + y0] for p in ed["poly"]]
+                empty_drops.extend(sub_drops)
+            if not got:
+                continue
+            for l in got:
+                l["bbox"] = [l["bbox"][0] + x0, l["bbox"][1] + y0, l["bbox"][2] + x0, l["bbox"][3] + y0]
+                l["poly"] = [[p[0] + x0, p[1] + y0] for p in l["poly"]]
+            replaced.add(id(r))
+            extra += got
+        return [l for i, l in enumerate(lines) if owner.get(i) not in replaced] + extra
+
+    def _table_html(self, img, block, tlines, keep_crops: bool = False, audit_on: bool = False):
+        H, W = img.shape[:2]
+        x0, y0, x1, y1 = [max(0, int(v)) for v in block["bbox"]]
+        x1, y1 = min(W, x1), min(H, y1)
+        if x1 <= x0 or y1 <= y0:
+            return "", [], []
+        table_crop = np.ascontiguousarray(img[y0:y1, x0:x1])
+        cells, _ = self.tatr(table_crop)
+        crop_lines = [dict(text=l["text"], bbox=[l["bbox"][0] - x0, l["bbox"][1] - y0, l["bbox"][2] - x0, l["bbox"][3] - y0])
+                      for l in tlines]
+
+        extra_lines: list[dict] = []
+        extra_spans: list[schema.AuditSpan] = []
+        if self.cfg.table_cell_recovery and cells:
+            empty_cands = find_empty_ink_cells(table_crop, cells, crop_lines)
+            if empty_cands:
+                sub_crops = []
+                for item in empty_cands:
+                    ix0, iy0, ix1, iy1 = [int(round(v)) for v in item["ink_bbox"]]
+                    sub_crops.append(np.ascontiguousarray(table_crop[iy0:iy1, ix0:ix1]))
+                want_audit = self.rec.analyzer is not None
+                rec_res = self.rec.recognize_detailed(sub_crops, collect_audit=want_audit)
+                unrec_items: list[tuple[dict, np.ndarray, list[float]]] = []
+                for item, scrop, (text, conf, cconf, raw_audit, rflip) in zip(empty_cands, sub_crops, rec_res):
+                    ix0, iy0, ix1, iy1 = item["ink_bbox"]
+                    pbbox = [float(ix0 + x0), float(iy0 + y0), float(ix1 + x0), float(iy1 + y0)]
+                    ppoly = [[pbbox[0], pbbox[1]], [pbbox[2], pbbox[1]], [pbbox[2], pbbox[3]], [pbbox[0], pbbox[3]]]
+                    if text and cconf >= 0.65:
+                        entry = dict(
+                            text=text, confidence=round(conf, 4), char_confidence=round(cconf, 4),
+                            poly=ppoly, bbox=pbbox,
+                        )
+                        if want_audit:
+                            entry["_raw_audit"] = raw_audit
+                            entry["_flipped"] = bool(rflip)
+                        if keep_crops:
+                            entry["_crop"] = scrop
+                        extra_lines.append(entry)
+                        crop_lines.append(dict(text=text, bbox=[ix0, iy0, ix1, iy1]))
+                    elif item["is_dash_shape"]:
+                        # Transparently recover missed centered dash '-' inside empty Thai table cell
+                        entry = dict(text="-", confidence=0.75, char_confidence=0.75, poly=ppoly, bbox=pbbox)
+                        if want_audit:
+                            entry["_raw_audit"] = {
+                                "risk_score": 0.15, "needs_review": False, "has_numeric": False,
+                                "min_char_conf": 0.75, "min_margin": 0.75, "min_num_conf": 1.0,
+                                "min_num_margin": 1.0, "min_dotcomma_margin": 1.0,
+                                "max_blank_num_alt": 0.0, "max_blank_dotcomma_alt": 0.0,
+                                "reasons": ["cell_recovered_dash"], "suggested_fix": None, "raw_spans": [],
+                            }
+                            entry["_flipped"] = False
+                        if keep_crops:
+                            entry["_crop"] = scrop
+                        extra_lines.append(entry)
+                        crop_lines.append(dict(text="-", bbox=[ix0, iy0, ix1, iy1]))
+                    elif audit_on and item["raw_ink_px"] >= 24:
+                        unrec_items.append((item, scrop, pbbox))
+                if unrec_items:
+                    ot_batch = self.verifier.engine.recognize([u[1] for u in unrec_items]) if self.verifier is not None else []
+                    for idx_u, (item, _scrop, pbbox) in enumerate(unrec_items):
+                        cands = []
+                        msg = f"unrecognized dark ink ({item['raw_ink_px']} px) inside empty table cell"
+                        if idx_u < len(ot_batch):
+                            ot_r = ot_batch[idx_u]
+                            ot_t = str(ot_r[0]) if isinstance(ot_r, tuple) else str(ot_r)
+                            ot_c = float(ot_r[1]) if isinstance(ot_r, tuple) and len(ot_r) > 1 else 1.0
+                            if ot_t.strip():
+                                cands = [[ot_t, round(ot_c, 4)]]
+                                msg = f"unrecognized table cell ink ({self._verifier_label} read '{ot_t}')"
+                        extra_spans.append(schema.AuditSpan(
+                            kind="cell_ink_unrecognized",
+                            severity="high",
+                            bbox=pbbox,
+                            text="",
+                            message=msg,
+                            candidates=cands,
+                        ))
+
+        prune = self.cfg.table_prune_empty_cols and self.cfg.table_model != "tatr"
+        block["_cells"] = cells
+        return grid_to_html(cells, crop_lines, prune_empty_cols=prune), extra_lines, extra_spans
+
+
+# -------------------------------------------------------------------- merge helpers
+def _center(b):
+    return (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+
+
+def _inside(pt, b, pad=2):
+    return b[0] - pad <= pt[0] <= b[2] + pad and b[1] - pad <= pt[1] <= b[3] + pad
+
+
+def _area(b):
+    return max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
+
+
+def _overlap(a, b):
+    x0, y0, x1, y1 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
+    return 0.0 if x1 <= x0 or y1 <= y0 else (x1 - x0) * (y1 - y0)
+
+
+_NO_ORPHAN_ABSORB_LABELS = frozenset({"header", "footer", "header_image", "footer_image", "number", "page_number"}) | FIGURE_LABELS
+
+
+_DIGIT_RE = re.compile(r"[0-9๐-๙]")
+
+
+def _is_paired_key_value_cols(left: list[int], right: list[int], lines: list[dict]) -> bool:
+    """Return True when two side-by-side line columns look like a label/amount table or key-value list
+    (e.g. Thai budget line items + baht amounts, bank slips) that MUST be read row-by-row rather than
+    column-by-column."""
+    if not left or not right:
+        return True
+    r_short_num = 0
+    for i in right:
+        t = (lines[i].get("text") or "").strip()
+        if len(t) <= 12 or (len(t) <= 22 and _DIGIT_RE.search(t)):
+            r_short_num += 1
+    if r_short_num / len(right) >= 0.50:
+        return True
+    smaller, larger = (left, right) if len(left) <= len(right) else (right, left)
+    if abs(len(left) - len(right)) <= 1:
+        aligned = 0
+        for i in smaller:
+            yi0, yi1 = lines[i]["bbox"][1], lines[i]["bbox"][3]
+            hi = max(1.0, yi1 - yi0)
+            if any(
+                (min(yi1, lines[j]["bbox"][3]) - max(yi0, lines[j]["bbox"][1]))
+                >= 0.45 * min(hi, max(1.0, lines[j]["bbox"][3] - lines[j]["bbox"][1]))
+                for j in larger
+            ):
+                aligned += 1
+        if aligned / len(smaller) >= 0.75:
+            return True
+    return False
+
+
+def _sort_lines_rows_only(idxs: list[int], lines: list[dict]) -> list[int]:
+    if len(idxs) <= 1:
+        return list(idxs)
+    hs = [max(1.0, lines[i]["bbox"][3] - lines[i]["bbox"][1]) for i in idxs]
+    med_h = statistics.median(hs)
+    # Sort by vertical centre (width-invariant on slightly tilted phone photos) then x0
+    ordered = sorted(idxs, key=lambda i: (0.5 * (lines[i]["bbox"][1] + lines[i]["bbox"][3]), lines[i]["bbox"][0]))
+    rows: list[list[int]] = []
+    for i in ordered:
+        b = lines[i]["bbox"]
+        x0, y0, x1, y1 = b[0], b[1], b[2], b[3]
+        yc = 0.5 * (y0 + y1)
+        bh, bw = max(1.0, y1 - y0), max(1.0, x1 - x0)
+        placed = False
+        for r in reversed(rows):
+            # Horizontally overlapping lines are vertically stacked (critical on tilted photos!), never same row
+            if any(
+                max(0.0, min(x1, lines[k]["bbox"][2]) - max(x0, lines[k]["bbox"][0]))
+                >= 0.30 * min(bw, max(1.0, lines[k]["bbox"][2] - lines[k]["bbox"][0]))
+                for k in r
+            ):
+                continue
+            ry0 = sum(lines[k]["bbox"][1] for k in r) / len(r)
+            ry1 = sum(lines[k]["bbox"][3] for k in r) / len(r)
+            ryc = 0.5 * (ry0 + ry1)
+            ov = min(y1, ry1) - max(y0, ry0)
+            min_h = max(1.0, min(bh, ry1 - ry0))
+            if (ov > 0 and ov >= 0.45 * min_h) or abs(yc - ryc) <= 0.35 * med_h:
+                r.append(i)
+                placed = True
+                break
+            if y0 > ry1 + med_h:
+                break
+        if not placed:
+            rows.append([i])
+    rows.sort(key=lambda r: sum(0.5 * (lines[k]["bbox"][1] + lines[k]["bbox"][3]) for k in r) / len(r))
+    return [i for r in rows for i in sorted(r, key=lambda k: lines[k]["bbox"][0])]
+
+
+def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = False) -> list[int]:
+    """DPI-adaptive reading order inside a block: cluster lines sharing a visual row (y-overlap >= 0.45
+    of shorter height or vertical centre within 0.35 * median height), then sort rows top-to-bottom and
+    segments within each row left-to-right. When `split_columns=True` and a large non-table block (>=8 lines)
+    contains genuinely independent multi-column prose/diagrams separated by a clean vertical gutter (and NOT
+    a row-paired label/amount table), split columns left-to-right first."""
+    if len(idxs) <= 1:
+        return list(idxs)
+    if split_columns and len(idxs) >= 8:
+        hs = [max(1.0, lines[i]["bbox"][3] - lines[i]["bbox"][1]) for i in idxs]
+        med_h = statistics.median(hs)
+        gap_thr = max(24.0, 1.5 * med_h)
+
+        def _rec_cols(sub: list[int]) -> list[int]:
+            if len(sub) < 6:
+                return _sort_lines_rows_only(sub, lines)
+            # Check clean vertical whitespace gutters across the entire subset
+            by_x = sorted(sub, key=lambda i: (lines[i]["bbox"][0], lines[i]["bbox"][2]))
+            cols: list[list[int]] = [[by_x[0]]]
+            cur_x1 = lines[by_x[0]]["bbox"][2]
+            for i in by_x[1:]:
+                if lines[i]["bbox"][0] - cur_x1 >= gap_thr:
+                    cols.append([i])
+                    cur_x1 = lines[i]["bbox"][2]
+                else:
+                    cols[-1].append(i)
+                    cur_x1 = max(cur_x1, lines[i]["bbox"][2])
+            if len(cols) >= 2 and all(len(c) >= 3 for c in cols):
+                # Reject row-paired label/amount or key-value tables
+                if not any(_is_paired_key_value_cols(cols[k], cols[k + 1], lines) for k in range(len(cols) - 1)):
+                    out: list[int] = []
+                    for c in cols:
+                        out.extend(_rec_cols(c))
+                    return out
+            return _sort_lines_rows_only(sub, lines)
+
+        return _rec_cols(list(idxs))
+    return _sort_lines_rows_only(idxs, lines)
+
+
+def assign_lines(lines, idxs, regions, create_orphan_blocks: bool = False) -> list[dict]:
+    """Assign each line to the region containing its centre (largest overlap, non-figure, smallest region first).
+
+    When `create_orphan_blocks=True` (default in `Converter.page()`), distant uncovered lines are NEVER pulled
+    into small header/footer/figure boxes (which would scramble page reading order); nearby body regions within
+    `2.2 * line_h` absorb adjacent orphans, and genuinely uncovered orphans are grouped by vertical proximity
+    into clean synthetic `text` blocks returned to the caller.
+    When `create_orphan_blocks=False` (legacy compatibility), uncovered lines fall back to nearest region."""
+    for r in regions:
+        r.setdefault("_lines", [])
+    orphans: list[int] = []
+    body_regions = [r for r in regions if r.get("label") not in _NO_ORPHAN_ABSORB_LABELS]
+    for i in idxs:
+        lb = lines[i]["bbox"]
+        c = _center(lb)
+        hits = [r for r in regions if _inside(c, r["bbox"])]
+        if hits:
+            la = max(1.0, _area(lb))
+            best = max(hits, key=lambda r: (_overlap(lb, r["bbox"]) / la, r["label"] not in FIGURE_LABELS, -_area(r["bbox"])))
+            best["_lines"].append(i)
+            continue
+        if not create_orphan_blocks:
+            if regions:
+                def _dist_all(r):
+                    b = r["bbox"]
+                    dx, dy = max(b[0] - c[0], 0.0, c[0] - b[2]), max(b[1] - c[1], 0.0, c[1] - b[3])
+                    return (dx * dx + dy * dy) ** 0.5
+                min(regions, key=_dist_all)["_lines"].append(i)
+            continue
+        lh = max(12.0, lb[3] - lb[1])
+        max_snap = max(36.0, 2.2 * lh)
+        if body_regions:
+            def _dist(r):
+                b = r["bbox"]
+                dx, dy = max(b[0] - c[0], 0.0, c[0] - b[2]), max(b[1] - c[1], 0.0, c[1] - b[3])
+                return (dx * dx + dy * dy) ** 0.5
+            best = min(body_regions, key=_dist)
+            if _dist(best) <= max_snap:
+                best["_lines"].append(i)
+                continue
+        orphans.append(i)
+
+    if not orphans:
+        return []
+
+    # Group genuinely uncovered orphan lines by vertical proximity into clean synthetic `text` blocks
+    # so xy_cut_order places them naturally between headers, body blocks, and footers!
+    med_h = statistics.median(max(12.0, lines[i]["bbox"][3] - lines[i]["bbox"][1]) for i in orphans)
+    y_gap_thr = max(40.0, 2.8 * med_h)
+    orph_sorted = sorted(orphans, key=lambda i: (lines[i]["bbox"][1], lines[i]["bbox"][0]))
+    groups: list[list[int]] = [[orph_sorted[0]]]
+    cur_y1 = lines[orph_sorted[0]]["bbox"][3]
+    for i in orph_sorted[1:]:
+        b = lines[i]["bbox"]
+        if b[1] - cur_y1 > y_gap_thr:
+            groups.append([i])
+            cur_y1 = b[3]
+        else:
+            groups[-1].append(i)
+            cur_y1 = max(cur_y1, b[3])
+
+    new_blocks: list[dict] = []
+    for g in groups:
+        x0 = min(lines[i]["bbox"][0] for i in g)
+        y0 = min(lines[i]["bbox"][1] for i in g)
+        x1 = max(lines[i]["bbox"][2] for i in g)
+        y1 = max(lines[i]["bbox"][3] for i in g)
+        new_blocks.append(dict(label="text", score=0.95, bbox=[x0, y0, x1, y1], order=None, _lines=list(g)))
+    return new_blocks
+
+
+def promote_text_rich_figures(blocks, lines, page_area):
+    """Slides and screenshots are often labelled `image`: keep their text by relabelling text-rich ones."""
+    for b in blocks:
+        if b["label"] not in FIGURE_LABELS or b["label"] == "chart":
+            continue
+        idx = b.get("_lines", [])
+        text = "\n".join(lines[i]["text"] for i in idx).strip()
+        if len(idx) >= 3 or len(text) >= 50 or (_area(b["bbox"]) >= 0.18 * page_area and idx and len(text) >= 15):
+            b["label"] = "text"
+
+
+def row_major(blocks, min_overlap=0.3):
+    """Snowball-proof row-major reading order: group genuinely side-by-side blocks into rows, then read
+    each row left to right. Horizontally overlapping (vertically stacked) blocks never share a row, and
+    tall decorative sidebars/images (>3.5x height ratio) never swallow body text into one giant row."""
+    return _row_major_generic(blocks, get_bbox=lambda b: b["bbox"], min_overlap=min_overlap)
+
+
+def _projection_split(blocks: list[dict], axis: int, min_gap: float) -> list[list[dict]] | None:
+    """Split `blocks` along axis (0 = X columns, 1 = Y bands) at every clean whitespace gap >= min_gap."""
+    if len(blocks) <= 1:
+        return None
+    ordered = sorted(blocks, key=lambda b: (b["bbox"][axis], b["bbox"][axis + 2]))
+    groups: list[list[dict]] = [[ordered[0]]]
+    cur_end = ordered[0]["bbox"][axis + 2]
+    for b in ordered[1:]:
+        start, end = b["bbox"][axis], b["bbox"][axis + 2]
+        if start - cur_end >= min_gap:
+            groups.append([b])
+            cur_end = end
+        else:
+            groups[-1].append(b)
+            cur_end = max(cur_end, end)
+    return groups if len(groups) > 1 else None
+
+
+def xy_cut_order(blocks: list[dict], min_y_gap: float = 4.0, min_x_gap: float = 10.0,
+                 row_overlap: float = 0.3) -> list[dict]:
+    """Column-aware recursive XY-Cut reading order for multi-column Thai documents.
+
+    Preserves full-width horizontal dividers (titles, full-width tables, footers) while splitting
+    multi-column regions vertically left-to-right so each column is read top-to-bottom even when
+    paragraphs in adjacent columns happen to align horizontally. Falls back to `row_major()` for
+    tightly overlapping clusters that cannot be cleanly cut on either axis.
+    """
+    if len(blocks) <= 1:
+        return list(blocks)
+
+    def _split_around_span(subset: list[dict]) -> list[list[dict]] | None:
+        """Partition a region horizontally around full-width spanning blocks without slicing multi-column bodies."""
+        sx0 = min(b["bbox"][0] for b in subset)
+        sx1 = max(b["bbox"][2] for b in subset)
+        sw = max(1.0, sx1 - sx0)
+        # Blocks covering >= 60% of the region width act as full-width horizontal dividers
+        wide = [b for b in subset if (b["bbox"][2] - b["bbox"][0]) >= 0.60 * sw]
+        if not wide or len(wide) == len(subset):
+            return None
+        # Build Y bands strictly above/on/below wide blocks (only when clean Y separation exists)
+        y_bands = _projection_split(subset, 1, min_y_gap)
+        if not y_bands:
+            return None
+        wide_ids = {id(b) for b in wide}
+        merged: list[list[dict]] = []
+        buf: list[dict] = []
+        for band in y_bands:
+            if any(id(b) in wide_ids for b in band):
+                if buf:
+                    merged.append(buf)
+                    buf = []
+                merged.append(band)
+            else:
+                buf.extend(band)
+        if buf:
+            merged.append(buf)
+        return merged if len(merged) > 1 else None
+
+    def _rec(subset: list[dict]) -> list[dict]:
+        if len(subset) <= 1:
+            return list(subset)
+        # 1. If a clean vertical column gutter spans the whole subset, split columns left-to-right first
+        x_cols = _projection_split(subset, 0, min_x_gap)
+        if x_cols is not None:
+            out = []
+            for col in x_cols:
+                out.extend(_rec(col))
+            return out
+        # 2. Otherwise separate full-width headers/tables/footers from multi-column bodies
+        span_parts = _split_around_span(subset)
+        if span_parts is not None:
+            out = []
+            for part in span_parts:
+                out.extend(_rec(part))
+            return out
+        # 3. Otherwise standard horizontal cut top-to-bottom
+        y_parts = _projection_split(subset, 1, min_y_gap)
+        if y_parts is not None:
+            out = []
+            for part in y_parts:
+                out.extend(_rec(part))
+            return out
+        return row_major(subset, min_overlap=row_overlap)
+
+    return _rec(blocks)
+
+
+def block_markdown(b, text, n_lines, keep_short_captions=False):
+    label = b["label"]
+    if label in TABLE_LABELS:
+        return b.get("html") or text
+    if label in FIGURE_LABELS:
+        marker = "<figure>\n</figure>"
+        if text and (keep_short_captions or n_lines >= 2 or len(text) >= 40 or b["score"] < 0.85):
+            return marker + "\n" + text
+        return marker
+    if not text:
+        return ""
+    if label in HEADING_LABELS:
+        return "## " + text
+    return text
+
+
+_TABLE_TAG_RE = re.compile(r"(<table\b[^>]*>|</table>|<tr\b[^>]*>|</tr>|<t[dh]\b[^>]*>.*?</t[dh]>)\s*", re.I | re.S)
+
+
+def format_html_tables(md):
+    if "<table" in md.lower():
+        md = _TABLE_TAG_RE.sub(lambda m: m.group(1).strip() + "\n", md)
+    return "\n".join(l for l in md.splitlines() if l.strip())
+
+
+# -------------------------------------------------------------------- small-crop padding & detection filter
+def pad_small_crops(crops: list[np.ndarray], bboxes: list[list[float]]) -> list[np.ndarray]:
+    """Pad tiny isolated single-symbol crops (e.g. centered table dashes '-'/'–', footnote '*') up to the page's
+    median line height using local border-background color so H=48/H=64 recognition does not stretch a 2px dash
+    5-9x vertically into a full-height black brick. Wide small lines (e.g. chart axis labels) are untouched."""
+    if len(crops) < 3 or len(crops) != len(bboxes):
+        return crops
+    med_h = statistics.median(max(1.0, b[3] - b[1]) for b in bboxes)
+    if med_h < 12.0:
+        return crops
+    target_h = int(round(med_h))
+    pad_x = max(2, int(round(0.20 * med_h)))
+    out: list[np.ndarray] = []
+    for crop, b in zip(crops, bboxes):
+        bh = b[3] - b[1]
+        bw = b[2] - b[0]
+        if crop.size > 0 and bh < 0.65 * med_h and bw < 0.85 * med_h and crop.shape[0] < target_h:
+            # Estimate local paper background from the 80th percentile of outer border pixels
+            if crop.ndim == 3:
+                edges = np.concatenate([crop[0, :], crop[-1, :], crop[:, 0], crop[:, -1]], axis=0)
+                bg = [int(round(float(v))) for v in np.percentile(edges, 80, axis=0)]
+            else:
+                edges = np.concatenate([crop[0, :], crop[-1, :], crop[:, 0], crop[:, -1]], axis=0)
+                bg = int(round(float(np.percentile(edges, 80))))
+            pad_y = target_h - crop.shape[0]
+            pt = pad_y // 2
+            pb = pad_y - pt
+            out.append(cv2.copyMakeBorder(crop, pt, pb, pad_x, pad_x, cv2.BORDER_CONSTANT, value=bg))
+        else:
+            out.append(crop)
+    return out
+
+
+def filter_bad_lines(lines, overlap_min=0.5, band=0.45, page_wh: tuple[int, int] | None = None):
+    """Drop lines that are both tiny (vs the page median) and nested in the top/bottom band of a bigger line
+    (the detector boxing a Thai vowel or tone mark separately), plus isolated low-confidence page-edge speckles."""
+    if not lines:
+        return lines
+    boxes = [l["bbox"] for l in lines]
+    med_h = statistics.median(max(1.0, b[3] - b[1]) for b in boxes)
+    med_a = statistics.median(_area(b) for b in boxes)
+    min_h, min_a = max(10, med_h * 0.32), max(36.0, med_a * 0.08)
+    small = [(b[3] - b[1]) < min_h or _area(b) < min_a for b in boxes]
+    drop = set()
+    if page_wh is not None:
+        pw, ph = page_wh
+        mx, my = 0.015 * pw, 0.015 * ph
+        for i, b in enumerate(boxes):
+            bh = b[3] - b[1]
+            bw = b[2] - b[0]
+            if bh < 0.55 * med_h and bw < 1.20 * med_h:
+                cx, cy = _center(b)
+                if cx < mx or cx > pw - mx or cy < my or cy > ph - my:
+                    txt = (lines[i].get("text") or "").strip()
+                    if lines[i].get("char_confidence", 1.0) < 0.50 and len(txt) <= 3:
+                        drop.add(i)
+    for i, inner in enumerate(boxes):
+        if i in drop or not small[i]:
+            continue
+        ia, text = _area(inner), (lines[i]["text"] or "").strip()
+        for j, outer in enumerate(boxes):
+            if i == j or j in drop or ia >= _area(outer):
+                continue
+            ov = _overlap(inner, outer)
+            if ia <= 0 or ov <= 0:
+                continue
+            nested = False
+            if ov / ia >= overlap_min:
+                bh = max(1.0, outer[3] - outer[1]) * band
+                top = _overlap(inner, [outer[0], outer[1], outer[2], outer[1] + bh])
+                bot = _overlap(inner, [outer[0], outer[3] - bh, outer[2], outer[3]])
+                nested = top / ov >= 0.5 or bot / ov >= 0.5
+            if not nested:
+                yo = max(0.0, min(inner[3], outer[3]) - max(inner[1], outer[1])) / max(1.0, min(inner[3] - inner[1], outer[3] - outer[1]))
+                nested = yo >= 0.55 and ov / ia >= max(0.35, overlap_min - 0.15) and ia <= _area(outer) * 0.45 and len(text) <= 3
+            if nested:
+                drop.add(i)
+                break
+    return [l for i, l in enumerate(lines) if i not in drop]

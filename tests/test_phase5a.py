@@ -1,0 +1,226 @@
+"""Unit tests for Phase 5A/5B runtime: Cross-Tokenizer CTC Lattice Fusion, Prefix Beam Search, 4-View TTA,
+Zero-Halu rescue guards, Thai diacritic absorption, and layout/orientation reading-order fixes (no torch)."""
+from __future__ import annotations
+
+import numpy as np
+
+from aksonocr_lite.fusion import (
+    ctc_forward_log_prob,
+    ctc_prefix_beam_search,
+    encode_for_charset,
+    make_tta_views,
+    rescore_dual_ctc_candidates,
+)
+
+
+def test_cross_tokenizer_ctc_lattice_fusion_beam_search_and_tta():
+    # Heterogeneous tokenizers: H48 has multi-char Thai clusters ('ที่'), H64 has single chars ('ท','ี','่')
+    h48_chars = ["", "ที่", "4", "3", ".", ",", "0"]
+    h64_chars = ["", "ท", "ี", "่", "4", "3", ".", ",", "0"]
+
+    assert encode_for_charset("ที่4.30", h48_chars) == [1, 2, 4, 3, 6]
+    assert encode_for_charset("ที่4.30", h64_chars) == [1, 2, 3, 4, 6, 5, 8]
+
+    # Build a tricky CTC posterior where H48 slightly prefers '4,30' (syntax invalid!) while H64 strongly prefers '4.30'
+    def _mk_probs(chars, frames):
+        p = np.full((len(frames), len(chars)), 1e-4, dtype=np.float32)
+        for t, d in enumerate(frames):
+            for k, v in d.items():
+                p[t, chars.index(k)] = v
+            p[t] /= p[t].sum()
+        return p
+
+    p48 = _mk_probs(h48_chars, [
+        {"4": 0.98}, {",": 0.55, ".": 0.43}, {"3": 0.98}, {"0": 0.98},
+    ])
+    p64 = _mk_probs(h64_chars, [
+        {"4": 0.99}, {"": 0.90}, {".": 0.97, ",": 0.02}, {"": 0.90}, {"3": 0.99}, {"": 0.90}, {"0": 0.99},
+    ])
+
+    # Exact CTC forward prob must be finite and higher for '4.30' under H64
+    lp64 = np.log(p64)
+    assert ctc_forward_log_prob(lp64, encode_for_charset("4.30", h64_chars)) > ctc_forward_log_prob(lp64, encode_for_charset("4,30", h64_chars))
+
+    # Beam search recovers both '4,30' and '4.30' from H48
+    beams48 = [t for t, _ in ctc_prefix_beam_search(p48, h48_chars, beam_width=4)]
+    assert "4,30" in beams48 and "4.30" in beams48
+
+    # Cross-tokenizer joint lattice rescoring selects '4.30' cleanly!
+    ranked = rescore_dual_ctc_candidates(["4,30", "4.30"], p48, h48_chars, p64, h64_chars, alpha_h64=0.60)
+    assert ranked[0][0] == "4.30"
+    assert ranked[0][1] > ranked[1][1]
+
+    # 4-view TTA produces 4 valid BGR crops
+    crop = np.full((28, 96, 3), 240, dtype=np.uint8)
+    views = make_tta_views(crop)
+    assert len(views) == 4
+    assert views[1].shape[0] > crop.shape[0]  # padded view
+    assert views[3].shape[1] < crop.shape[1]  # 0.94x width view
+
+
+def test_vacuous_margin_and_short_stub_rescue_guards():
+    from aksonocr_lite.num_h64 import AksonNumH64Verifier
+    from aksonocr_lite.schema import LineAudit
+
+    class _FakeEngine:
+        def __init__(self, outs):
+            self._outs = outs
+        def recognize_detailed(self, crops, collect_audit=True):
+            return self._outs[:len(crops)]
+
+    v = object.__new__(AksonNumH64Verifier)
+    # Case 1: 18-char prose line where H64 drops all digits (vacuous min_num_margin=1.0) -> MUST NOT rescue!
+    # Case 2: 2-char pure integer stub '25' with low_ak_m and no '.'/',' -> MUST NOT rescue!
+    # Case 3: 6-char decimal '159,43' -> '159.43' (syntax anomaly) -> MUST rescue!
+    v.engine = _FakeEngine([
+        {"text": "ข้อความภาษาไทยยาว", "char_confidence": 0.82, "audit": {"min_num_margin": 1.0, "min_dotcomma_margin": 1.0, "risk_score": 0.05}},
+        {"text": "26", "char_confidence": 0.99, "audit": {"min_num_margin": 0.99, "min_dotcomma_margin": 1.0, "risk_score": 0.0}},
+        {"text": "159.43", "char_confidence": 0.99, "audit": {"min_num_margin": 0.99, "min_dotcomma_margin": 0.99, "risk_score": 0.0}},
+    ])
+    crops = [np.full((32, 160, 3), 255, dtype=np.uint8) for _ in range(3)]
+    lines = [
+        {"text": "ข้อความภาษาไทยยาว1", "bbox": [0, 0, 100, 20], "confidence": 0.87, "char_confidence": 0.87},
+        {"text": "25", "bbox": [0, 0, 40, 20], "confidence": 0.80, "char_confidence": 0.80},
+        {"text": "159,43", "bbox": [0, 0, 80, 20], "confidence": 0.90, "char_confidence": 0.90},
+    ]
+    audits = [
+        LineAudit(
+            has_numeric=True, risk_score=0.35, min_char_conf=0.80, min_margin=0.55,
+            min_num_conf=0.80, min_num_margin=0.55, min_dotcomma_margin=1.0,
+            max_blank_num_alt=0.0, max_blank_dotcomma_alt=0.0, needs_review=True,
+        ),
+        LineAudit(
+            has_numeric=True, risk_score=0.40, min_char_conf=0.75, min_margin=0.30,
+            min_num_conf=0.75, min_num_margin=0.30, min_dotcomma_margin=1.0,
+            max_blank_num_alt=0.0, max_blank_dotcomma_alt=0.0, needs_review=True,
+        ),
+        LineAudit(
+            has_numeric=True, risk_score=0.60, min_char_conf=0.85, min_margin=0.50,
+            min_num_conf=0.95, min_num_margin=0.95, min_dotcomma_margin=0.50,
+            max_blank_num_alt=0.0, max_blank_dotcomma_alt=0.0, needs_review=True,
+        ),
+    ]
+    v.verify_lines(crops, lines, audits, numeric_rescue=True)
+    assert lines[0]["text"] == "ข้อความภาษาไทยยาว1"  # protected by vacuous-margin guard!
+    assert lines[1]["text"] == "25"                  # protected by no-context short-stub guard!
+    assert lines[2]["text"] == "159.43"              # syntax error cleanly rescued!
+
+
+def test_thai_diacritic_absorption_and_orphan_block_ordering():
+    from aksonocr_lite.det import drop_mark_fragments
+    from aksonocr_lite.pipeline import assign_lines, sort_block_lines, xy_cut_order
+
+    def _q(x0, y0, x1, y1):
+        return np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], dtype=np.float32)
+
+    # 1. Parent Thai line + detached DBNet-unclipped ascender & descender marks + real separate line below
+    parent = _q(150, 420, 1100, 500)      # H=80, W=950
+    asc = _q(570, 380, 690, 440)          # overlapping top fringe (h=60 < 0.85*80, ar=2.0) -> MUST absorb & expand y0!
+    desc = _q(800, 480, 845, 525)         # overlapping bottom fringe (h=45, protrusion=25) -> MUST absorb & expand y1!
+    next_line = _q(150, 560, 430, 640)    # separate line below (H=80, gap=60) -> MUST stay separate!
+    res = drop_mark_fragments([parent, asc, desc, next_line])
+    assert len(res) == 2
+    assert float(res[0][:, 1].min()) < 400.0  # expanded upward to include ascender!
+    assert float(res[0][:, 1].max()) > 515.0  # expanded downward to include descender!
+
+    # 1b. Dense ID-card layout guard: normal-height lines above/below a tall header must NEVER be absorbed!
+    id_header = _q(55, 88, 844, 209)      # tall name line (H=121)
+    id_num = _q(430, 51, 791, 105)        # 13-digit ID (h=54 >= 0.85*med_h, ar=6.7) -> MUST stay separate!
+    id_en = _q(385, 181, 621, 232)        # English name (h=51, ar=4.6) -> MUST stay separate!
+    id_dob = _q(322, 268, 669, 334)       # DOB (h=66) -> MUST stay separate!
+    assert len(drop_mark_fragments([id_header, id_num, id_en, id_dob])) == 4
+
+    # 2. Distant body orphan lines must NEVER be sucked into small top header blocks (royal_gazette bug!)
+    regions = [
+        {"label": "header", "bbox": [140, 150, 460, 205], "score": 0.9, "order": 0},
+        {"label": "header", "bbox": [540, 130, 725, 208], "score": 0.9, "order": 1},
+        {"label": "header", "bbox": [900, 170, 1140, 207], "score": 0.9, "order": 2},
+    ]
+    lines = [
+        {"bbox": [150, 170, 450, 200], "text": "เล่ม ๑๔๓"},
+        {"bbox": [560, 140, 710, 175], "text": "หน้า ๕๙"},
+        {"bbox": [220, 400, 1050, 435], "text": "๓. สำนักงานใหญ่"},
+        {"bbox": [220, 460, 1050, 495], "text": "๔. คณะกรรมการ"},
+    ]
+    orph_blocks = assign_lines(lines, [0, 1, 2, 3], regions, create_orphan_blocks=True)
+    assert len(orph_blocks) == 1
+    assert orph_blocks[0]["_lines"] == [2, 3]
+    assert regions[0]["_lines"] == [0] and regions[1]["_lines"] == [1]
+    ordered = xy_cut_order(regions + orph_blocks)
+    assert ordered[-1] is orph_blocks[0]
+
+    # 3. DPI-adaptive sort_block_lines must keep same-row segments left-to-right even with 10px y jitter
+    hi_lines = [
+        {"bbox": [1056, 316, 1411, 376], "text": "เจียดทอง"},
+        {"bbox": [1469, 314, 1805, 374], "text": "พานทอง"},
+    ]
+    assert sort_block_lines([0, 1], hi_lines) == [0, 1]
+
+
+def test_layout_reading_order_tilted_lines_and_orient_guards():
+    from aksonocr_lite.layout import Block, fill_missing_order
+    from aksonocr_lite.orient import PageOrientation
+    from aksonocr_lite.pipeline import row_major, sort_block_lines
+
+    # 1. Snowball-proof row_major: tall sidebar image MUST NOT swallow stacked text blocks into one row
+    blocks = [
+        {"label": "image", "bbox": [0, 0, 200, 540], "score": 0.9},
+        {"label": "text", "bbox": [340, 86, 510, 163], "score": 0.9, "name": "top"},
+        {"label": "text", "bbox": [275, 231, 500, 397], "score": 0.9, "name": "mid"},
+        {"label": "text", "bbox": [242, 407, 537, 503], "score": 0.9, "name": "bot"},
+    ]
+    names = [b["name"] for b in row_major(blocks) if "name" in b]
+    assert names == ["top", "mid", "bot"]
+
+    # 2. Horizontally overlapping vertically stacked blocks MUST NOT swap even when slightly overlapping in y
+    stacked = [
+        {"label": "text", "bbox": [468, 1074, 1017, 1312], "score": 0.8, "name": "date"},
+        {"label": "text", "bbox": [365, 1280, 1122, 1323], "score": 0.8, "name": "sig"},
+    ]
+    assert [b["name"] for b in row_major(stacked)] == ["date", "sig"]
+
+    # 3. Column-aware, row-major fill_missing_order: 3-column caption grid + 3-part header read left-to-right
+    grid_bs = [
+        Block("header", 0.9, [547, 133, 726, 208], None),   # center header (slightly higher y0)
+        Block("header", 0.9, [139, 168, 462, 207], None),   # left header
+        Block("header", 0.9, [882, 177, 1137, 206], None),  # right header
+        Block("text", 0.95, [140, 300, 1100, 500], 1.0),
+        Block("vision_footnote", 0.9, [1118, 1108, 1305, 1165], None),
+        Block("vision_footnote", 0.9, [369, 1105, 585, 1161], None),
+        Block("vision_footnote", 0.9, [718, 1114, 951, 1173], None),
+    ]
+    fill_missing_order(grid_bs)
+    ordered = sorted(grid_bs, key=lambda b: b.order)
+    assert [int(b.bbox[0]) for b in ordered[:3]] == [139, 547, 882]
+    assert ordered[3].label == "text"
+    assert [int(b.bbox[0]) for b in ordered[4:]] == [369, 718, 1118]
+
+    # 4. Tilted phone photo: slanted stacked lines overlapping in axis-aligned y MUST stay top-to-bottom
+    tilted = [
+        {"bbox": [45, 50, 680, 160], "text": "บรรทัดที่หนึ่ง"},
+        {"bbox": [110, 95, 675, 205], "text": "บรรทัดที่สอง"},
+        {"bbox": [35, 145, 670, 255], "text": "บรรทัดที่สาม"},
+    ]
+    assert sort_block_lines([0, 1, 2], tilted) == [0, 1, 2]
+
+    # 5. Multi-column diagram block splits column-by-column, while budget item/amount list stays row-by-row
+    diagram = [
+        {"bbox": [100, 100 + i * 70, 420, 150 + i * 70], "text": f"หัวข้อย่อยด้านซ้ายบรรทัดที่ {i}"} for i in range(4)
+    ] + [
+        {"bbox": [700, 115 + i * 85, 1080, 165 + i * 85], "text": f"คำอธิบายคอลัมน์ด้านขวาบรรทัดที่ {i}"} for i in range(5)
+    ]
+    assert sort_block_lines(list(range(9)), diagram, split_columns=True) == [0, 1, 2, 3, 4, 5, 6, 7, 8]
+
+    budget_kv = [
+        {"bbox": [120, 200 + i * 45, 650, 232 + i * 45], "text": f"รายการงบประมาณที่ {i}"} for i in range(4)
+    ] + [
+        {"bbox": [1010, 204 + i * 45, 1155, 234 + i * 45], "text": f"{i + 1},000,000 บาท"} for i in range(4)
+    ]
+    assert sort_block_lines(list(range(8)), budget_kv, split_columns=True) == [0, 4, 1, 5, 2, 6, 3, 7]
+
+    # 6. Tiny single-line snippet guard skips full-page doc_ori without touching model
+    ori = PageOrientation.__new__(PageOrientation)
+    tiny = np.full((86, 108, 3), 255, dtype=np.uint8)
+    banner = np.full((180, 900, 3), 255, dtype=np.uint8)
+    assert ori(tiny) == 0
+    assert ori(banner) == 0

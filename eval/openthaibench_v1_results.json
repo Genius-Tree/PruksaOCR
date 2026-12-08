@@ -1,0 +1,1034 @@
+{
+  "official_leaderboard": [
+    {
+      "name": "gpt-6.2-sol",
+      "acc": 90.63,
+      "sets": {
+        "royal_gazette": 95.45,
+        "budget": 77.56,
+        "old_books": 83.47,
+        "thaiocrbench": 96.69,
+        "ocr104": 100.0
+      }
+    },
+    {
+      "name": "gemini-3.8-flash",
+      "acc": 90.57,
+      "sets": {
+        "royal_gazette": 95.45,
+        "budget": 76.35,
+        "old_books": 85.58,
+        "thaiocrbench": 95.91,
+        "ocr104": 99.56
+      }
+    },
+    {
+      "name": "gemini-4-argon",
+      "acc": 90.57,
+      "sets": {
+        "royal_gazette": 95.48,
+        "budget": 77.15,
+        "old_books": 83.67,
+        "thaiocrbench": 96.53,
+        "ocr104": 100.0
+      }
+    },
+    {
+      "name": "gpt-6.2-astra",
+      "acc": 90.56,
+      "sets": {
+        "royal_gazette": 95.47,
+        "budget": 77.75,
+        "old_books": 83.72,
+        "thaiocrbench": 96.2,
+        "ocr104": 99.68
+      }
+    },
+    {
+      "name": "gpt-6.1-terra",
+      "acc": 90.14,
+      "sets": {
+        "royal_gazette": 95.37,
+        "budget": 76.0,
+        "old_books": 84.03,
+        "thaiocrbench": 95.95,
+        "ocr104": 99.35
+      }
+    },
+    {
+      "name": "muse-spark-1.3",
+      "acc": 89.69,
+      "sets": {
+        "royal_gazette": 95.43,
+        "budget": 76.31,
+        "old_books": 85.16,
+        "thaiocrbench": 92.1,
+        "ocr104": 99.45
+      }
+    },
+    {
+      "name": "openthai2.2-ocr-markdown-2.2.2",
+      "acc": 88.6,
+      "sets": {
+        "royal_gazette": 95.79,
+        "budget": 76.99,
+        "old_books": 80.6,
+        "thaiocrbench": 92.91,
+        "ocr104": 96.71
+      }
+    },
+    {
+      "name": "gemma-4-31b-10k-context",
+      "acc": 88.39,
+      "sets": {
+        "royal_gazette": 95.05,
+        "budget": 74.64,
+        "old_books": 81.18,
+        "thaiocrbench": 94.88,
+        "ocr104": 96.19
+      }
+    },
+    {
+      "name": "muse-glimmer-30b",
+      "acc": 88.1,
+      "sets": {
+        "royal_gazette": 94.97,
+        "budget": 76.43,
+        "old_books": 82.74,
+        "thaiocrbench": 88.34,
+        "ocr104": 98.0
+      }
+    },
+    {
+      "name": "gemini-3.1-pro-preview",
+      "acc": 87.99,
+      "sets": {
+        "royal_gazette": 95.47,
+        "budget": 66.16,
+        "old_books": 83.01,
+        "thaiocrbench": 95.88,
+        "ocr104": 99.43
+      }
+    },
+    {
+      "name": "aksonocr-lite-v4 (V4+layout+rescue)",
+      "acc": 87.45,
+      "sets": {
+        "royal_gazette": 94.68,
+        "budget": 74.94,
+        "old_books": 78.49,
+        "thaiocrbench": 92.76,
+        "ocr104": 96.38
+      }
+    },
+    {
+      "name": "aksonocr-lite-v4 (V3+layout+rescue)",
+      "acc": 87.1,
+      "sets": {
+        "royal_gazette": 94.15,
+        "budget": 74.48,
+        "old_books": 78.85,
+        "thaiocrbench": 91.62,
+        "ocr104": 96.38
+      }
+    },
+    {
+      "name": "typhoon-ocr-v2-2b",
+      "acc": 87.1,
+      "sets": {
+        "royal_gazette": 92.94,
+        "budget": 75.3,
+        "old_books": 79.4,
+        "thaiocrbench": 91.93,
+        "ocr104": 95.95
+      }
+    },
+    {
+      "name": "aksonocr-lite-v4 (V4+rows+rescue)",
+      "acc": 86.95,
+      "sets": {
+        "royal_gazette": 94.68,
+        "budget": 78.31,
+        "old_books": 78.39,
+        "thaiocrbench": 86.97,
+        "ocr104": 96.38
+      }
+    },
+    {
+      "name": "aksonocr-lite-v4 (V3+rows+rescue)",
+      "acc": 86.85,
+      "sets": {
+        "royal_gazette": 94.49,
+        "budget": 78.47,
+        "old_books": 78.5,
+        "thaiocrbench": 86.43,
+        "ocr104": 96.38
+      }
+    },
+    {
+      "name": "p220-thaiocr-9b",
+      "acc": 86.51,
+      "sets": {
+        "royal_gazette": 94.56,
+        "budget": 76.22,
+        "old_books": 77.97,
+        "thaiocrbench": 85.74,
+        "ocr104": 98.04
+      }
+    },
+    {
+      "name": "openthai2.2-ocr-text-2.2.1",
+      "acc": 85.71,
+      "sets": {
+        "royal_gazette": 95.26,
+        "budget": 76.12,
+        "old_books": 81.58,
+        "thaiocrbench": 84.27,
+        "ocr104": 91.33
+      }
+    },
+    {
+      "name": "ovisocr3",
+      "acc": 85.43,
+      "sets": {
+        "royal_gazette": 95.16,
+        "budget": 75.51,
+        "old_books": 79.88,
+        "thaiocrbench": 85.84,
+        "ocr104": 90.76
+      }
+    },
+    {
+      "name": "gemini-2.5-flash-nov-2026-run",
+      "acc": 84.98,
+      "sets": {
+        "royal_gazette": 94.38,
+        "budget": 61.46,
+        "old_books": 80.27,
+        "thaiocrbench": 89.12,
+        "ocr104": 99.68
+      }
+    },
+    {
+      "name": "pathumma-vision-3.0.0-preview",
+      "acc": 84.97,
+      "sets": {
+        "royal_gazette": 94.76,
+        "budget": 70.58,
+        "old_books": 81.57,
+        "thaiocrbench": 86.09,
+        "ocr104": 91.85
+      }
+    },
+    {
+      "name": "dots.mocr",
+      "acc": 83.15,
+      "sets": {
+        "royal_gazette": 94.67,
+        "budget": 77.03,
+        "old_books": 78.73,
+        "thaiocrbench": 78.66,
+        "ocr104": 86.64
+      }
+    },
+    {
+      "name": "oneocr-windows-snipping-tool-engine",
+      "acc": 83.1,
+      "sets": {
+        "royal_gazette": 95.41,
+        "budget": 77.1,
+        "old_books": 81.4,
+        "thaiocrbench": 82.01,
+        "ocr104": 79.59
+      }
+    },
+    {
+      "name": "typhoon-ocr-v2-0.8b",
+      "acc": 82.14,
+      "sets": {
+        "royal_gazette": 90.88,
+        "budget": 69.37,
+        "old_books": 77.44,
+        "thaiocrbench": 86.13,
+        "ocr104": 86.89
+      }
+    },
+    {
+      "name": "apple-vision-macos",
+      "acc": 81.99,
+      "sets": {
+        "royal_gazette": 89.34,
+        "budget": 53.23,
+        "old_books": 81.0,
+        "thaiocrbench": 89.15,
+        "ocr104": 97.21
+      }
+    },
+    {
+      "name": "aksonocr-lite-v4 (lines+rescue)",
+      "acc": 81.98,
+      "sets": {
+        "royal_gazette": 90.92,
+        "budget": 67.0,
+        "old_books": 76.07,
+        "thaiocrbench": 79.53,
+        "ocr104": 96.38
+      }
+    },
+    {
+      "name": "aksonocr-lite-v4 (lines+strict)",
+      "acc": 81.93,
+      "sets": {
+        "royal_gazette": 90.91,
+        "budget": 67.0,
+        "old_books": 76.03,
+        "thaiocrbench": 79.53,
+        "ocr104": 96.19
+      }
+    },
+    {
+      "name": "typhoon-ocr-7b-v1",
+      "acc": 81.18,
+      "sets": {
+        "royal_gazette": 89.54,
+        "budget": 67.36,
+        "old_books": 81.24,
+        "thaiocrbench": 70.69,
+        "ocr104": 97.07
+      }
+    },
+    {
+      "name": "pathumma-vision-3.0.0-re",
+      "acc": 81.11,
+      "sets": {
+        "royal_gazette": 90.89,
+        "budget": 60.85,
+        "old_books": 82.82,
+        "thaiocrbench": 74.68,
+        "ocr104": 96.33
+      }
+    },
+    {
+      "name": "qwen3-vl-8b-instruct",
+      "acc": 80.99,
+      "sets": {
+        "royal_gazette": 92.56,
+        "budget": 71.42,
+        "old_books": 67.7,
+        "thaiocrbench": 78.87,
+        "ocr104": 94.38
+      }
+    },
+    {
+      "name": "google-cloud-vision-document-text-detection",
+      "acc": 80.49,
+      "sets": {
+        "royal_gazette": 88.16,
+        "budget": 56.59,
+        "old_books": 76.15,
+        "thaiocrbench": 85.97,
+        "ocr104": 95.56
+      }
+    },
+    {
+      "name": "p110-thaiocr-4b",
+      "acc": 80.48,
+      "sets": {
+        "royal_gazette": 91.7,
+        "budget": 66.91,
+        "old_books": 68.75,
+        "thaiocrbench": 78.33,
+        "ocr104": 96.69
+      }
+    },
+    {
+      "name": "qwen-sea-lion-v4-8b-vl",
+      "acc": 80.34,
+      "sets": {
+        "royal_gazette": 92.31,
+        "budget": 71.47,
+        "old_books": 65.13,
+        "thaiocrbench": 78.09,
+        "ocr104": 94.71
+      }
+    },
+    {
+      "name": "typhoon-ocr-3b-v1",
+      "acc": 80.19,
+      "sets": {
+        "royal_gazette": 89.54,
+        "budget": 62.74,
+        "old_books": 81.83,
+        "thaiocrbench": 70.65,
+        "ocr104": 96.21
+      }
+    },
+    {
+      "name": "qwen3.8-27b-fp8",
+      "acc": 80.09,
+      "sets": {
+        "royal_gazette": 91.22,
+        "budget": 72.33,
+        "old_books": 67.12,
+        "thaiocrbench": 76.42,
+        "ocr104": 93.36
+      }
+    },
+    {
+      "name": "paddleocr",
+      "acc": 75.66,
+      "sets": {
+        "royal_gazette": 85.79,
+        "budget": 71.13,
+        "old_books": 55.68,
+        "thaiocrbench": 75.73,
+        "ocr104": 89.98
+      }
+    },
+    {
+      "name": "olmocr-2-7b",
+      "acc": 72.88,
+      "sets": {
+        "royal_gazette": 82.44,
+        "budget": 63.01,
+        "old_books": 59.51,
+        "thaiocrbench": 71.9,
+        "ocr104": 87.54
+      }
+    },
+    {
+      "name": "infinity-parser2-flash",
+      "acc": 72.46,
+      "sets": {
+        "royal_gazette": 78.2,
+        "budget": 66.18,
+        "old_books": 59.38,
+        "thaiocrbench": 68.84,
+        "ocr104": 89.72
+      }
+    },
+    {
+      "name": "tesseract-tha-eng",
+      "acc": 70.9,
+      "sets": {
+        "royal_gazette": 79.85,
+        "budget": 61.43,
+        "old_books": 53.36,
+        "thaiocrbench": 74.92,
+        "ocr104": 84.91
+      }
+    },
+    {
+      "name": "hunyuanocr-1.5-card-plain-text-prompt",
+      "acc": 66.06,
+      "sets": {
+        "royal_gazette": 93.37,
+        "budget": 73.34,
+        "old_books": 61.43,
+        "thaiocrbench": 69.87,
+        "ocr104": 32.27
+      }
+    },
+    {
+      "name": "typhoon2-vision-7b-qwen2-vl",
+      "acc": 65.69,
+      "sets": {
+        "royal_gazette": 80.45,
+        "budget": 57.17,
+        "old_books": 47.87,
+        "thaiocrbench": 67.07,
+        "ocr104": 75.89
+      }
+    },
+    {
+      "name": "hunyuanocr-1.5-card-doc-parsing-prompt",
+      "acc": 64.0,
+      "sets": {
+        "royal_gazette": 90.48,
+        "budget": 72.81,
+        "old_books": 62.97,
+        "thaiocrbench": 77.95,
+        "ocr104": 15.78
+      }
+    },
+    {
+      "name": "xiaomi-ocr-0",
+      "acc": 44.47,
+      "sets": {
+        "royal_gazette": 44.47,
+        "budget": 39.23,
+        "old_books": 34.02,
+        "thaiocrbench": 38.85,
+        "ocr104": 65.77
+      }
+    }
+  ],
+  "numeric_leaderboard": [
+    {
+      "name": "gemini-3.8-flash",
+      "num_acc": 84.45,
+      "sets": {
+        "royal_gazette": 97.61,
+        "budget": 85.86,
+        "old_books": 42.52,
+        "thaiocrbench": 96.24,
+        "ocr104": 100.0
+      }
+    },
+    {
+      "name": "muse-spark-1.3",
+      "num_acc": 83.58,
+      "sets": {
+        "royal_gazette": 97.48,
+        "budget": 86.28,
+        "old_books": 42.01,
+        "thaiocrbench": 93.18,
+        "ocr104": 98.93
+      }
+    },
+    {
+      "name": "gemma-4-31b-10k-context",
+      "num_acc": 83.44,
+      "sets": {
+        "royal_gazette": 97.49,
+        "budget": 86.29,
+        "old_books": 41.06,
+        "thaiocrbench": 95.09,
+        "ocr104": 97.25
+      }
+    },
+    {
+      "name": "gpt-6.1-terra",
+      "num_acc": 83.14,
+      "sets": {
+        "royal_gazette": 97.48,
+        "budget": 86.42,
+        "old_books": 36.76,
+        "thaiocrbench": 95.87,
+        "ocr104": 99.16
+      }
+    },
+    {
+      "name": "gemini-4-argon",
+      "num_acc": 83.03,
+      "sets": {
+        "royal_gazette": 97.61,
+        "budget": 86.35,
+        "old_books": 35.03,
+        "thaiocrbench": 96.15,
+        "ocr104": 100.0
+      }
+    },
+    {
+      "name": "gpt-6.2-sol",
+      "num_acc": 82.88,
+      "sets": {
+        "royal_gazette": 97.61,
+        "budget": 86.48,
+        "old_books": 34.26,
+        "thaiocrbench": 96.06,
+        "ocr104": 100.0
+      }
+    },
+    {
+      "name": "gpt-6.2-astra",
+      "num_acc": 82.71,
+      "sets": {
+        "royal_gazette": 97.61,
+        "budget": 86.37,
+        "old_books": 34.31,
+        "thaiocrbench": 96.43,
+        "ocr104": 98.82
+      }
+    },
+    {
+      "name": "muse-glimmer-30b",
+      "num_acc": 81.76,
+      "sets": {
+        "royal_gazette": 95.7,
+        "budget": 85.72,
+        "old_books": 38.64,
+        "thaiocrbench": 89.26,
+        "ocr104": 99.47
+      }
+    },
+    {
+      "name": "gemini-3.1-pro-preview",
+      "num_acc": 80.91,
+      "sets": {
+        "royal_gazette": 97.61,
+        "budget": 74.7,
+        "old_books": 36.12,
+        "thaiocrbench": 96.12,
+        "ocr104": 100.0
+      }
+    },
+    {
+      "name": "p220-thaiocr-9b",
+      "num_acc": 80.48,
+      "sets": {
+        "royal_gazette": 97.58,
+        "budget": 84.04,
+        "old_books": 31.57,
+        "thaiocrbench": 89.19,
+        "ocr104": 100.0
+      }
+    },
+    {
+      "name": "ovisocr3",
+      "num_acc": 80.08,
+      "sets": {
+        "royal_gazette": 97.61,
+        "budget": 83.74,
+        "old_books": 36.05,
+        "thaiocrbench": 86.82,
+        "ocr104": 96.2
+      }
+    },
+    {
+      "name": "openthai2.2-ocr-markdown-2.2.2",
+      "num_acc": 79.65,
+      "sets": {
+        "royal_gazette": 99.72,
+        "budget": 83.95,
+        "old_books": 28.83,
+        "thaiocrbench": 90.78,
+        "ocr104": 94.96
+      }
+    },
+    {
+      "name": "typhoon-ocr-v2-2b",
+      "num_acc": 78.01,
+      "sets": {
+        "royal_gazette": 97.55,
+        "budget": 85.72,
+        "old_books": 27.8,
+        "thaiocrbench": 90.73,
+        "ocr104": 88.24
+      }
+    },
+    {
+      "name": "oneocr-windows-snipping-tool-engine",
+      "num_acc": 77.86,
+      "sets": {
+        "royal_gazette": 97.46,
+        "budget": 87.56,
+        "old_books": 32.99,
+        "thaiocrbench": 88.92,
+        "ocr104": 82.35
+      }
+    },
+    {
+      "name": "typhoon-ocr-v2-0.8b",
+      "num_acc": 77.02,
+      "sets": {
+        "royal_gazette": 96.7,
+        "budget": 78.72,
+        "old_books": 27.9,
+        "thaiocrbench": 87.65,
+        "ocr104": 94.12
+      }
+    },
+    {
+      "name": "p110-thaiocr-4b",
+      "num_acc": 76.83,
+      "sets": {
+        "royal_gazette": 97.2,
+        "budget": 76.01,
+        "old_books": 30.18,
+        "thaiocrbench": 82.48,
+        "ocr104": 98.29
+      }
+    },
+    {
+      "name": "gemini-2.5-flash-nov-2026-run",
+      "num_acc": 76.82,
+      "sets": {
+        "royal_gazette": 93.98,
+        "budget": 72.42,
+        "old_books": 27.65,
+        "thaiocrbench": 90.07,
+        "ocr104": 100.0
+      }
+    },
+    {
+      "name": "pathumma-vision-3.0.0-preview",
+      "num_acc": 76.77,
+      "sets": {
+        "royal_gazette": 96.16,
+        "budget": 74.35,
+        "old_books": 35.02,
+        "thaiocrbench": 86.2,
+        "ocr104": 92.11
+      }
+    },
+    {
+      "name": "qwen3.8-27b-fp8",
+      "num_acc": 76.31,
+      "sets": {
+        "royal_gazette": 90.24,
+        "budget": 82.98,
+        "old_books": 27.65,
+        "thaiocrbench": 81.23,
+        "ocr104": 99.47
+      }
+    },
+    {
+      "name": "aksonocr-lite-v4 (V4+layout+rescue)",
+      "num_acc": 75.69,
+      "sets": {
+        "royal_gazette": 93.27,
+        "budget": 84.67,
+        "old_books": 18.92,
+        "thaiocrbench": 87.49,
+        "ocr104": 94.12
+      }
+    },
+    {
+      "name": "aksonocr-lite-v4 (V4+rows+rescue)",
+      "num_acc": 75.69,
+      "sets": {
+        "royal_gazette": 93.27,
+        "budget": 86.71,
+        "old_books": 19.05,
+        "thaiocrbench": 85.31,
+        "ocr104": 94.12
+      }
+    },
+    {
+      "name": "openthai2.2-ocr-text-2.2.1",
+      "num_acc": 75.46,
+      "sets": {
+        "royal_gazette": 95.92,
+        "budget": 85.13,
+        "old_books": 31.32,
+        "thaiocrbench": 81.77,
+        "ocr104": 83.14
+      }
+    },
+    {
+      "name": "aksonocr-lite-v4 (V3+rows+rescue)",
+      "num_acc": 74.82,
+      "sets": {
+        "royal_gazette": 89.76,
+        "budget": 86.18,
+        "old_books": 19.11,
+        "thaiocrbench": 84.94,
+        "ocr104": 94.12
+      }
+    },
+    {
+      "name": "dots.mocr",
+      "num_acc": 74.75,
+      "sets": {
+        "royal_gazette": 97.56,
+        "budget": 86.01,
+        "old_books": 31.04,
+        "thaiocrbench": 81.62,
+        "ocr104": 77.54
+      }
+    },
+    {
+      "name": "aksonocr-lite-v4 (V3+layout+rescue)",
+      "num_acc": 74.62,
+      "sets": {
+        "royal_gazette": 89.76,
+        "budget": 84.8,
+        "old_books": 18.85,
+        "thaiocrbench": 85.58,
+        "ocr104": 94.12
+      }
+    },
+    {
+      "name": "aksonocr-lite-v4 (lines+rescue)",
+      "num_acc": 74.19,
+      "sets": {
+        "royal_gazette": 93.85,
+        "budget": 83.17,
+        "old_books": 17.95,
+        "thaiocrbench": 81.84,
+        "ocr104": 94.12
+      }
+    },
+    {
+      "name": "aksonocr-lite-v4 (lines+strict)",
+      "num_acc": 74.04,
+      "sets": {
+        "royal_gazette": 93.8,
+        "budget": 83.17,
+        "old_books": 17.94,
+        "thaiocrbench": 81.83,
+        "ocr104": 93.46
+      }
+    },
+    {
+      "name": "qwen-sea-lion-v4-8b-vl",
+      "num_acc": 73.28,
+      "sets": {
+        "royal_gazette": 85.68,
+        "budget": 76.55,
+        "old_books": 26.82,
+        "thaiocrbench": 78.42,
+        "ocr104": 98.93
+      }
+    },
+    {
+      "name": "qwen3-vl-8b-instruct",
+      "num_acc": 72.84,
+      "sets": {
+        "royal_gazette": 86.0,
+        "budget": 78.11,
+        "old_books": 23.38,
+        "thaiocrbench": 77.77,
+        "ocr104": 98.93
+      }
+    },
+    {
+      "name": "pathumma-vision-3.0.0-re",
+      "num_acc": 72.8,
+      "sets": {
+        "royal_gazette": 74.88,
+        "budget": 76.73,
+        "old_books": 37.97,
+        "thaiocrbench": 80.3,
+        "ocr104": 94.12
+      }
+    },
+    {
+      "name": "apple-vision-macos",
+      "num_acc": 71.02,
+      "sets": {
+        "royal_gazette": 87.06,
+        "budget": 57.53,
+        "old_books": 32.31,
+        "thaiocrbench": 85.72,
+        "ocr104": 92.46
+      }
+    },
+    {
+      "name": "google-cloud-vision-document-text-detection",
+      "num_acc": 70.97,
+      "sets": {
+        "royal_gazette": 87.41,
+        "budget": 70.25,
+        "old_books": 19.17,
+        "thaiocrbench": 83.33,
+        "ocr104": 94.68
+      }
+    },
+    {
+      "name": "typhoon-ocr-7b-v1",
+      "num_acc": 70.59,
+      "sets": {
+        "royal_gazette": 65.43,
+        "budget": 72.12,
+        "old_books": 48.98,
+        "thaiocrbench": 68.93,
+        "ocr104": 97.48
+      }
+    },
+    {
+      "name": "typhoon-ocr-3b-v1",
+      "num_acc": 69.76,
+      "sets": {
+        "royal_gazette": 72.59,
+        "budget": 64.5,
+        "old_books": 49.44,
+        "thaiocrbench": 66.82,
+        "ocr104": 95.46
+      }
+    },
+    {
+      "name": "olmocr-2-7b",
+      "num_acc": 62.74,
+      "sets": {
+        "royal_gazette": 53.3,
+        "budget": 70.91,
+        "old_books": 33.85,
+        "thaiocrbench": 67.86,
+        "ocr104": 87.77
+      }
+    },
+    {
+      "name": "hunyuanocr-1.5-card-plain-text-prompt",
+      "num_acc": 61.1,
+      "sets": {
+        "royal_gazette": 92.32,
+        "budget": 80.73,
+        "old_books": 24.19,
+        "thaiocrbench": 66.95,
+        "ocr104": 41.29
+      }
+    },
+    {
+      "name": "typhoon2-vision-7b-qwen2-vl",
+      "num_acc": 58.63,
+      "sets": {
+        "royal_gazette": 67.6,
+        "budget": 52.04,
+        "old_books": 28.25,
+        "thaiocrbench": 62.35,
+        "ocr104": 82.89
+      }
+    },
+    {
+      "name": "paddleocr",
+      "num_acc": 56.05,
+      "sets": {
+        "royal_gazette": 55.19,
+        "budget": 70.35,
+        "old_books": 4.4,
+        "thaiocrbench": 63.41,
+        "ocr104": 86.9
+      }
+    },
+    {
+      "name": "infinity-parser2-flash",
+      "num_acc": 53.35,
+      "sets": {
+        "royal_gazette": 35.55,
+        "budget": 66.95,
+        "old_books": 13.74,
+        "thaiocrbench": 67.07,
+        "ocr104": 83.42
+      }
+    },
+    {
+      "name": "hunyuanocr-1.5-card-doc-parsing-prompt",
+      "num_acc": 53.02,
+      "sets": {
+        "royal_gazette": 67.1,
+        "budget": 77.02,
+        "old_books": 30.74,
+        "thaiocrbench": 68.26,
+        "ocr104": 22.0
+      }
+    },
+    {
+      "name": "tesseract-tha-eng",
+      "num_acc": 51.91,
+      "sets": {
+        "royal_gazette": 42.64,
+        "budget": 65.52,
+        "old_books": 11.49,
+        "thaiocrbench": 54.4,
+        "ocr104": 85.52
+      }
+    },
+    {
+      "name": "xiaomi-ocr-0",
+      "num_acc": 40.14,
+      "sets": {
+        "royal_gazette": 12.67,
+        "budget": 56.69,
+        "old_books": 2.06,
+        "thaiocrbench": 48.11,
+        "ocr104": 81.18
+      }
+    }
+  ],
+  "telemetry": {
+    "n_pages": 415,
+    "total_sec": 513.62,
+    "sec_per_page": 1.238,
+    "per_set": {
+      "royal_gazette": {
+        "pages": 47,
+        "sec": 57.3,
+        "lines": 1120,
+        "flagged": 184,
+        "rescued": 1,
+        "disagree": 7,
+        "sec_per_page": 1.219
+      },
+      "budget": {
+        "pages": 54,
+        "sec": 90.28,
+        "lines": 3282,
+        "flagged": 233,
+        "rescued": 0,
+        "disagree": 22,
+        "sec_per_page": 1.672
+      },
+      "old_books": {
+        "pages": 61,
+        "sec": 75.54,
+        "lines": 2510,
+        "flagged": 1497,
+        "rescued": 17,
+        "disagree": 523,
+        "sec_per_page": 1.238
+      },
+      "thaiocrbench": {
+        "pages": 195,
+        "sec": 265.43,
+        "lines": 7461,
+        "flagged": 2477,
+        "rescued": 18,
+        "disagree": 671,
+        "sec_per_page": 1.361
+      },
+      "ocr104": {
+        "pages": 58,
+        "sec": 18.24,
+        "lines": 60,
+        "flagged": 15,
+        "rescued": 1,
+        "disagree": 4,
+        "sec_per_page": 0.315
+      }
+    }
+  },
+  "telemetry_v3": {
+    "n_pages": 415,
+    "total_sec": 538.57,
+    "sec_per_page": 1.298,
+    "per_set": {
+      "royal_gazette": {
+        "pages": 47,
+        "sec": 61.28,
+        "lines": 1121,
+        "flagged": 178,
+        "rescued": 1,
+        "disagree": 7,
+        "sec_per_page": 1.304
+      },
+      "budget": {
+        "pages": 54,
+        "sec": 91.92,
+        "lines": 3267,
+        "flagged": 229,
+        "rescued": 1,
+        "disagree": 17,
+        "sec_per_page": 1.702
+      },
+      "old_books": {
+        "pages": 61,
+        "sec": 78.26,
+        "lines": 2509,
+        "flagged": 1491,
+        "rescued": 15,
+        "disagree": 520,
+        "sec_per_page": 1.283
+      },
+      "thaiocrbench": {
+        "pages": 195,
+        "sec": 279.15,
+        "lines": 7462,
+        "flagged": 2513,
+        "rescued": 17,
+        "disagree": 682,
+        "sec_per_page": 1.432
+      },
+      "ocr104": {
+        "pages": 58,
+        "sec": 21.2,
+        "lines": 60,
+        "flagged": 15,
+        "rescued": 1,
+        "disagree": 4,
+        "sec_per_page": 0.366
+      }
+    }
+  }
+}
