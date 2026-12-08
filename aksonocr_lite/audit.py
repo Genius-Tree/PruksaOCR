@@ -60,6 +60,8 @@ _NON_ADDITIVE_COL_KEYWORDS = ("ร้อยละ", "%", "เฉลี่ย", "
 _PCT_COL_KEYWORDS = ("ร้อยละ", "%", "percent")
 _NON_ADDITIVE_ROW_KEYWORDS = ("เฉลี่ย", "average", "mean", "avg")
 _CARRY_KEYWORDS = ("ยอดยกมา", "ยอดยกไป", "(ต่อ)", "ต่อจากหน้า", "brought forward", "carried forward")
+# Footnote markers printed against a figure ('-950.00*', '† 1,200'): the cell is still that number.
+_FOOTNOTE_MARK_RE = re.compile(r"^[*†‡]+\s*|\s*[*†‡]+$")
 _DASH_CHARS = frozenset({"-", "–", "—"})
 
 
@@ -292,6 +294,32 @@ class CTCAnalyzer:
                     return cand
         return None
 
+    def _dotcomma_margin_given_syntax(self, row: np.ndarray, c: int, text: str, off: int) -> float | None:
+        """Margin of an emitted '.' / ',' once number syntax has ruled out its runner-up.
+
+        On low-DPI scans the two marks are a few pixels apart, so '.' at p=0.7 against ',' at p=0.3 is common.
+        In '160,861.42' that doubt is not real: '160,861,42' is not a number. When the emitted figure is
+        well-formed and swapping in the runner-up would break it, the runner-up is impossible, and what is left
+        is the recognizer's posterior without it. Returns None when syntax does not settle the question
+        ('1,234' against '1.234' are both numbers), so the caller keeps the raw margin.
+        """
+        if self.dot_idx < 0 or self.comma_idx < 0:
+            return None
+        alt = self.comma_idx if c == self.dot_idx else self.dot_idx
+        order = np.argsort(-row)[:3]
+        if len(order) < 2 or int(order[0]) != c or int(order[1]) != alt:
+            return None
+        tok_m = next((m for m in _DIGIT_SPAN_RE.finditer(text) if m.start() <= off < m.end()), None)
+        if tok_m is None:
+            return None  # trailing or free-standing mark: no figure around it to reason about
+        tok = tok_m.group(0)
+        k = off - tok_m.start()
+        swapped = tok[:k] + self.chars[alt] + tok[k + 1:]
+        if check_numeric_syntax(tok) or not any(sev == "high" for _, sev, _ in check_numeric_syntax(swapped)):
+            return None
+        third = float(row[order[2]]) if len(order) > 2 else 0.0
+        return (float(row[c]) - third) / max(1.0 - float(row[alt]), 1e-6)
+
     def analyze(self, p: np.ndarray, text: str) -> dict:
         """Analyze (T, V) CTC probability array -> raw audit dict (page projection happens in pipeline)."""
         T = p.shape[0]
@@ -333,6 +361,20 @@ class CTCAnalyzer:
         max_blank_num = 0.0
         max_blank_dc = 0.0
         raw_spans: list[dict] = []
+
+        # Character offset of every emitted cluster in `text`, for the '.' / ',' syntax check. Unknown when
+        # the language model rewrote the line, in which case that check is skipped.
+        offs: list[int] = []
+        greedy: list[str] = []
+        prev_id = 0
+        for cid in ids:
+            cid = int(cid)
+            if cid != 0 and cid != prev_id:
+                offs.append(sum(len(g) for g in greedy))
+                greedy.append(self.chars[cid])
+            prev_id = cid
+        aligned = "".join(greedy) == text
+        n_emitted = 0
 
         t = 0
         prev = 0
@@ -407,6 +449,15 @@ class CTCAnalyzer:
                     dash_p = float(p[tb, self.dash_idx].sum())
                     other_p = float(p[tb, self.non_dash_mask].max()) if np.any(self.non_dash_mask) else 0.0
                     m_peak = max(m_peak, dash_p - other_p)
+
+                # A '.' / ',' whose only rival would make the figure malformed is not in doubt
+                if aligned and self.is_dotcomma[c] and m_peak < self.dotcomma_margin_flag:
+                    settled = self._dotcomma_margin_given_syntax(p[tb], c, text, offs[n_emitted])
+                    if settled is not None and settled > m_peak:
+                        alt_i = self.comma_idx if c == self.dot_idx else self.dot_idx
+                        q_first = min(1.0, q_first / max(1.0 - float(p[t, alt_i]), 1e-6))
+                        m_peak = settled
+                n_emitted += 1
 
                 confs.append(q_first)
                 emitted_margins.append(m_peak)
@@ -765,7 +816,7 @@ def parse_accounting_number(cell_text: str) -> float | None:
     """Parse a clean standalone financial number (handles Thai digits, commas, parentheses for negatives).
     Returns None for non-numeric text, percentages, dates, or ambiguous multi-number cells.
     """
-    t = _norm(cell_text).translate(_THAI_TO_ARABIC)
+    t = _FOOTNOTE_MARK_RE.sub("", _norm(cell_text).translate(_THAI_TO_ARABIC))
     if not t or "%" in t or "/" in t:
         return None
     if t in ("-", "–", "—"):
@@ -789,7 +840,7 @@ def parse_accounting_number(cell_text: str) -> float | None:
 
 def parse_percentage_number(cell_text: str) -> float | None:
     """Parse a percentage cell value (e.g. '52.48%', '52.48', '๑๐๐.๐๐%', '-') into a float in [0, 100.5]."""
-    t = _norm(cell_text).translate(_THAI_TO_ARABIC).replace("%", "").strip()
+    t = _FOOTNOTE_MARK_RE.sub("", _norm(cell_text).translate(_THAI_TO_ARABIC).replace("%", "").strip())
     if not t or "/" in t:
         return None
     if t in ("-", "–", "—"):
@@ -941,58 +992,87 @@ def audit_table_arithmetic(
     if carry_active:
         non_additive_cols |= set(carry_in.get("non_additive_cols", ()))
 
-    # 1. Vertical column sum check on explicit Total rows
-    col_mismatches: dict[int, tuple[int, float, float, float, AuditSpan]] = {}
-    for tr_idx, tr in enumerate(total_rows):
+    # 1. Vertical column sum check on explicit Total rows.
+    # A mismatch is only reported when the summation itself is established:
+    #   - every figure in the summed range was read as a clean number. A cell that holds digits but does not
+    #     parse ('1,2 34', '12.5 (est.)') makes the sum unknowable, so there is no verdict either way;
+    #   - a column whose header says it is derived (ร้อยละ, เฉลี่ย, อัตรา ...) must first be shown to add up:
+    #     some other total in that column has to equal the sum of two or more non-zero rows. A percentage of a
+    #     total is a weighted average of its rows, so it never equals their sum by accident.
+    first_num_row = next((r for r in range(n_rows) if any(v is not None for v in nums[r])), n_rows)
+
+    def _terms(rows, col: int) -> tuple[list[int], bool]:
+        """Rows of `rows` holding a number in `col`, and whether every figure there could be read."""
+        got, complete = [], True
+        for r in rows:
+            if nums[r][col] is not None:
+                got.append(r)
+            elif r >= first_num_row and has_digits(grid[r][col]):
+                complete = False
+        return got, complete
+
+    def _sum_hypotheses(tr_idx: int, tr: int, c: int) -> list[tuple[float, list[int], bool, int]]:
+        """Every way row `tr` could be a total in column `c`: (sum, term rows, range fully read, min terms)."""
         prev_totals = [pr for pr in total_rows if pr < tr]
         prev_cut = prev_totals[-1] if prev_totals else -1
         sub_only_rows = [pr for pr in prev_totals if not _row_has_kw(grid[pr], _GRAND_TOTAL_KEYWORDS)]
+        since_rows = [r for r in range(prev_cut + 1, tr) if r not in vat_rows]
+        ranges = [
+            (since_rows, 2),                                                                  # this section
+            ([r for r in range(0, tr) if r not in total_rows and r not in vat_rows], 2),      # every item above
+            (prev_totals, 2),                                                                 # the subtotals
+            (sub_only_rows, 2),
+        ]
+        if vat_rows:
+            ranges.append(([r for r in range(max(prev_cut, 0), tr)], 2))                      # subtotal + VAT
+        out = []
+        for rows, min_terms in ranges:
+            got, complete = _terms(rows, c)
+            if got:
+                out.append((sum(nums[r][c] for r in got), got, complete, min_terms))
+        if carry_active and tr_idx == 0 and c < len(carry_in.get("running_col_sums", [])):
+            carry_v = carry_in["running_col_sums"][c]
+            got, complete = _terms(since_rows, c)
+            if carry_v is not None and got:
+                out.append((carry_v + sum(nums[r][c] for r in got), got, complete, 1))
+        return out
+
+    def _tol(v: float) -> float:
+        return max(abs_tol, rel_tol * abs(v))
+
+    proven_cols: set[int] = set()
+    for tr_idx, tr in enumerate(total_rows):
         for c in range(n_cols):
             tot_val = nums[tr][c]
             if tot_val is None or abs(tot_val) < 1e-6:
                 continue
-            # Skip ratio / percentage / average columns UNLESS the total is a 100.0% distribution sum
-            if c in non_additive_cols and abs(tot_val - 100.0) > 0.5:
-                continue
-            vals_since = [nums[r][c] for r in range(prev_cut + 1, tr) if nums[r][c] is not None and r not in vat_rows]
-            vals_all_data = [
-                nums[r][c] for r in range(0, tr)
-                if nums[r][c] is not None and r not in total_rows and r not in vat_rows
-            ]
-            vals_prev_subtotals = [nums[r][c] for r in prev_totals if nums[r][c] is not None]
-            vals_sub_only = [nums[r][c] for r in sub_only_rows if nums[r][c] is not None]
-            vals_with_vat = [nums[r][c] for r in range(prev_cut, tr) if r >= 0 and nums[r][c] is not None]
+            for s, rows, complete, _min_terms in _sum_hypotheses(tr_idx, tr, c):
+                if complete and abs(s - tot_val) <= _tol(tot_val) and sum(1 for r in rows if abs(nums[r][c]) > 1e-6) >= 2:
+                    proven_cols.add(c)
+                    break
 
-            carry_v = (
-                carry_in["running_col_sums"][c]
-                if (carry_active and tr_idx == 0 and c < len(carry_in.get("running_col_sums", [])))
-                else None
-            )
-
-            if len(vals_since) < 2 and len(vals_all_data) < 2 and len(vals_with_vat) < 2 and carry_v is None:
+    # column -> (total row, total, best sum, diff, span) for the 2D triangulation below; `col_mismatch_terms`
+    # keeps the rows that best sum was made of, per reported span.
+    col_mismatches: dict[int, tuple[int, float, float, float, AuditSpan]] = {}
+    col_mismatch_terms: list[tuple[int, int, float, list[int], AuditSpan]] = []
+    for tr_idx, tr in enumerate(total_rows):
+        for c in range(n_cols):
+            tot_val = nums[tr][c]
+            if tot_val is None or abs(tot_val) < 1e-6:
                 continue
-            tol = max(abs_tol, rel_tol * abs(tot_val))
-            candidate_sums = []
-            if len(vals_since) >= 2:
-                candidate_sums.append(sum(vals_since))
-            if len(vals_all_data) >= 2:
-                candidate_sums.append(sum(vals_all_data))
-            if len(vals_prev_subtotals) >= 2:
-                candidate_sums.append(sum(vals_prev_subtotals))
-            if len(vals_sub_only) >= 2:
-                candidate_sums.append(sum(vals_sub_only))
-            if vat_rows and len(vals_with_vat) >= 2:
-                candidate_sums.append(sum(vals_with_vat))
-            if carry_v is not None and vals_since:
-                candidate_sums.append(carry_v + sum(vals_since))
-            if not candidate_sums:
+            hyps = _sum_hypotheses(tr_idx, tr, c)
+            tol = _tol(tot_val)
+            if any(abs(s - tot_val) <= tol for s, _rows, _complete, _min_terms in hyps):
                 continue
-
-            if any(abs(s - tot_val) <= tol for s in candidate_sums):
+            # Only a sum whose every figure was read, over enough rows, can contradict the printed total
+            usable = [(s, rows) for s, rows, complete, min_terms in hyps if complete and len(rows) >= min_terms]
+            if not usable:
+                continue
+            if c in non_additive_cols and c not in proven_cols:
                 continue
 
             # Genuine column sum mismatch!
-            best_sum = min(candidate_sums, key=lambda s: abs(s - tot_val))
+            best_sum, best_rows = min(usable, key=lambda h: abs(h[0] - tot_val))
             diff = best_sum - tot_val
             sbbox, slid = _suspect_bbox_for_col(c)
             sp = AuditSpan(
@@ -1007,6 +1087,9 @@ def audit_table_arithmetic(
             )
             issues.append(sp)
             col_mismatches.setdefault(c, (tr, tot_val, best_sum, diff, sp))
+            col_mismatch_terms.append((c, tr, diff, best_rows, sp))
+
+    pinned_cols: set[int] = set()
 
     # 1B. Horizontal Row-Sum Check + 2D (row, col) Cell Delta Triangulation
     tot_col_cands = [
@@ -1066,6 +1149,7 @@ def audit_table_arithmetic(
                                 block_id=block_id,
                             ))
                             triangulated = True
+                            pinned_cols.add(c)
                             break
                     if not triangulated:
                         rbbox, rlid = _suspect_bbox_for_cell(r, tot_c)
@@ -1079,6 +1163,81 @@ def audit_table_arithmetic(
                             line_id=rlid,
                             block_id=block_id,
                         ))
+
+    # 1B-2. Row-identity triangulation for derived columns (คงเหลือ = งบประมาณ - ค่าใช้จ่าย, net = a + b).
+    # If the rows behind a mismatching total obey `col = a ± b` everywhere except one row, and that row is off
+    # by exactly the column's own difference, the fault is that single cell: report it instead of the column.
+    def _row_identity(c: int, rows: list[int], diff: float):
+        best = None
+        for a in range(n_cols):
+            for b in range(n_cols):
+                if a == c or b == c or a == b:
+                    continue
+                for sign in (-1.0, 1.0):
+                    if sign > 0 and b < a:
+                        continue  # a + b was tried as b + a
+                    solid, bad = 0, []
+                    for r in rows:
+                        va, vb, vc = nums[r][a], nums[r][b], nums[r][c]
+                        if va is None or vb is None:
+                            bad = None  # a row that cannot be checked could be the faulty one
+                            break
+                        exp = va + sign * vb
+                        if abs(exp - vc) <= _tol(vc):
+                            solid += 1 if min(abs(va), abs(vb), abs(vc)) > 1e-6 else 0
+                        else:
+                            bad.append((r, exp))
+                    if bad is None or len(bad) != 1 or solid < 2:
+                        continue
+                    r_bad, exp = bad[0]
+                    if abs((nums[r_bad][c] - exp) - diff) > _tol(nums[r_bad][c]):
+                        continue
+                    rank = (solid, -(abs(a - c) + abs(b - c)))
+                    if best is None or rank > best[0]:
+                        best = (rank, a, b, sign, r_bad, exp)
+        return best[1:] if best else None
+
+    for c, tr, diff, term_rows, col_sp in col_mismatch_terms:
+        if c in pinned_cols or len(term_rows) < 3:
+            continue
+        found = _row_identity(c, term_rows, diff)
+        if found is None:
+            continue
+        a, b, sign, r_bad, exp = found
+        cbbox, clid = _suspect_bbox_for_cell(r_bad, c)
+        # The recognizer's own evidence decides what the reviewer is told: a cell it read without doubt is far
+        # more likely a slip in the source document than a misread, and its text must stay as printed.
+        cell_line = next(
+            (l for l in (block_lines or []) if l.get("_line_id") == clid and _norm(l.get("text", "")) == _norm(grid[r_bad][c])),
+            None,
+        )
+        cell_audit = cell_line.get("_audit") if cell_line is not None else None
+        confident = cell_audit is not None and not cell_audit.needs_review
+        msg = (
+            f"2D math triangulation pinpointed cell (row {r_bad + 1}, col {c + 1}) '{grid[r_bad][c]}': "
+            f"column total (row {tr + 1}) and row identity (col {a + 1} {'-' if sign < 0 else '+'} col {b + 1} "
+            f"= {exp:,.2f}) both off by {diff:+,.2f}"
+        )
+        if confident:
+            msg += (
+                f"; the cell was read with high confidence (risk {cell_audit.risk_score:.2f}), so the printed "
+                f"figures themselves most likely disagree - text kept as printed"
+            )
+        else:
+            msg += f" -> suggest '{exp:,.2f}'"
+        issues[:] = [sp for sp in issues if sp is not col_sp]
+        issues.append(AuditSpan(
+            kind="table_cell_math_triangulated",
+            severity="high",
+            bbox=cbbox,
+            text=grid[r_bad][c],
+            message=msg,
+            candidates=[[grid[r_bad][c], 0.0], [f"{exp:,.2f}", 1.0]],
+            suggested_fix=None if confident else f"{exp:,.2f}",
+            line_id=clid,
+            block_id=block_id,
+        ))
+        pinned_cols.add(c)
 
     # 1C. Percentage Share Cross-Check (pct[r] == val[r] / total_val * 100)
     pct_cols = [
