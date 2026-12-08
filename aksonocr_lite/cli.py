@@ -30,6 +30,9 @@ def main(argv=None):
     ap.add_argument("--layout-model", choices=["v3", "v4"], default="v4",
                     help="layout backend: v4 (PP-DocLayoutV4 quad + D2RO reading order, default) or v3 (PP-DocLayoutV3)")
     ap.add_argument("--reading-order", choices=["layout", "rows", "xycut"], default="layout")
+    ap.add_argument("--figure-text", choices=["keep", "confident", "drop"], default="keep",
+                    help="text found inside pictures: keep it (default), keep it only when it reads like print, "
+                         "or drop it (photos of packaging and signage otherwise add noise)")
     ap.add_argument("--line-flip", choices=["on", "off", "auto"], default="on",
                     help="180-deg line re-read: on (always), auto (uncertain lines only), off")
     ap.add_argument("--audit", action="store_true",
@@ -51,7 +54,7 @@ def main(argv=None):
         device=a.device, dpi=a.dpi, dewarp=a.dewarp, mobile_preprocess=a.mobile_preprocess,
         rotate=not a.no_rotate, tables=not a.no_tables,
         table_model=a.table_model, table_cell_det=not a.no_table_cell_det, table_cell_recovery=a.cell_recovery,
-        layout_model=a.layout_model, reading_order=a.reading_order, line_flip=flip_val,
+        layout_model=a.layout_model, reading_order=a.reading_order, figure_text=a.figure_text, line_flip=flip_val,
         audit=a.audit or (verifier_val is not None), audit_threshold=a.audit_threshold,
         verifier=verifier_val, verifier_dir=a.verifier_dir, numeric_rescue=a.numeric_rescue,
     )

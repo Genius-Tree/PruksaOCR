@@ -263,3 +263,50 @@ def test_rec_prep_pads_narrow_single_char_crops():
     wide = np.full((48, 240, 3), 240, dtype=np.uint8)
     arr_w = _prep(wide)
     assert arr_w.shape == (3, 48, 240)
+
+
+# ---------------------------------------------------------------- text inside pictures
+def _photo_block(n_lines):
+    return {"label": "image", "score": 0.99, "bbox": [0, 0, 300, 220], "_lines": list(range(n_lines))}
+
+
+def test_figure_text_modes_decide_what_a_picture_contributes():
+    from aksonocr_lite.pipeline import promote_text_rich_figures
+
+    # What the recognizer makes of the packaging in a product photo, against a slide's printed lines
+    photo = [{"text": t, "char_confidence": c} for t, c in (("KNDKTD", 0.51), ("ข้าวคิดคิอ", 0.75), ("ทุ่งกคารื่องไห้", 0.65))]
+    slide = [{"text": t, "char_confidence": c} for t, c in (("แผนงานปี 2569", 0.99), ("งบประมาณ 3 ล้านบาท", 0.98), ("ผู้รับผิดชอบ", 0.97))]
+
+    b = _photo_block(3)
+    promote_text_rich_figures([b], photo, 1e6)                       # keep (default): 1.0.0 behaviour
+    assert b["label"] == "text" and not b.get("_mute_text")
+
+    b = _photo_block(3)
+    promote_text_rich_figures([b], photo, 1e6, mode="confident")
+    assert b["label"] == "image" and b["_mute_text"] is True
+
+    b = _photo_block(3)
+    promote_text_rich_figures([b], slide, 1e6, mode="confident")     # print inside a picture is still content
+    assert b["label"] == "text" and not b.get("_mute_text")
+
+    b = _photo_block(3)
+    promote_text_rich_figures([b], slide, 1e6, mode="drop")
+    assert b["label"] == "image" and b["_mute_text"] is True
+
+    chart = {"label": "chart", "score": 0.95, "bbox": [0, 0, 300, 220], "_lines": [0, 1, 2]}
+    promote_text_rich_figures([chart], slide, 1e6, mode="confident")  # axis labels read like print: kept
+    assert chart["label"] == "chart" and not chart.get("_mute_text")
+    promote_text_rich_figures([chart], slide, 1e6, mode="drop")
+    assert chart["_mute_text"] is True
+
+    empty = _photo_block(0)
+    promote_text_rich_figures([empty], [], 1e6, mode="drop")         # nothing inside: nothing to mute
+    assert not empty.get("_mute_text")
+
+
+def test_unknown_figure_text_mode_is_rejected_before_any_model_loads():
+    import pytest
+    from aksonocr_lite.pipeline import Config, Converter
+
+    with pytest.raises(ValueError, match="unsupported figure_text"):
+        Converter(Config(figure_text="sometimes"))

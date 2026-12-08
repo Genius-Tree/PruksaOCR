@@ -73,6 +73,14 @@ class Config:
     row_overlap: float = 0.3             # y-overlap (fraction of the shorter block) to count as the same row
     keep_short_captions: bool = False    # emit a figure's text even when it is a single short line. Off keeps
                                          # 1.0.0 behaviour, which discards it silently.
+    figure_text: str = "keep"            # keep | confident | drop: text the detector finds inside a picture.
+                                         # keep: emit it (a picture holding 3+ lines is treated as a text block);
+                                         #   right for slides, screenshots and infographics, but a product photo
+                                         #   contributes whatever could be made of its packaging.
+                                         # confident: emit it only when it reads like print (median line confidence
+                                         #   >= figure_text_min_conf); otherwise the picture is just <figure>.
+                                         # drop: pictures never contribute text; captions outside them still do.
+    figure_text_min_conf: float = 0.90   # per-line char_confidence a picture's text must reach under "confident"
     lm_path: str | None = None           # character n-gram model (see lm.py). None: plain greedy decode (1.0.0).
                                          # With a model, uncertain Thai clusters are re-read against it; digits,
                                          # Latin and punctuation are never changed.
@@ -99,6 +107,8 @@ class Converter:
     def __init__(self, config: Config | None = None, **kw):
         self.cfg = config or Config(**kw)
         c = self.cfg
+        if c.figure_text not in ("keep", "confident", "drop"):
+            raise ValueError(f"unsupported figure_text: {c.figure_text!r} (expected 'keep', 'confident' or 'drop')")
         self.layout = LayoutDetector(c.device, threshold=c.layout_threshold, model=c.layout_model)
         self.det = TextDetector(c.device, limit_side_len=c.det_limit_side_len, thresh=c.det_thresh,
                                 box_thresh=c.det_box_thresh, unclip_ratio=c.det_unclip_ratio)
@@ -345,7 +355,7 @@ class Converter:
             rest.extend(orphan_blocks)
             blocks.extend(orphan_blocks)
             fill_missing_order_dicts(blocks)
-        promote_text_rich_figures(rest, lines, w * h)
+        promote_text_rich_figures(rest, lines, w * h, mode=self.cfg.figure_text, min_conf=self.cfg.figure_text_min_conf)
         for b in rest:
             b["_lines"] = sort_block_lines(b["_lines"], lines, split_columns=(b["label"] not in TABLE_LABELS))
 
@@ -360,7 +370,8 @@ class Converter:
         for k, b in enumerate(seq):
             idx = sort_block_lines(b.get("_lines", []), lines, split_columns=(b["label"] not in TABLE_LABELS))
             b["_lines"] = idx
-            text = "\n".join(lines[i]["text"] for i in idx if lines[i]["text"])
+            # A muted picture keeps its lines (boxes stay in `line_ids`) but contributes no text
+            text = "" if b.get("_mute_text") else "\n".join(lines[i]["text"] for i in idx if lines[i]["text"])
             md_part = block_markdown(b, text, len(idx), self.cfg.keep_short_captions)
             if md_part:
                 md.append(md_part)
@@ -374,11 +385,15 @@ class Converter:
         audit_summary: dict = {}
         if audit_on:
             line_to_block = {li: b.id for b in out_blocks for li in b.line_ids}
+            # Lines inside a muted picture are not in the output: nothing there for a reviewer to check
+            muted = {li for b in seq if b.get("_mute_text") for li in b.get("_lines", [])}
             for i, l in enumerate(lines):
                 a: schema.LineAudit = l["_audit"]
                 bid = line_to_block.get(i)
                 for sp in a.spans:
                     sp.block_id = bid
+                if i in muted:
+                    continue
                 if a.needs_review:
                     if a.spans:
                         audit_issues.extend(a.spans)
@@ -464,10 +479,11 @@ class Converter:
                 slip_issues, decoded_qrs = audit_slip_and_qr(img, lines, blocks=seq)
                 audit_issues.extend(slip_issues)
             audit_issues.sort(key=lambda s: (_SEV_RANK.get(s.severity, 9), s.bbox[1], s.bbox[0]))
-            n_lines = len(lines)
-            n_num = sum(1 for l in lines if l["_audit"].has_numeric)
-            n_flag = sum(1 for l in lines if l["_audit"].needs_review)
-            n_flag_num = sum(1 for l in lines if l["_audit"].needs_review and l["_audit"].has_numeric)
+            emitted = [l for i, l in enumerate(lines) if i not in muted]
+            n_lines = len(emitted)
+            n_num = sum(1 for l in emitted if l["_audit"].has_numeric)
+            n_flag = sum(1 for l in emitted if l["_audit"].needs_review)
+            n_flag_num = sum(1 for l in emitted if l["_audit"].needs_review and l["_audit"].has_numeric)
             n_ver = sum(1 for l in lines if l["_audit"].verifier_text is not None)
             n_dis = sum(1 for l in lines if l["_audit"].verifier_agrees_num is False)
             audit_summary = {
@@ -884,12 +900,23 @@ def assign_lines(lines, idxs, regions, create_orphan_blocks: bool = False) -> li
     return new_blocks
 
 
-def promote_text_rich_figures(blocks, lines, page_area):
-    """Slides and screenshots are often labelled `image`: keep their text by relabelling text-rich ones."""
+def promote_text_rich_figures(blocks, lines, page_area, mode: str = "keep", min_conf: float = 0.90):
+    """Slides and screenshots are often labelled `image`: keep their text by relabelling text-rich ones.
+
+    `mode` is `Config.figure_text`. A photograph is labelled `image` too, and what the recognizer makes of the
+    packaging or signage in it is not the document's text: under "drop", or under "confident" when the lines
+    inside do not read like print, the picture is muted (`_mute_text`) and stays a bare <figure>.
+    """
     for b in blocks:
-        if b["label"] not in FIGURE_LABELS or b["label"] == "chart":
+        if b["label"] not in FIGURE_LABELS:
             continue
         idx = b.get("_lines", [])
+        if mode != "keep" and idx:
+            if mode == "drop" or statistics.median(lines[i]["char_confidence"] for i in idx) < min_conf:
+                b["_mute_text"] = True
+                continue
+        if b["label"] == "chart":
+            continue
         text = "\n".join(lines[i]["text"] for i in idx).strip()
         if len(idx) >= 3 or len(text) >= 50 or (_area(b["bbox"]) >= 0.18 * page_area and idx and len(text) >= 15):
             b["label"] = "text"
