@@ -1,4 +1,4 @@
-"""Generate publication-grade Light & Dark PNG benchmark charts for Pruksa-OCR README & BENCHMARKS.md
+"""Generate publication-grade Light & Dark PNG benchmark charts for PruksaOCR README & BENCHMARKS.md
 directly from verified `eval/openthaibench_v1_results.json` (415 Thai pages, 36 official models).
 
 Usage:
@@ -55,8 +55,8 @@ THEMES = {
 
 # Curated representative peers across Paid API, Open VLM, and CPU/System tiers
 ENGINE_META = {
-    "aksonocr-lite-v4 (V4+layout+rescue)": ("Pruksa-OCR (V4+D2RO)", "ours"),
-    "aksonocr-lite-v4 (V4+rows+rescue)":   ("Pruksa-OCR (V4+rows)", "ours_alt"),
+    "aksonocr-lite-v4 (V4+layout+rescue)": ("PruksaOCR (V4+D2RO)", "ours"),
+    "aksonocr-lite-v4 (V4+rows+rescue)":   ("PruksaOCR (V4+rows)", "ours_alt"),
     "gpt-6.2-sol":                         ("GPT-6.2 Sol", "api"),
     "gpt-6.2-astra":                       ("GPT-6.2 Astra", "api"),
     "gemini-4-argon":                      ("Gemini 4 Argon", "api"),
@@ -168,13 +168,13 @@ def _bar_chart(
 
     if show_legend:
         handles = [
-            Patch(facecolor=c["ours"], edgecolor=c["ours_edge"], lw=1.2, label="Pruksa-OCR (CPU ONNX, $0 API)"),
+            Patch(facecolor=c["ours"], edgecolor=c["ours_edge"], lw=1.2, label="PruksaOCR (CPU ONNX, $0 API)"),
             Patch(facecolor=c["cpu"], edgecolor=c["bg"], label="Other CPU / System OCR"),
             Patch(facecolor=c["vlm"], edgecolor=c["bg"], label="Open VLM (GPU)"),
             Patch(facecolor=c["api"], edgecolor=c["bg"], label="Paid Frontier API"),
         ]
         if any(k == "ours_alt" for _, _, k in items):
-            handles.insert(1, Patch(facecolor=c["ours_alt"], edgecolor=c["ours_edge"], lw=1.2, label="Pruksa-OCR (--reading-order rows)"))
+            handles.insert(1, Patch(facecolor=c["ours_alt"], edgecolor=c["ours_edge"], lw=1.2, label="PruksaOCR (--reading-order rows)"))
         ax.legend(
             handles=handles, loc="upper left", bbox_to_anchor=(0.0, 1.09),
             ncol=min(len(handles), 5), frameon=False, fontsize=8.5,
@@ -256,8 +256,8 @@ def _dual_panel_budget(by_name: dict, num_by_name: dict, theme: str, out_path: P
         ax.set_xlim(lo, hi)
 
     handles = [
-        Patch(facecolor=c["ours_alt"], edgecolor=c["ours_edge"], lw=1.2, label="Pruksa-OCR (--reading-order rows, #1 Budget / #2 Num)"),
-        Patch(facecolor=c["ours"], edgecolor=c["ours_edge"], lw=1.2, label="Pruksa-OCR (default V4+D2RO)"),
+        Patch(facecolor=c["ours_alt"], edgecolor=c["ours_edge"], lw=1.2, label="PruksaOCR (--reading-order rows, #1 Budget / #2 Num)"),
+        Patch(facecolor=c["ours"], edgecolor=c["ours_edge"], lw=1.2, label="PruksaOCR (default V4+D2RO)"),
         Patch(facecolor=c["cpu"], edgecolor=c["bg"], label="CPU / System OCR"),
         Patch(facecolor=c["vlm"], edgecolor=c["bg"], label="Open VLM"),
         Patch(facecolor=c["api"], edgecolor=c["bg"], label="Paid Frontier API"),
@@ -344,7 +344,7 @@ def _three_set_grid(by_name: dict, theme: str, out_path: Path) -> None:
     fig.text(0.03, 0.96, "Per-Category Breakdown: Royal Gazette, Old Books & OCR104", color=c["ink"], fontsize=13.8, fontweight="bold", va="top")
     fig.text(
         0.03, 0.02,
-        "Source: iapp/OpenThaiOCR-Bench-v1 (official ocrbench_score.py). Highlighted in emerald: Pruksa-OCR (PP-DocLayoutV4 + D2RO, 1.24 s/page CPU ONNX).",
+        "Source: iapp/OpenThaiOCR-Bench-v1 (official ocrbench_score.py). Highlighted in emerald: PruksaOCR (PP-DocLayoutV4 + D2RO, 1.24 s/page CPU ONNX).",
         color=c["muted"], fontsize=8.3,
     )
     fig.subplots_adjust(left=0.11, right=0.985, top=0.83, bottom=0.10, wspace=0.52)
@@ -360,7 +360,7 @@ def _progression_chart(theme: str, out_path: Path) -> None:
         ("Baseline\n(V3 + rows)", 82.51, 1.52, "#19/37", 82.73, 66.41),
         ("+ Diacritics &\nOrphan Fix", 85.44, 1.28, "#14/37", 82.43, 77.52),
         ("+ Orient & Layout\nOrder (V3)", 87.10, 1.30, "#11/37", 91.62, 78.85),
-        ("Pruksa-OCR 1.0\n(LayoutV4 D2RO)", 87.45, 1.24, "#11/37", 92.76, 78.49),
+        ("PruksaOCR 1.0\n(LayoutV4 D2RO)", 87.45, 1.24, "#11/37", 92.76, 78.49),
     ]
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.4, 4.9), facecolor=c["bg"], gridspec_kw={"width_ratios": [1.35, 1.0]})
 
@@ -414,15 +414,15 @@ def _progression_chart(theme: str, out_path: Path) -> None:
     h_bar = 0.34
     for i, (sname, b0, b1) in enumerate(sets_cmp):
         ax2.barh(i - h_bar / 2, b0 - 55, left=55, height=h_bar, color=c["cpu"], edgecolor=c["bg"], zorder=3, label="Baseline" if i == 0 else None)
-        ax2.barh(i + h_bar / 2, b1 - 55, left=55, height=h_bar, color=c["ours"], edgecolor=c["ours_edge"], lw=1.0, zorder=3, label="Pruksa-OCR 1.0" if i == 0 else None)
+        ax2.barh(i + h_bar / 2, b1 - 55, left=55, height=h_bar, color=c["ours"], edgecolor=c["ours_edge"], lw=1.0, zorder=3, label="PruksaOCR 1.0" if i == 0 else None)
         ax2.text(b1 + 0.6, i + h_bar / 2, f"+{b1 - b0:.2f}pp", va="center", ha="left", fontsize=8.5, fontweight="bold", color=c["ours"])
     ax2.set_yticks(range(len(sets_cmp)))
     ax2.set_yticklabels([s[0] for s in sets_cmp], fontsize=8.8, color=c["ink"])
     ax2.set_xlim(55, 106)
     ax2.legend(loc="lower right", frameon=False, fontsize=8.4, labelcolor=c["muted"])
-    ax2.set_title("Per-Category Gains (Baseline → Pruksa-OCR 1.0)", loc="left", color=c["ink"], fontsize=11.0, fontweight="bold", pad=10)
+    ax2.set_title("Per-Category Gains (Baseline → PruksaOCR 1.0)", loc="left", color=c["ink"], fontsize=11.0, fontweight="bold", pad=10)
 
-    fig.text(0.04, 0.96, "Pruksa-OCR Engineering Progression: +4.94 pp Accuracy & 18.5% Faster on CPU", color=c["ink"], fontsize=13.6, fontweight="bold", va="top")
+    fig.text(0.04, 0.96, "PruksaOCR Engineering Progression: +4.94 pp Accuracy & 18.5% Faster on CPU", color=c["ink"], fontsize=13.6, fontweight="bold", va="top")
     fig.text(0.04, 0.02, "Evaluated on all 415 real Thai pages of iapp/OpenThaiOCR-Bench-v1 (official ocrbench_score.py, Apple Silicon CPU ONNX, $0 API).", color=c["muted"], fontsize=8.3)
     fig.subplots_adjust(left=0.06, right=0.975, top=0.81, bottom=0.18, wspace=0.42)
     fig.savefig(out_path, dpi=200, facecolor=c["bg"])
@@ -430,7 +430,7 @@ def _progression_chart(theme: str, out_path: Path) -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Generate Pruksa-OCR Light & Dark benchmark PNG charts")
+    ap = argparse.ArgumentParser(description="Generate PruksaOCR Light & Dark benchmark PNG charts")
     ap.add_argument("--results", default="eval/openthaibench_v1_results.json")
     ap.add_argument("--out", default="assets/charts")
     a = ap.parse_args()
@@ -492,7 +492,7 @@ def main() -> int:
         _bar_chart(
             ov_items,
             title="OpenThaiOCR-Bench-v1: Overall Thai OCR Accuracy (415 Pages)",
-            subtitle="Pruksa-OCR (1.24 s/page CPU ONNX, $0 API) ranks #11/37 overall and #1 among CPU/System OCRs (+4.35 pp over OneOCR)",
+            subtitle="PruksaOCR (1.24 s/page CPU ONNX, $0 API) ranks #11/37 overall and #1 among CPU/System OCRs (+4.35 pp over OneOCR)",
             footer="Official scorer: ocrbench_score.py (macro-average of 5 sets: Royal Gazette, Budget, Old Books, ThaiOCRBench, OCR104). Paired bootstrap tie with Gemini 3.1 Pro & Gemma 4 31B.",
             theme=theme,
             out_path=out / f"overall_{theme}.png",
@@ -506,8 +506,8 @@ def main() -> int:
         )
         _bar_chart(
             th_items,
-            title="ThaiOCRBench (195 Real Thai Pages): Pruksa-OCR vs Top VLMs & APIs",
-            subtitle="Pruksa-OCR reaches 92.76% on CPU — ahead of Muse Spark 1.3 (92.10%), Typhoon V2 2B (91.93%), Gemini 2.5 Flash (89.12%) & Apple Vision (89.15%)",
+            title="ThaiOCRBench (195 Real Thai Pages): PruksaOCR vs Top VLMs & APIs",
+            subtitle="PruksaOCR reaches 92.76% on CPU — ahead of Muse Spark 1.3 (92.10%), Typhoon V2 2B (91.93%), Gemini 2.5 Flash (89.12%) & Apple Vision (89.15%)",
             footer="Source: iapp/OpenThaiOCR-Bench-v1 (thaiocrbench subset, 195 pages), official ocrbench_score.py.",
             theme=theme,
             out_path=out / f"thaiocrbench_{theme}.png",

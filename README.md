@@ -1,4 +1,4 @@
-<h1 align="center">🌿 Pruksa-OCR</h1>
+<h1 align="center">🌿 PruksaOCR</h1>
 
 <p align="center">
   <strong>Verifiable, Zero-Hallucination Thai Document OCR on CPU ONNX</strong><br/>
@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Genius-Tree/pruksa-ocr/actions/workflows/ci.yml"><img src="https://github.com/Genius-Tree/pruksa-ocr/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Genius-Tree/PruksaOCR/actions/workflows/ci.yml"><img src="https://github.com/Genius-Tree/PruksaOCR/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="Apache-2.0"></a>
   <a href="BENCHMARKS.md"><img src="https://img.shields.io/badge/OpenThaiOCR--Bench--v1-87.45%25%20(%2311%2F37)-059669?style=flat-square" alt="87.45% #11/37"></a>
   <a href="BENCHMARKS.md"><img src="https://img.shields.io/badge/CPU%20%2F%20System%20OCR-%231%20(+4.35pp%20vs%20OneOCR)-059669?style=flat-square" alt="#1 CPU OCR"></a>
@@ -16,20 +16,20 @@
 </p>
 
 > **#1 CPU / System OCR on Thai documents — no GPU, no PyTorch, `$0` API, Zero Hallucination.**
-> On [`iapp/OpenThaiOCR-Bench-v1`](https://huggingface.co/datasets/iapp/OpenThaiOCR-Bench-v1) (`415` real Thai pages, official `ocrbench_score.py` vs 36 published models), **Pruksa-OCR** reaches **`87.45%` (#11/37)** at **`1.24 s/page` on CPU** — statistically tying **`Gemini 3.1 Pro` (`87.99%`)** and **`Gemma 4 31B` (`88.39%`)**, beating **`Typhoon OCR V2 2B` (`87.10%`)**, and significantly outperforming **`Gemini 2.5 Flash` (`+2.47 pp`)**, **`OneOCR` (`+4.35 pp`)**, **`Apple Vision` (`+5.46 pp`)**, and **`Google Cloud Vision` (`+6.96 pp`)**.
+> On [`iapp/OpenThaiOCR-Bench-v1`](https://huggingface.co/datasets/iapp/OpenThaiOCR-Bench-v1) (`415` real Thai pages, official `ocrbench_score.py` vs 36 published models), **PruksaOCR** reaches **`87.45%` (#11/37)** at **`1.24 s/page` on CPU** — statistically tying **`Gemini 3.1 Pro` (`87.99%`)** and **`Gemma 4 31B` (`88.39%`)**, beating **`Typhoon OCR V2 2B` (`87.10%`)**, and significantly outperforming **`Gemini 2.5 Flash` (`+2.47 pp`)**, **`OneOCR` (`+4.35 pp`)**, **`Apple Vision` (`+5.46 pp`)**, and **`Google Cloud Vision` (`+6.96 pp`)**.
 
 ```bash
-pip install git+https://github.com/Genius-Tree/pruksa-ocr
-pruksa-ocr report.pdf --audit -f json -o out/
+pip install git+https://github.com/Genius-Tree/PruksaOCR
+pruksaocr report.pdf --audit -f json -o out/
 ```
 
 ---
 
-## Why Pruksa-OCR?
+## Why PruksaOCR?
 
-Most modern Thai OCR benchmarks are dominated by multi-billion-parameter VLMs that require expensive GPUs, leak data to paid APIs, lack line-level bounding boxes, and silently hallucinate numbers. **Pruksa-OCR** is engineered for **high-stakes Thai production workflows** where a single wrong decimal point or tampered bank slip is unacceptable:
+Most modern Thai OCR benchmarks are dominated by multi-billion-parameter VLMs that require expensive GPUs, leak data to paid APIs, lack line-level bounding boxes, and silently hallucinate numbers. **PruksaOCR** is engineered for **high-stakes Thai production workflows** where a single wrong decimal point or tampered bank slip is unacceptable:
 
-| Capability | **Pruksa-OCR (CPU ONNX)** | Open VLM OCR (2B–31B) | Paid Cloud API |
+| Capability | **PruksaOCR (CPU ONNX)** | Open VLM OCR (2B–31B) | Paid Cloud API |
 |---|---|---|---|
 | **Overall Thai Accuracy (415 pages)** | **`87.45%`** (#11/37, ties Gemini 3.1 Pro & Gemma 4 31B) | `82.1% – 88.6%` | `80.5% – 90.6%` |
 | **Thai Parliament Budget PDFs** | **`78.31%` (#1/37)** • Num **`86.71%` (#2/37)** | `69.4% – 77.0%` | `56.6% – 77.8%` |
@@ -51,7 +51,7 @@ Evaluated end-to-end on all **415 real Thai pages** of [`iapp/OpenThaiOCR-Bench-
 
 ### #1 on Thai Parliament Budget PDFs & #2 Strict Numeric (ahead of GPT-6.2 & Gemini 4)
 
-With `--reading-order rows`, Pruksa-OCR leads the entire 37-model leaderboard on dense Thai Parliament Budget PDFs (**`78.31%`**) and achieves **`86.71%`** strict numeric accuracy (`0-9`, `๐-๙`, `.`, `,`) — beating every LLM and VLM on the board:
+With `--reading-order rows`, PruksaOCR leads the entire 37-model leaderboard on dense Thai Parliament Budget PDFs (**`78.31%`**) and achieves **`86.71%`** strict numeric accuracy (`0-9`, `๐-๙`, `.`, `,`) — beating every LLM and VLM on the board:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/charts/budget_dark.png">
@@ -62,7 +62,7 @@ With `--reading-order rows`, Pruksa-OCR leads the entire 37-model leaderboard on
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/charts/progression_dark.png">
-  <img alt="Pruksa-OCR Engineering Progression" src="assets/charts/progression_light.png" width="100%">
+  <img alt="PruksaOCR Engineering Progression" src="assets/charts/progression_light.png" width="100%">
 </picture>
 
 ---
@@ -92,23 +92,23 @@ Instead of silently guessing when OCR is uncertain, `--audit` pinpoints the exac
 
 ## Quick Start
 
-### Production Recipes (CLI: `pruksa-ocr` or `aksonocr`)
+### Production Recipes (CLI: `pruksaocr` or `aksonocr`)
 
 ```bash
 # 1. General Thai documents & multi-column PDFs (default: PP-DocLayoutV4 + D2RO)
-pruksa-ocr report.pdf --out out/
+pruksaocr report.pdf --out out/
 
 # 2. Financial / Accounting PDFs with 5-layer Zero-Halu Audit + Hybrid Tables
-pruksa-ocr financial.pdf -f json -o out/ --table-model wired --cell-recovery --audit
+pruksaocr financial.pdf -f json -o out/ --table-model wired --cell-recovery --audit
 
 # 3. Thai Budget / Ledger PDFs (row-major order across columns -> #1 on Budget benchmark)
-pruksa-ocr budget.pdf --reading-order rows --audit
+pruksaocr budget.pdf --reading-order rows --audit
 
 # 4. Photographed Thai National ID card (rectify + shadow flatten + glare & Mod-11/BE-CE audit)
-pruksa-ocr id_card.jpg -f json -o out/ --mobile-preprocess --audit
+pruksaocr id_card.jpg -f json -o out/ --mobile-preprocess --audit
 
 # 5. Thai Mobile Bank Transfer Slip (BOT Mini-QR & PromptPay CRC16 cross-verification)
-pruksa-ocr bank_slip.png -f json -o out/ --audit
+pruksaocr bank_slip.png -f json -o out/ --audit
 
 # 6. Visual HTML Audit Overlay (draws color-coded bounding boxes & issue details on page PNGs)
 python tools/audit_preview.py financial.pdf:1-3 --out preview/ --verifier none
@@ -149,9 +149,9 @@ for page in conv.convert("financial_report.pdf"):
 
 ## Credits & Attribution
 
-Pruksa-OCR stands on the shoulders of generous open-source work from the Thai and global OCR communities. All components are used under **Apache-2.0 / MIT** licenses (see [LICENSE](LICENSE), [NOTICE](NOTICE), and [Commercial-Open License Matrix](docs/commercial-open-license-matrix.md)):
+PruksaOCR stands on the shoulders of generous open-source work from the Thai and global OCR communities. All components are used under **Apache-2.0 / MIT** licenses (see [LICENSE](LICENSE), [NOTICE](NOTICE), and [Commercial-Open License Matrix](docs/commercial-open-license-matrix.md)):
 
-| Upstream Project / Author | Role in Pruksa-OCR | License |
+| Upstream Project / Author | Role in PruksaOCR | License |
 |---|---|---|
 | **[AksonOCR-Lite](https://github.com/Remtir/AksonOCR-Lite)** by **Teetouch Jaknamon** | Core upstream codebase, ONNX Runtime pipeline architecture, and Thai grapheme-cluster CTC recognizer (`rec.onnx`) | Apache-2.0 |
 | **[PaddlePaddle / PaddleOCR / PaddleX](https://github.com/PaddlePaddle/PaddleOCR)** | `PP-DocLayoutV4` (D²RO), `PP-DocLayoutV3`, `PP-OCRv6_medium_det`, `PP-LCNet` page/line orientation, `PP-TableMagic` (`SLANeXt`, `SLANet_plus`, `RT-DETR-L` cell det), and PaddleX post-processing | Apache-2.0 |
