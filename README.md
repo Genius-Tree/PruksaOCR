@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  <a href="https://huggingface.co/spaces/pramoths/PruksaOCR"><img src="https://img.shields.io/badge/▶_Try_Live_Demo-Hugging_Face_Space_(Python)-059669?style=for-the-badge" alt="Try Live Python Demo on Hugging Face Spaces"></a>
-  <a href="https://genius-tree.github.io/PruksaOCR/"><img src="https://img.shields.io/badge/Web_Portal-GitHub_Pages-0f766e?style=for-the-badge" alt="PruksaOCR Web Portal"></a>
+  <a href="https://pruksaocr.geniustree.io"><img src="https://img.shields.io/badge/▶_Try_Live_Demo-pruksaocr.geniustree.io_(Python_CPU)-059669?style=for-the-badge" alt="Try Live Python Demo at pruksaocr.geniustree.io"></a>
+  <a href="https://genius-tree.github.io/PruksaOCR/wasm.html"><img src="https://img.shields.io/badge/Offline_WASM-No_Upload_Browser_Mode-0f766e?style=for-the-badge" alt="Offline WebAssembly Demo"></a>
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
   <img src="https://img.shields.io/badge/API%20cost-%240%20offline-374151?style=flat-square" alt="$0 offline">
 </p>
 
-> **▶ Live Demo (Full Python CPU ONNX Engine):** **[Hugging Face Space (`pramoths/PruksaOCR`)](https://huggingface.co/spaces/pramoths/PruksaOCR)** • **[Web Portal (`genius-tree.github.io/PruksaOCR`)](https://genius-tree.github.io/PruksaOCR/)** — runs the exact benchmark Python engine (`PP-DocLayoutV4` D²RO, Hybrid Wired+TATR Tables, `--mobile-preprocess`, `zxing-cpp` BOT Mini-QR CRC16, 5-layer `--audit`), plus a [100% Offline WebAssembly mode](https://genius-tree.github.io/PruksaOCR/wasm.html) for zero-upload local testing.
+> **▶ Live Demo (Full Python CPU ONNX Engine):** **[https://pruksaocr.geniustree.io](https://pruksaocr.geniustree.io)** — runs the exact benchmark Python engine (`PP-DocLayoutV4` D²RO, Hybrid Wired+TATR Tables, `--mobile-preprocess`, `zxing-cpp` BOT Mini-QR CRC16, 5-layer `--audit`), plus a [100% Offline WebAssembly mode](https://genius-tree.github.io/PruksaOCR/wasm.html) for zero-upload local testing.
 
 > **#1 CPU / System OCR on Thai documents — no GPU, no PyTorch, `$0` API, Zero Hallucination.**
 > On [`iapp/OpenThaiOCR-Bench-v1`](https://huggingface.co/datasets/iapp/OpenThaiOCR-Bench-v1) (`415` real Thai pages, official `ocrbench_score.py` vs 36 published models), **PruksaOCR** reaches **`87.45%` (#11/37)** at **`1.24 s/page` on CPU** — statistically tying **`Gemini 3.1 Pro` (`87.99%`)** and **`Gemma 4 31B` (`88.39%`)**, beating **`Typhoon OCR V2 2B` (`87.10%`)**, and significantly outperforming **`Gemini 2.5 Flash` (`+2.47 pp`)**, **`OneOCR` (`+4.35 pp`)**, **`Apple Vision` (`+5.46 pp`)**, and **`Google Cloud Vision` (`+6.96 pp`)**.
