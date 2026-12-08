@@ -525,7 +525,8 @@ def run_ocr(
 
     overlay_rgb = _draw_overlay(disp_bgr, page, decoded_qrs, show_blocks=show_blocks)
     banner_html, audit_html = _render_status_and_audit_html(page, decoded_qrs, src_name, preset_name)
-    if preset["reading_order"] == "rows" and not preset["tables"]:
+    has_formal_table = "<table" in (page.markdown or "").lower()
+    if preset["reading_order"] == "rows" and not has_formal_table:
         md_preview, raw_text = _format_receipt_rows(page.lines, page.width)
     else:
         raw_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
@@ -787,7 +788,12 @@ if __name__ == "__main__":
         ssr_mode=False,
     )
     if "theme" in launch_sig:
-        kw["theme"] = gr.themes.Soft(primary_hue="emerald", neutral_hue="slate")
+        kw["theme"] = gr.themes.Soft(
+            primary_hue="emerald",
+            neutral_hue="slate",
+            font=[gr.themes.GoogleFont("Noto Sans Thai"), "system-ui", "-apple-system", "sans-serif"],
+            font_mono=[gr.themes.GoogleFont("JetBrains Mono"), "ui-monospace", "SFMono-Regular", "monospace"],
+        )
     if "css" in launch_sig:
         kw["css"] = CUSTOM_CSS
     demo.launch(**kw)

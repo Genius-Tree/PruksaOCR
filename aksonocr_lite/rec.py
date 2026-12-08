@@ -21,6 +21,15 @@ def _prep(img: np.ndarray) -> np.ndarray:
     if img.ndim == 2:
         img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
     h, w = img.shape[:2]
+    # Narrow upright single-character crops (e.g. receipt qty '1', table digit '0') lose context
+    # against SVTR's receptive field when W < H; pad symmetrically with paper edge color so W >= H.
+    if h > 0 and w < h:
+        pad = (h - w) // 2 + max(2, h // 12)
+        # Use median border pixel color (never BORDER_REPLICATE, which smears dark edge ink into bars)
+        border = np.concatenate([img[0, :], img[-1, :], img[:, 0], img[:, -1]], axis=0)
+        bg = tuple(int(v) for v in np.median(border, axis=0))
+        img = cv2.copyMakeBorder(img, 0, 0, pad, pad, cv2.BORDER_CONSTANT, value=bg)
+        h, w = img.shape[:2]
     W = min(MAX_W, max(8, int(math.ceil(H * w / max(h, 1)))))
     interp = cv2.INTER_AREA if H < h else (cv2.INTER_CUBIC if H > h else cv2.INTER_LINEAR)
     x = cv2.resize(img, (W, H), interpolation=interp).astype(np.float32) / 255.0

@@ -240,3 +240,16 @@ def test_rescorer_oov_beam_rescue_thai_place_name():
     r = Rescorer(lm, frozenset({"ปาก", "เกร็ด"}), chars, alpha=0.25, gate=0.98, margin=2.0, min_thai=4)
     p = _post(chars, [{"ป": .99}, {"า": .99}, {"ก": .99}, {"เ": .99}, {"ก": .99}, {"ร็": .95}, {"ต": .90, "ด": .10}])
     assert r(p) == "ปากเกร็ด"
+
+
+def test_rec_prep_pads_narrow_single_char_crops():
+    """Ultra-narrow single-digit crops (e.g. receipt qty '1', 54x110) must be symmetrically padded to W >= 48."""
+    from aksonocr_lite.rec import _prep
+
+    narrow = np.full((110, 54, 3), 240, dtype=np.uint8)
+    arr = _prep(narrow)
+    assert arr.shape[0] == 3 and arr.shape[1] == 48 and arr.shape[2] >= 48
+    # Normal wide crop should remain proportional without extra horizontal padding
+    wide = np.full((48, 240, 3), 240, dtype=np.uint8)
+    arr_w = _prep(wide)
+    assert arr_w.shape == (3, 48, 240)
