@@ -202,3 +202,38 @@ def test_medium_span_with_high_numeric_risk_stays_consistent_medium():
     idx = build_flag_index(_page([ln]))
     assert len(idx.entries) == 1
     assert idx.entries[0].severity == "medium"
+
+
+def test_build_flag_index_excludes_muted_empty_figure_lines():
+    l_real = _ln("100.00", [40, 40, 140, 70], needs_review=True, risk=0.5, severity="medium")
+    l_muted = _ln("noise", [40, 200, 120, 230], needs_review=True, risk=0.8, severity="high")
+    blocks = [
+        schema.Block(id=0, label="text", bbox=[40, 40, 140, 70], score=0.99, order=0, text="100.00", line_ids=[0]),
+        schema.Block(id=1, label="image", bbox=[30, 190, 200, 300], score=0.95, order=1, text="", line_ids=[1]),
+    ]
+    idx = build_flag_index(_page([l_real, l_muted], blocks=blocks))
+    assert len(idx.entries) == 1
+    assert idx.entries[0].line_id == 0
+
+
+def test_receipt_views_surface_line_less_spans_and_prevent_short_hijack():
+    orphan = schema.AuditSpan(
+        kind="qr_crc_invalid", severity="high", bbox=[500, 600, 700, 800],
+        text="", message="QR CRC-16 ไม่ถูกต้อง", line_id=None, block_id=None,
+    )
+    lines = [
+        _ln("TAX#0107542000011", [40, 20, 400, 50]),
+        _ln("1 ชเวปส์ซีโร่ 17.00", [40, 70, 500, 100]),
+        _ln("1 กล้วยหอมทอง 9.00", [40, 110, 500, 140]),
+        _ln("010", [40, 160, 100, 190], needs_review=True, risk=0.45, severity="medium"),
+    ]
+    pg = _page(lines, markdown="\n".join(l.text for l in lines), audit_issues=[orphan])
+    idx = build_flag_index(pg)
+
+    cpu_html, _ = render_receipt_rows_html(pg, idx, sort_rows_fn=_sort_lines_rows_only)
+    assert "QR CRC-16 ไม่ถูกต้อง" in cpu_html
+
+    vlm_html, _ = render_vlm_receipt_html(pg, idx)
+    assert "QR CRC-16 ไม่ถูกต้อง" in vlm_html
+    # Short flagged line '010' must match its own exact line, NEVER hijack 'TAX#0107542000011'
+    assert '<div class="pk-line">TAX#0107542000011</div>' in vlm_html

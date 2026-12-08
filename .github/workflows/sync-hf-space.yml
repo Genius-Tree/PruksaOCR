@@ -11,14 +11,28 @@ on:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    if: ${{ secrets.HF_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Check HF_TOKEN secret
+        id: check_token
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "Skipping HF Space sync: HF_TOKEN secret is not configured."
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.check_token.outputs.has_token == 'true'
+        uses: actions/checkout@v4
+      - if: steps.check_token.outputs.has_token == 'true'
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install huggingface_hub
-      - name: Deploy space/ to pramoths/PruksaOCR
+      - if: steps.check_token.outputs.has_token == 'true'
+        run: pip install huggingface_hub
+      - if: steps.check_token.outputs.has_token == 'true'
+        name: Deploy space/ to pramoths/PruksaOCR
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
@@ -31,7 +45,7 @@ jobs:
               folder_path="space",
               repo_id="pramoths/PruksaOCR",
               repo_type="space",
-              ignore_patterns=["*.sh", "__pycache__/**", ".DS_Store"],
+              ignore_patterns=["*.sh", ".env*", "__pycache__/**", ".DS_Store"],
               commit_message="Sync PruksaOCR Space from GitHub Actions",
           )
           PY

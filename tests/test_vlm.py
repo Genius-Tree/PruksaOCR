@@ -126,3 +126,50 @@ def test_vlm_cpu_cross_check_ignores_low_conf_glare_cpu_and_substring_merges():
     page = conv.convert_image(img, cpu_ref_page=cpu_ref)
     kinds = {sp.kind for sp in page.audit_issues}
     assert "vlm_cpu_numeric_mismatch" not in kinds
+
+
+def test_vlm_cpu_cross_check_catches_digit_insertion_and_excludes_page_glare_lines():
+    """Must still catch 1,000.00 vs 11,000.00 (zero-halu!), while excluding CPU glare lines in page.audit_issues."""
+    img = np.full((800, 1000, 3), 250, dtype=np.uint8)
+    fake_vlm_json = (
+        "```json\n"
+        "[\n"
+        '  {"bbox": [50, 40, 450, 120], "category": "text", "text": "ยอดรวม 11,000.00"},\n'
+        '  {"bbox": [50, 200, 450, 280], "category": "text", "text": "31 Mar. 2023"}\n'
+        "]\n"
+        "```"
+    )
+    conv = VLMConverter(VLMConfig(rotate=False, audit=True, audit_glare=False, audit_slip_qr=False))
+    conv._call_vlm = lambda _img, prompt="": fake_vlm_json  # type: ignore[method-assign]
+
+    cpu_ref = schema.Page(
+        index=0, width=1000, height=800, rotation=0, dewarped=False, markdown="",
+        blocks=[], timings={},
+        lines=[
+            # Confident CPU reads 1,000.00 -> VLM wrote 11,000.00 -> MUST flag!
+            schema.Line(text="ยอดรวม 1,000.00", confidence=0.98, char_confidence=0.98,
+                        bbox=[50.0, 40.0, 450.0, 120.0], poly=[[50, 40], [450, 40], [450, 120], [50, 120]]),
+            # Glare-flagged ONLY in cpu_ref.audit_issues (line_id=1) -> must NOT raise false mismatch!
+            schema.Line(text="31 Mar. 2088", confidence=0.90, char_confidence=0.90,
+                        bbox=[50.0, 200.0, 450.0, 280.0], poly=[[50, 200], [450, 200], [450, 280], [50, 280]]),
+        ],
+        audit_issues=[
+            schema.AuditSpan(kind="glare_occlusion", severity="high", bbox=[50.0, 200.0, 450.0, 280.0], line_id=1),
+        ],
+    )
+    page = conv.convert_image(img, cpu_ref_page=cpu_ref)
+    mismatches = [sp for sp in page.audit_issues if sp.kind == "vlm_cpu_numeric_mismatch"]
+    assert len(mismatches) == 1
+    assert "11,000.00" in mismatches[0].text
+
+
+def test_vlm_call_error_never_leaks_private_lan_url():
+    conv = VLMConverter(VLMConfig(base_url="http://192.168.1.14:8089/v1", timeout=0.1))
+    img = np.full((64, 64, 3), 255, dtype=np.uint8)
+    try:
+        conv._call_vlm(img)
+    except RuntimeError as exc:
+        assert "192.168.1.14" not in str(exc)
+        assert "8089" not in str(exc)
+    else:
+        raise AssertionError("Expected RuntimeError when VLM server unreachable")

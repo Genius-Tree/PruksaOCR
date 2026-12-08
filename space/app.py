@@ -59,7 +59,6 @@ THERMAL_REC_PATH = os.getenv("PRUKSAOCR_THERMAL_REC", "/cache/rec_thermal.onnx")
 VLM_URL = os.getenv("PRUKSAOCR_VLM_URL", "").strip()
 VLM_MODEL = os.getenv("PRUKSAOCR_VLM_MODEL", "typhoon-ocr2-2b").strip()
 VLM_API_KEY = os.getenv("PRUKSAOCR_VLM_API_KEY", "local").strip()
-VLM_MODEL_LABEL = VLM_MODEL.split("/")[-1].split(":")[0] if VLM_MODEL else "typhoon-ocr2-2b"
 REC_MODEL_HYBRID = "Hybrid Auto"
 REC_MODEL_VLM = "VLM ตรง"
 REC_MODEL_THERMAL = "CPU สลิป"
@@ -235,12 +234,20 @@ def _draw_overlay(
                 cv2.FONT_HERSHEY_SIMPLEX, 0.55, (229, 70, 79), 2, cv2.LINE_AA,
             )
 
-    for ln in page.lines:
+    def _line_color(lid: int, ln) -> tuple[int, int, int]:
+        if flag_index is not None:
+            entry = flag_index.by_line_id.get(lid)
+            if entry is None:
+                return (129, 185, 16)  # BGR emerald (#10b981)
+            return (68, 68, 239) if entry.severity == "high" else (11, 158, 245)  # BGR red / amber
         aud = ln.audit
-        color = (129, 185, 16)  # BGR emerald (#10b981)
         if aud and aud.needs_review:
             is_high = any(s.severity == "high" for s in aud.spans) if aud.spans else (aud.risk_score >= 0.65)
-            color = (68, 68, 239) if is_high else (11, 158, 245)  # BGR red / amber
+            return (68, 68, 239) if is_high else (11, 158, 245)
+        return (129, 185, 16)
+
+    for lid, ln in enumerate(page.lines):
+        color = _line_color(lid, ln)
         pts = np.asarray(ln.poly, dtype=np.int32).reshape(-1, 1, 2)
         cv2.fillPoly(overlay, [pts], color)
         cv2.polylines(vis, [pts], True, color, thick, cv2.LINE_AA)
@@ -249,12 +256,8 @@ def _draw_overlay(
     vis = cv2.addWeighted(overlay, 0.16, vis, 0.84, 0)
 
     # Draw crisp borders on top
-    for ln in page.lines:
-        aud = ln.audit
-        color = (129, 185, 16)
-        if aud and aud.needs_review:
-            is_high = any(s.severity == "high" for s in aud.spans) if aud.spans else (aud.risk_score >= 0.65)
-            color = (68, 68, 239) if is_high else (11, 158, 245)
+    for lid, ln in enumerate(page.lines):
+        color = _line_color(lid, ln)
         pts = np.asarray(ln.poly, dtype=np.int32).reshape(-1, 1, 2)
         cv2.polylines(vis, [pts], True, color, thick, cv2.LINE_AA)
 
@@ -486,31 +489,11 @@ def _render_status_and_audit_html(
         issues_html = "".join(cards)
         issue_count = len(entries)
     else:
-        cards = []
-        for sp in page.audit_issues:
-            sev = sp.severity
-            bbox_s = ", ".join(str(int(round(v))) for v in sp.bbox)
-            cands_s = ""
-            if sp.candidates:
-                top_c = ", ".join(f"'{c[0]}' ({c[1]:.2f})" for c in sp.candidates[:3])
-                cands_s = f'<div class="pk-card-sub">Candidates: <code>{html.escape(top_c)}</code></div>'
-            fix_s = (
-                f'<div class="pk-fix">คำแนะนำปลอดภัย (Advisory): <code>{html.escape(str(sp.suggested_fix))}</code></div>'
-                if sp.suggested_fix
-                else ""
-            )
-            cards.append(
-                f'<div class="pk-card {html.escape(sev)}">'
-                f'<div class="pk-card-top">'
-                f'<span class="pk-badge {html.escape(sev)}">{html.escape(sev.upper())} • {html.escape(sp.kind)}</span>'
-                f'<span class="pk-mono">bbox [{bbox_s}]</span>'
-                f'</div>'
-                f'<div class="pk-card-msg">{html.escape(sp.message)}</div>'
-                f'{cands_s}{fix_s}'
-                f'</div>'
-            )
-        issues_html = "".join(cards)
-        issue_count = len(page.audit_issues)
+        issues_html = (
+            '<div class="pk-card ok"><strong>✓ ไม่พบความผิดปกติหรือจุดเสี่ยงในหน้านี้</strong>'
+            '<div class="pk-card-msg">ทุกตัวเลข จุดทศนิยม/ลูกน้ำ รูปแบบ Mod-11 และผลรวมผ่านเกณฑ์ Zero-Halu Audit</div></div>'
+        )
+        issue_count = 0
 
     audit_html = f"""
     <div class="pk-audit-wrap">
@@ -521,78 +504,6 @@ def _render_status_and_audit_html(
     </div>
     """
     return banner_html, audit_html
-
-
-_RECEIPT_QTY_RE = re.compile(r"^\d{1,3}$")
-_RECEIPT_QTY_LOOSE_RE = re.compile(r"^(?:\d{1,3}|[lI|])$")
-_RECEIPT_AMT_RE = re.compile(r"^-?\d[\d,]*\.\d{2}[A-Za-z]?$")
-_VLM_RECEIPT_ITEM_RE = re.compile(r"^(\d{1,3})\s+(.+?)\s+(-?\d[\d,]*\.\d{2}[A-Za-z]?)$")
-
-
-def _format_vlm_receipt_markdown(md: str) -> tuple[str, str]:
-    """Turn >=2 consecutive VLM receipt item lines ('1 item 17.00') into an aligned 3-column table
-    without inventing headers or modifying any text. Returns (markdown_preview, raw_markdown)."""
-    lines = [ln.strip() for ln in (md or "").splitlines() if ln.strip()]
-    if not lines:
-        return "(ไม่พบข้อความในหน้านี้)", ""
-
-    def _esc_md(row: str) -> str:
-        esc = row.replace("\\", "\\\\").replace("*", "\\*").replace("_", "\\_").replace("`", "\\`")
-        return esc
-
-    parsed = [_VLM_RECEIPT_ITEM_RE.match(ln) for ln in lines]
-    md_blocks: list[str] = []
-    raw_blocks: list[str] = []
-    i, n = 0, len(lines)
-    while i < n:
-        if parsed[i]:
-            j = i
-            while j < n and parsed[j]:
-                j += 1
-            if j - i >= 2:
-                trs, md_tbl = [], []
-                for k in range(i, j):
-                    c0, c1, c2 = parsed[k].group(1), parsed[k].group(2).strip(), parsed[k].group(3)
-                    trs.append(
-                        f"<tr><td style='width:42px'>{html.escape(c0)}</td>"
-                        f"<td>{html.escape(c1)}</td>"
-                        f"<td style='text-align:right;font-family:ui-monospace,monospace'>{html.escape(c2)}</td></tr>"
-                    )
-                    md_tbl.append(f"| {c0} | {c1} | {c2} |")
-                md_blocks.append("<table><tbody>" + "".join(trs) + "</tbody></table>")
-                raw_blocks.append("\n".join(md_tbl))
-                i = j
-                continue
-        ln = lines[i]
-        if ln.startswith("#"):
-            md_blocks.append(ln)
-        else:
-            md_blocks.append(_esc_md(ln) + "  ")
-        raw_blocks.append(ln)
-        i += 1
-
-    md_out: list[str] = []
-    for idx, blk in enumerate(md_blocks):
-        if blk.startswith("<table>") or blk.startswith("#"):
-            if md_out and md_out[-1] != "":
-                md_out.append("")
-            md_out.append(blk)
-            if idx + 1 < len(md_blocks):
-                md_out.append("")
-        else:
-            md_out.append(blk)
-    return "\n".join(md_out), "\n".join(raw_blocks)
-
-
-def _is_receipt_item_row(cells: list[str], allow_loose_qty: bool = False) -> bool:
-    """Detect structured 3-column receipt item rows like ['1', 'กล้วยหอมทอง', '9.00N'] without inventing headers."""
-    qty_re = _RECEIPT_QTY_LOOSE_RE if allow_loose_qty else _RECEIPT_QTY_RE
-    return (
-        len(cells) == 3
-        and bool(qty_re.match(cells[0].strip()))
-        and len(cells[1].strip()) >= 2
-        and bool(_RECEIPT_AMT_RE.match(cells[2].strip()))
-    )
 
 
 _THAI_ID_SERIAL_RE = re.compile(r"^\d{4}-\d{2}-\d{8}$")
@@ -637,115 +548,6 @@ def _filter_thai_id_portrait_noise(lines, page_width: int, page_height: int):
             continue
         kept.append(l)
     return kept
-
-
-def _format_receipt_rows(lines, page_width: int, page_height: int = 0) -> tuple[str, str]:
-    """Group full-page lines directly into visual horizontal rows (immune to layout-block splitting
-    on tilted thermal receipts/slips/IDs). Consecutive 3-column item rows render as a clean aligned
-    table (zero invented headers). Returns (markdown_preview, plain_markdown)."""
-    if not lines:
-        return "(ไม่พบข้อความในหน้านี้)", ""
-    if page_height > 0:
-        lines = _filter_thai_id_portrait_noise(lines, page_width, page_height)
-        if not lines:
-            return "(ไม่พบข้อความในหน้านี้)", ""
-    ldicts = [{"bbox": l.bbox, "text": l.text} for l in lines]
-    ordered_idxs = _sort_lines_rows_only(list(range(len(lines))), ldicts)
-    rows: list[list[int]] = [[ordered_idxs[0]]]
-    for idx in ordered_idxs[1:]:
-        prev_idx = rows[-1][-1]
-        b = lines[idx].bbox
-        pb = lines[prev_idx].bbox
-        bh = max(1.0, b[3] - b[1])
-        ph = max(1.0, pb[3] - pb[1])
-        ov = min(b[3], pb[3]) - max(b[1], pb[1])
-        same_row = ov >= 0.40 * min(bh, ph) and b[0] >= pb[2] - 0.30 * min(bh, ph)
-        if same_row:
-            rows[-1].append(idx)
-        else:
-            rows.append([idx])
-
-    row_cells: list[list[str]] = []
-    row_plain: list[str] = []
-    for r in rows:
-        cells = [lines[r[0]].text]
-        parts = [lines[r[0]].text]
-        for k in range(1, len(r)):
-            gap = lines[r[k]].bbox[0] - lines[r[k - 1]].bbox[2]
-            sep = "   " if gap > max(24.0, page_width * 0.04) else "  "
-            parts.append(sep + lines[r[k]].text)
-            cells.append(lines[r[k]].text)
-        row_cells.append(cells)
-        row_plain.append("".join(parts))
-
-    def _esc_md(row: str) -> str:
-        esc = row.replace("\\", "\\\\").replace("*", "\\*").replace("_", "\\_").replace("`", "\\`")
-        return ("\\" + esc) if esc.startswith("#") else esc
-
-    # Emit consecutive 3-col item runs (>=2 rows) as an aligned HTML/Markdown table; keep other rows verbatim
-    md_blocks: list[str] = []
-    raw_blocks: list[str] = []
-    i, n = 0, len(rows)
-    while i < n:
-        if _is_receipt_item_row(row_cells[i], allow_loose_qty=True):
-            j = i
-            while j < n and _is_receipt_item_row(row_cells[j], allow_loose_qty=True):
-                j += 1
-            # Require at least one genuine numeric-qty row so we don't table-ize non-receipt text
-            has_num_qty = any(_is_receipt_item_row(row_cells[k], allow_loose_qty=False) for k in range(i, j))
-            if j - i >= 2 and has_num_qty:
-                trs = []
-                md_tbl = []
-                for k in range(i, j):
-                    c0, c1, c2 = row_cells[k]
-                    trs.append(
-                        f"<tr><td style='width:42px'>{html.escape(c0)}</td>"
-                        f"<td>{html.escape(c1)}</td>"
-                        f"<td style='text-align:right;font-family:ui-monospace,monospace'>{html.escape(c2)}</td></tr>"
-                    )
-                    md_tbl.append(f"| {c0} | {c1} | {c2} |")
-                md_blocks.append("<table><tbody>" + "".join(trs) + "</tbody></table>")
-                raw_blocks.append("\n".join(md_tbl))
-                i = j
-                continue
-        md_blocks.append(_esc_md(row_plain[i]) + "  ")
-        raw_blocks.append(row_plain[i])
-        i += 1
-
-    # Add blank lines around <table> blocks so Markdown parsers render HTML tables cleanly
-    md_out: list[str] = []
-    for idx, blk in enumerate(md_blocks):
-        if blk.startswith("<table>"):
-            if md_out and md_out[-1] != "":
-                md_out.append("")
-            md_out.append(blk)
-            if idx + 1 < len(md_blocks):
-                md_out.append("")
-        else:
-            md_out.append(blk)
-
-    return "\n".join(md_out), "\n".join(raw_blocks)
-
-
-def _format_markdown_preview(md: str) -> str:
-    """Preserve single line breaks inside non-HTML Markdown blocks so Gradio Markdown renders every line cleanly."""
-    if not md:
-        return "(ไม่พบข้อความในหน้านี้)"
-    out_lines: list[str] = []
-    in_table = False
-    for line in md.splitlines():
-        low = line.strip().lower()
-        if "<table" in low:
-            in_table = True
-        if in_table:
-            out_lines.append(line)
-        elif not low or low.startswith("#") or low.startswith("<figure") or low.startswith("</figure"):
-            out_lines.append(line)
-        else:
-            out_lines.append(line + "  ")
-        if "</table>" in low:
-            in_table = False
-    return "\n".join(out_lines)
 
 
 def run_ocr(
@@ -845,8 +647,8 @@ def run_ocr(
                         "cpu_s": round(cpu_total_s, 3),
                         "decision": esc.to_dict(),
                     }
-                except RuntimeError as exc:
-                    # Graceful fallback: never fail the request if VLM server is sleeping/offline
+                except Exception as exc:  # noqa: BLE001
+                    # Graceful fallback: never fail the request if VLM server is sleeping/offline/times out
                     page = cpu_page
                     actual_is_vlm = False
                     hybrid_info = {
@@ -854,7 +656,7 @@ def run_ocr(
                         "escalated": True,
                         "engine_used": "cpu_fallback",
                         "cpu_s": round(cpu_total_s, 3),
-                        "fallback_error": str(exc),
+                        "fallback_reason": type(exc).__name__,
                         "decision": esc.to_dict(),
                     }
             else:
@@ -881,9 +683,9 @@ def run_ocr(
                 cpu_ref = c_cpu.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
             try:
                 page = _run_vlm_once(cpu_ref_page=cpu_ref)
-            except RuntimeError as exc:
+            except Exception as exc:  # noqa: BLE001
                 raise gr.Error(
-                    f"เซิร์ฟเวอร์ VLM ไม่พร้อมใช้งานชั่วคราว ({exc}) — "
+                    "เซิร์ฟเวอร์ VLM ไม่พร้อมใช้งานชั่วคราว — "
                     f"สามารถสลับไปใช้โหมด {REC_MODEL_THERMAL} แทนได้ทันทีครับ"
                 ) from exc
             actual_is_vlm = True
