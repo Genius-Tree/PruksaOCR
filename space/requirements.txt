@@ -1,4 +1,6 @@
 git+https://github.com/Genius-Tree/PruksaOCR.git
 zxing-cpp>=2.2.0
 pypdfium2>=4.26.0
+pythainlp>=5.0.0
 gradio>=6.0.0
+

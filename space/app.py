@@ -31,7 +31,9 @@ if (_ROOT / "aksonocr_lite").is_dir() and str(_ROOT) not in sys.path:
 from aksonocr_lite import Config, Converter
 from aksonocr_lite.audit import OpenThai22Verifier
 from aksonocr_lite.inputs import load_pages
+from aksonocr_lite.lm import CharLM, Rescorer, load_words
 from aksonocr_lite.orient import rotate
+from aksonocr_lite.pipeline import _sort_lines_rows_only
 from aksonocr_lite.slip_audit import audit_slip_and_qr
 
 SAMPLES_DIR = Path(__file__).resolve().parent / "samples"
@@ -56,6 +58,22 @@ _CONVERTER: Converter | None = None
 _BASE_TATR = None
 _BASE_PAGE_ORI = None
 _DUAL_VERIFIER: OpenThai22Verifier | None = None
+_THAI_RESCORER: Rescorer | None = None
+
+
+def get_thai_rescorer(chars: list[str]) -> Rescorer | None:
+    """Build lightweight Apache-2.0 Thai dictionary + CharLM rescorer (never touches digits/Latin/punctuation)."""
+    global _THAI_RESCORER
+    if _THAI_RESCORER is None:
+        try:
+            words = load_words(None)
+            lm = CharLM(n=5)
+            for w in words:
+                lm.train(w)
+            _THAI_RESCORER = Rescorer(lm, words, chars, alpha=0.25, gate=0.98, margin=2.0, min_thai=4)
+        except Exception:
+            return None
+    return _THAI_RESCORER
 
 
 def get_converter() -> Converter:
@@ -303,6 +321,69 @@ def _render_status_and_audit_html(page, decoded_qrs: list[dict], source_name: st
     return banner_html, audit_html
 
 
+def _format_receipt_rows(lines, page_width: int) -> tuple[str, str]:
+    """Group full-page lines directly into visual horizontal rows (immune to layout-block splitting
+    on tilted thermal receipts/slips/IDs). Returns (markdown_preview, plain_text)."""
+    if not lines:
+        return "(ไม่พบข้อความในหน้านี้)", ""
+    ldicts = [{"bbox": l.bbox, "text": l.text} for l in lines]
+    ordered_idxs = _sort_lines_rows_only(list(range(len(lines))), ldicts)
+    rows: list[list[int]] = [[ordered_idxs[0]]]
+    for idx in ordered_idxs[1:]:
+        prev_idx = rows[-1][-1]
+        b = lines[idx].bbox
+        pb = lines[prev_idx].bbox
+        bh = max(1.0, b[3] - b[1])
+        ph = max(1.0, pb[3] - pb[1])
+        ov = min(b[3], pb[3]) - max(b[1], pb[1])
+        same_row = ov >= 0.40 * min(bh, ph) and b[0] >= pb[2] - 0.30 * min(bh, ph)
+        if same_row:
+            rows[-1].append(idx)
+        else:
+            rows.append([idx])
+
+    plain_rows: list[str] = []
+    for r in rows:
+        parts = [lines[r[0]].text]
+        for k in range(1, len(r)):
+            gap = lines[r[k]].bbox[0] - lines[r[k - 1]].bbox[2]
+            sep = "   " if gap > max(24.0, page_width * 0.04) else "  "
+            parts.append(sep + lines[r[k]].text)
+        plain_rows.append("".join(parts))
+
+    plain_text = "\n".join(plain_rows)
+    # Escape Markdown metacharacters (* _ ` #) and add hard breaks so receipts render verbatim line-by-line
+    esc_rows = []
+    for row in plain_rows:
+        esc = row.replace("\\", "\\\\").replace("*", "\\*").replace("_", "\\_").replace("`", "\\`")
+        if esc.startswith("#"):
+            esc = "\\" + esc
+        esc_rows.append(esc)
+    md_preview = "  \n".join(esc_rows)
+    return md_preview, plain_text
+
+
+def _format_markdown_preview(md: str) -> str:
+    """Preserve single line breaks inside non-HTML Markdown blocks so Gradio Markdown renders every line cleanly."""
+    if not md:
+        return "(ไม่พบข้อความในหน้านี้)"
+    out_lines: list[str] = []
+    in_table = False
+    for line in md.splitlines():
+        low = line.strip().lower()
+        if "<table" in low:
+            in_table = True
+        if in_table:
+            out_lines.append(line)
+        elif not low or low.startswith("#") or low.startswith("<figure") or low.startswith("</figure"):
+            out_lines.append(line)
+        else:
+            out_lines.append(line + "  ")
+        if "</table>" in low:
+            in_table = False
+    return "\n".join(out_lines)
+
+
 def run_ocr(
     image_path: str | None,
     pdf_file: str | None,
@@ -310,6 +391,7 @@ def run_ocr(
     preset_name: str,
     enable_audit: bool,
     enable_rotate: bool,
+    enable_thai_lm: bool,
     enable_dual_verifier: bool,
     show_blocks: bool,
 ):
@@ -325,6 +407,7 @@ def run_ocr(
         conv.cfg.audit = bool(enable_audit or enable_dual_verifier)
         conv.tatr = _BASE_TATR if preset["tables"] else None
         conv.page_ori = _BASE_PAGE_ORI if enable_rotate else None
+        conv.rec.rescorer = get_thai_rescorer(conv.rec.chars) if enable_thai_lm else None
         if enable_dual_verifier:
             conv.verifier = get_dual_verifier()
             conv._verifier_label = "OpenThai2.2"
@@ -352,9 +435,13 @@ def run_ocr(
 
     overlay_rgb = _draw_overlay(disp_bgr, page, decoded_qrs, show_blocks=show_blocks)
     banner_html, audit_html = _render_status_and_audit_html(page, decoded_qrs, src_name, preset_name)
-    md_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
+    if preset["reading_order"] == "rows" and not preset["tables"]:
+        md_preview, raw_text = _format_receipt_rows(page.lines, page.width)
+    else:
+        raw_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
+        md_preview = _format_markdown_preview(raw_text)
     json_text = json.dumps(page.to_dict(), ensure_ascii=False, indent=2)
-    return overlay_rgb, banner_html, md_text, audit_html, md_text, json_text
+    return overlay_rgb, banner_html, md_preview, audit_html, raw_text, json_text
 
 
 CUSTOM_CSS = """
@@ -489,7 +576,12 @@ def build_demo() -> gr.Blocks:
                     audit_in = gr.Checkbox(value=True, label="Zero-Halu Audit (5 Layers)")
                     rotate_in = gr.Checkbox(value=True, label="หมุนหน้าอัตโนมัติ (0/90/180/270°)")
                 with gr.Row():
+                    thai_lm_in = gr.Checkbox(
+                        value=True,
+                        label="แก้คำไทยด้วยพจนานุกรม (ไม่แตะตัวเลข/จุด/ลูกน้ำ)",
+                    )
                     blocks_in = gr.Checkbox(value=False, label="แสดงกรอบลำดับ Layout (#1, #2...)")
+                with gr.Row():
                     dual_in = gr.Checkbox(
                         value=False,
                         label="Dual-Verifier (OpenThai2.2 ตรวจซ้ำตัวเลข)",
@@ -506,6 +598,7 @@ def build_demo() -> gr.Blocks:
                         "งบประมาณ / ตารางบัญชี (Rows + Wired Table + 2D Math)",
                         True,
                         True,
+                        True,
                         False,
                         False,
                     ],
@@ -514,6 +607,7 @@ def build_demo() -> gr.Blocks:
                         None,
                         1,
                         "สลิปโอนเงิน / ใบเสร็จ (Rows + BOT Mini-QR CRC16)",
+                        True,
                         True,
                         True,
                         False,
@@ -526,13 +620,14 @@ def build_demo() -> gr.Blocks:
                         "เอกสารทั่วไป / หลายคอลัมน์ (PP-DocLayoutV4 D²RO)",
                         True,
                         True,
+                        True,
                         False,
                         True,
                     ],
                 ]
                 gr.Examples(
                     examples=examples_data,
-                    inputs=[img_in, pdf_in, pdf_page, preset_in, audit_in, rotate_in, dual_in, blocks_in],
+                    inputs=[img_in, pdf_in, pdf_page, preset_in, audit_in, rotate_in, thai_lm_in, dual_in, blocks_in],
                     label="ลองกดทดสอบทันที (เอกสารสังเคราะห์ ไม่มีข้อมูลส่วนบุคคล)",
                     cache_examples=False,
                 )
@@ -557,7 +652,7 @@ def build_demo() -> gr.Blocks:
 
         run_btn.click(
             fn=run_ocr,
-            inputs=[img_in, pdf_in, pdf_page, preset_in, audit_in, rotate_in, dual_in, blocks_in],
+            inputs=[img_in, pdf_in, pdf_page, preset_in, audit_in, rotate_in, thai_lm_in, dual_in, blocks_in],
             outputs=[overlay_out, banner_out, md_preview_out, audit_out, raw_md_out, json_out],
         )
 
@@ -575,9 +670,14 @@ def build_demo() -> gr.Blocks:
 demo = build_demo()
 
 if __name__ == "__main__":
-    # Pre-warm ONNX Runtime sessions into persistent cache volume in background so first visitor is instant
+    # Pre-warm ONNX Runtime sessions + Thai CharLM into cache in background so first visitor is instant
     if os.getenv("PRUKSAOCR_PREWARM", "1") == "1":
-        threading.Thread(target=get_converter, daemon=True).start()
+        def _prewarm() -> None:
+            with _LOCK:
+                conv = get_converter()
+                get_thai_rescorer(conv.rec.chars)
+
+        threading.Thread(target=_prewarm, daemon=True).start()
     launch_sig = inspect.signature(demo.launch).parameters
     default_host = "0.0.0.0" if (os.getenv("SPACE_ID") or os.getenv("GRADIO_SERVER_NAME") == "0.0.0.0") else "127.0.0.1"
     kw = dict(

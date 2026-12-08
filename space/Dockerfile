@@ -23,7 +23,7 @@ COPY space/app.py ./app.py
 COPY space/samples ./samples
 
 RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir . "zxing-cpp>=2.2.0" "pypdfium2>=4.26.0" "gradio>=6.0.0"
+    && pip install --no-cache-dir . "zxing-cpp>=2.2.0" "pypdfium2>=4.26.0" "pythainlp>=5.0.0" "gradio>=6.0.0"
 
 EXPOSE 7860
 
