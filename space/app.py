@@ -365,12 +365,60 @@ def _is_receipt_item_row(cells: list[str]) -> bool:
     )
 
 
-def _format_receipt_rows(lines, page_width: int) -> tuple[str, str]:
+_THAI_ID_SERIAL_RE = re.compile(r"^\d{4}-\d{2}-\d{8}$")
+_HEIGHT_RULER_RE = re.compile(r"^(?:1[3-9]\d\.?|00|50|55|60|70|80|90|ส[0-9]{2}|สุ[0-9]{2}|J[0-9]{2})$")
+
+
+def _filter_thai_id_portrait_noise(lines, page_width: int, page_height: int):
+    """When a Thai National ID Card is detected, exclude height-scale ruler ticks (170/160/150/140)
+    printed inside the bottom-right portrait photo box (above the xxxx-xx-xxxxxxxx serial number).
+    Never touches real ID fields, dates, address, or serial number."""
+    if not lines:
+        return lines
+    full = " ".join(l.text for l in lines)
+    is_thai_id = ("บัตรประจำตัวประชาชน" in full) or ("Thai National ID Card" in full)
+    if not is_thai_id:
+        return lines
+
+    # Locate bottom-right serial number (e.g. 1297-03-03311242) to anchor the exact portrait photo box
+    serial_line = next((l for l in lines if _THAI_ID_SERIAL_RE.match(l.text.strip())), None)
+    if serial_line is None:
+        return lines
+    sx1, sy1, sx2, _ = serial_line.bbox
+    # Portrait photo occupies directly above the serial number on the right side of the card
+    photo_x0 = sx1 - 0.04 * page_width
+    photo_x1 = max(sx2 + 0.06 * page_width, page_width)
+    # Top of portrait sits below the header/name band (~40% of card height above serial)
+    card_top = min(l.bbox[1] for l in lines)
+    card_h = max(1.0, sy1 - card_top)
+    photo_y0 = card_top + 0.38 * card_h
+    photo_y1 = sy1 - 2.0
+
+    kept = []
+    for l in lines:
+        if l is serial_line:
+            kept.append(l)
+            continue
+        cx = 0.5 * (l.bbox[0] + l.bbox[2])
+        cy = 0.5 * (l.bbox[1] + l.bbox[3])
+        txt = l.text.strip()
+        in_photo = (photo_x0 <= cx <= photo_x1) and (photo_y0 <= cy <= photo_y1)
+        if in_photo and len(txt) <= 5 and (_HEIGHT_RULER_RE.match(txt) or l.char_confidence < 0.85):
+            continue
+        kept.append(l)
+    return kept
+
+
+def _format_receipt_rows(lines, page_width: int, page_height: int = 0) -> tuple[str, str]:
     """Group full-page lines directly into visual horizontal rows (immune to layout-block splitting
     on tilted thermal receipts/slips/IDs). Consecutive 3-column item rows render as a clean aligned
     table (zero invented headers). Returns (markdown_preview, plain_markdown)."""
     if not lines:
         return "(ไม่พบข้อความในหน้านี้)", ""
+    if page_height > 0:
+        lines = _filter_thai_id_portrait_noise(lines, page_width, page_height)
+        if not lines:
+            return "(ไม่พบข้อความในหน้านี้)", ""
     ldicts = [{"bbox": l.bbox, "text": l.text} for l in lines]
     ordered_idxs = _sort_lines_rows_only(list(range(len(lines))), ldicts)
     rows: list[list[int]] = [[ordered_idxs[0]]]
@@ -527,7 +575,7 @@ def run_ocr(
     banner_html, audit_html = _render_status_and_audit_html(page, decoded_qrs, src_name, preset_name)
     has_formal_table = "<table" in (page.markdown or "").lower()
     if preset["reading_order"] == "rows" and not has_formal_table:
-        md_preview, raw_text = _format_receipt_rows(page.lines, page.width)
+        md_preview, raw_text = _format_receipt_rows(page.lines, page.width, page.height)
     else:
         raw_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
         md_preview = _format_markdown_preview(raw_text)

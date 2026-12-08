@@ -60,7 +60,7 @@ def default_latin_document_words() -> frozenset[str]:
         "baht", "thb", "usd", "eur", "jpy", "sgd", "cny", "all", "seven", "eleven", "lotus",
         "makro", "bigc", "tops", "grab", "line", "true", "ais", "dtac", "scb", "kbank", "bbl",
         "ktb", "bay", "ttb", "gsb", "baac", "cimbt", "uob", "citi", "hsbc",
-        # Official / ID / business docs
+        # Official / ID / business docs & calendar months
         "name", "last", "first", "middle", "title", "miss", "mrs", "date", "birth", "issue",
         "expiry", "expire", "valid", "until", "national", "identity", "identification", "passport",
         "license", "licence", "driver", "permit", "thai", "thailand", "bangkok", "ministry",
@@ -68,6 +68,10 @@ def default_latin_document_words() -> frozenset[str]:
         "year", "month", "summary", "report", "document", "contract", "agreement", "statement",
         "certificate", "registration", "signature", "approved", "checked", "prepared", "original",
         "duplicate", "confidential", "internal", "external", "standard", "version", "status",
+        "religion", "buddhism", "islam", "christian", "card",
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+        "january", "february", "march", "april", "june", "july", "august", "september", "october",
+        "november", "december",
         # Common English stopwords / connectors that appear on bilingual docs
         "the", "and", "for", "with", "that", "this", "from", "have", "are", "was", "were", "not",
         "but", "can", "all", "any", "per", "via", "inc", "ltd", "corp", "co", "tel", "fax", "ext",
@@ -164,7 +168,7 @@ class Rescorer:
                  margin: float = 2.0, topk: int = 6, blank_alt: float = 0.03, floor: float = 1e-4, beam: int = 8,
                  min_thai: int = 4, oov_bonus: float = 0.7,
                  latin_words: frozenset[str] | None = None, latin_gate: float = 0.95,
-                 latin_floor: float = 0.05, latin_max_cost: float = 2.5):
+                 latin_floor: float = 0.05, latin_max_cost: float = 3.2):
         self.lm, self.words, self.chars = lm, words, chars
         self.alpha, self.gate, self.margin, self.min_thai = alpha, gate, margin, min_thai
         self.topk, self.blank_alt, self.floor, self.beam = topk, blank_alt, floor, beam
@@ -318,9 +322,14 @@ class Rescorer:
                         pk = float(p[tb, k])
                         if pk >= self.latin_floor and self.ascii_alpha[k]:
                             ck = chars[k]
-                            # Preserve exact uppercase/lowercase alignment (e.g. U->V, u->v)
+                            # Preserve exact uppercase/lowercase alignment, plus allow well-known
+                            # sans-serif vertical-bar confusion (l <-> I) at word boundaries.
                             if ch.isupper() == ck.isupper():
                                 alts.append((ck, pk))
+                            elif ch == "l" and ck in ("i", "I"):
+                                alts.append(("I", pk))
+                            elif ch == "I" and ck == "l":
+                                alts.append(("l", pk))
                 tokens.append((ch, p1, alts))
             prev = c
             t += 1

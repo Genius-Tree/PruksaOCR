@@ -79,25 +79,78 @@ def rectify_card_or_doc(
         otsu = 255 - otsu
 
     img_area = float(W * H)
+    bx_tol, by_tol = 0.012 * W, 0.012 * H
     best_quad: np.ndarray | None = None
-    best_area = 0.0
+    best_score = 0.0
+
+    def _corner_pinned_to_img_corner(q: np.ndarray) -> bool:
+        """True if any quad vertex sits in an extreme image corner (glare/shadow bleeding into frame edge)."""
+        cx_tol, cy_tol = 0.02 * W, 0.02 * H
+        for px, py in q:
+            on_x = px <= cx_tol or px >= W - 1 - cx_tol
+            on_y = py <= cy_tol or py >= H - 1 - cy_tol
+            if on_x and on_y:
+                return True
+        return False
+
+    def _opposite_sides_balanced(q: np.ndarray, max_ratio: float = 1.25) -> bool:
+        """Reject heavily skewed false trapezoids where opposite card edges differ by >25%."""
+        tl, tr, br, bl = q
+        w1, w2 = float(np.linalg.norm(tr - tl)), float(np.linalg.norm(br - bl))
+        h1, h2 = float(np.linalg.norm(bl - tl)), float(np.linalg.norm(br - tr))
+        if min(w1, w2, h1, h2) < 10.0:
+            return False
+        return (max(w1, w2) / min(w1, w2) <= max_ratio) and (max(h1, h2) / min(h1, h2) <= max_ratio)
 
     for mask in (otsu, edges):
         contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         for cnt in sorted(contours, key=cv2.contourArea, reverse=True)[:5]:
             hull = cv2.convexHull(cnt)
-            area = float(cv2.contourArea(hull))
-            ratio = area / img_area
+            hull_area = float(cv2.contourArea(hull))
+            ratio = hull_area / img_area
             if not (min_area_ratio <= ratio <= max_area_ratio):
                 continue
+
+            # Candidate A: exact minimum-area bounding rectangle (ideal for flat/rounded-corner cards like CR80 IDs)
+            mrect = cv2.minAreaRect(hull)
+            mbox = _order_quad_pts(cv2.boxPoints(mrect))
+            mbox_area = max(1.0, float(cv2.contourArea(mbox)))
+            rect_fill = hull_area / mbox_area
+            if (
+                rect_fill >= 0.93
+                and _quad_angles_ok(mbox)
+                and not _corner_pinned_to_img_corner(mbox)
+                and np.all(mbox[:, 0] >= -0.02 * W)
+                and np.all(mbox[:, 0] <= 1.02 * W)
+                and np.all(mbox[:, 1] >= -0.02 * H)
+                and np.all(mbox[:, 1] <= 1.02 * H)
+            ):
+                clipped = mbox.copy()
+                clipped[:, 0] = np.clip(clipped[:, 0], 0.0, W - 1.0)
+                clipped[:, 1] = np.clip(clipped[:, 1], 0.0, H - 1.0)
+                sc = hull_area * (rect_fill ** 2)
+                if sc > best_score:
+                    best_quad = clipped
+                    best_score = sc
+
+            # Candidate B: 4-point perspective polygon (only when tight fit without cutting rounded corners)
             peri = cv2.arcLength(hull, True)
-            for eps in (0.02, 0.03, 0.04, 0.05):
+            for eps in (0.02, 0.03, 0.04):
                 approx = cv2.approxPolyDP(hull, eps * peri, True)
                 if len(approx) == 4 and cv2.isContourConvex(approx):
                     q = _order_quad_pts(approx)
-                    if _quad_angles_ok(q) and area > best_area:
-                        best_quad = q
-                        best_area = area
+                    q_area = float(cv2.contourArea(q))
+                    fit = q_area / max(1.0, hull_area)
+                    if (
+                        fit >= 0.94
+                        and _quad_angles_ok(q, min_deg=65.0, max_deg=115.0)
+                        and _opposite_sides_balanced(q)
+                        and not _corner_pinned_to_img_corner(q)
+                    ):
+                        sc = q_area * (fit ** 2)
+                        if sc > best_score:
+                            best_quad = q
+                            best_score = sc
                     break
 
     if best_quad is None:
@@ -105,7 +158,6 @@ def rectify_card_or_doc(
 
     # Do not perspective-crop close-up / edge-touching receipts (e.g. hand-held thermal slip filling the frame):
     # if >= 2 corners sit on the image border, approximating curved paper with a straight quad clips edge digits.
-    bx_tol, by_tol = 0.025 * W, 0.025 * H
     border_corners = sum(
         1 for px, py in best_quad
         if px <= bx_tol or px >= W - 1 - bx_tol or py <= by_tol or py >= H - 1 - by_tol

@@ -150,6 +150,22 @@ def test_mobile_rectification_lab_flattening_and_glare_occlusion():
     _, did_flat_rect = rectify_card_or_doc(flat_scan)
     assert did_flat_rect is False
 
+    # Card on dark desk with bright corner glare leaking into bottom-left image corner (0, H-1)
+    # must NOT warp using the glare-spiked Otsu trapezoid; must stay straight with valid card proportions.
+    glare_scene = np.full((1024, 768, 3), (45, 45, 50), dtype=np.uint8)
+    cv2.rectangle(glare_scene, (20, 40), (585, 920), (235, 225, 210), -1)
+    # Bright glare leaking from card bottom-left all the way into image corner (0, 1023)
+    cv2.fillConvexPoly(
+        glare_scene,
+        np.array([[0, 860], [90, 880], [60, 1023], [0, 1023]], dtype=np.int32),
+        (225, 225, 225),
+    )
+    rect_g, did_g = rectify_card_or_doc(glare_scene, min_short_side=640)
+    if did_g:
+        # Must NOT contain dark desk corner triangle inside top-right / bottom-right of rectified card
+        br_patch = rect_g[-40:, -40:]
+        assert float(np.median(br_patch)) > 150.0
+
     # 2. Chroma-safe CIE L*a*b* illumination flattening: removes strong shadow while keeping blue ink chroma
     card = np.full((500, 800, 3), (230, 210, 180), dtype=np.uint8)  # cyan background
     cv2.putText(card, "29 Mar. 2032", (120, 260), cv2.FONT_HERSHEY_SIMPLEX, 1.8, (180, 65, 25), 4)  # royal blue ink

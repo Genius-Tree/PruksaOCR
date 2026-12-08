@@ -228,6 +228,16 @@ def test_rescorer_latin_ctc_grounded_and_zero_halu():
     p_code = _post(chars, [{"P": .99}, {"0": .57, "O": .22}, {"8": .61, "S": .33}, {"#": .99}])
     assert r(p_code) is None
 
+    # Calendar month 'Mnr' -> 'Mar' and word-initial 'lasue' -> 'Issue' via CTC top-K
+    chars2 = ["", "M", "n", "a", "r", ".", " ", "l", "i", "I", "s", "u", "e"]
+    r2 = Rescorer(lm, frozenset({"ใบเสร็จ"}), chars2, latin_words=default_latin_document_words())
+    p_mar = _post(chars2, [{"M": .99}, {"n": .70, "a": .25}, {"r": .99}, {".": .99}])
+    assert r2(p_mar) == "Mar."
+    p_iss = _post(chars2, [{"l": .87, "I": .06}, {"a": .54, "s": .42}, {"s": .99}, {"u": .99}, {"e": .99}])
+    assert r2(p_iss) == "Issue"
+    p_iss_low = _post(chars2, [{"l": .87, "i": .06}, {"a": .54, "s": .42}, {"s": .99}, {"u": .99}, {"e": .99}])
+    assert r2(p_iss_low) == "issue"
+
 
 def test_rescorer_oov_beam_rescue_thai_place_name():
     """ปากเกร็ต (OOV) with ด at 10% runner-up rescues to ปากเกร็ด (in-dict) without leaving dictionary."""
