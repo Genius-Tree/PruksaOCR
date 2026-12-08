@@ -434,9 +434,9 @@ function getPerspectiveMatrix(
 
 /**
  * Perspective-warp a 4-point quad (clockwise from top-left) to an upright RGBA crop.
- * Matches `det.crop_quad()` in Python, including 90° CCW rotation when h / w >= 1.5.
+ * Matches `det.crop_quad()` in Python, including optional 90° CCW rotation when h / w >= 1.5.
  */
-export function cropQuad(img: RgbaImage, quad: [number, number][]): RgbaImage {
+export function cropQuad(img: RgbaImage, quad: [number, number][], allowRot90 = true): RgbaImage {
   const [p0, p1, p2, p3] = quad;
   const dist = (a: [number, number], b: [number, number]) =>
     Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -469,7 +469,7 @@ export function cropQuad(img: RgbaImage, quad: [number, number][]): RgbaImage {
   }
 
   let crop: RgbaImage = { data: out, width: w, height: h };
-  if (h / Math.max(w, 1) >= 1.5) {
+  if (allowRot90 && h / Math.max(w, 1) >= 1.5) {
     crop = rotateRgba(crop, 90);
   }
   return crop;

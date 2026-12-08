@@ -292,3 +292,15 @@ def test_chart_vs_table_guard_and_thai_cell_wrap_join():
     html_out = grid_to_html(cells, lines)
     assert "<td>โครงการพัฒนาเกษตรกรปราดเปรื่อง</td>" in html_out
     assert "<td>ปีงบประมาณ 2567</td>" in html_out
+
+
+def test_rectify_skips_frame_touching_closeup_receipt():
+    # Close-up thermal receipt held in hand touching top, right, and bottom borders MUST NOT be clipped
+    img = np.full((600, 800, 3), 50, dtype=np.uint8)
+    # White paper occupying x=140..799, y=0..599 (touches 3 edges -> >= 2 border corners)
+    img[:, 140:] = 240
+    cv2.putText(img, "14.00N", (690, 300), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (20, 20, 20), 2)
+    out, did_rect = rectify_card_or_doc(img)
+    assert did_rect is False
+    assert out.shape == img.shape
+

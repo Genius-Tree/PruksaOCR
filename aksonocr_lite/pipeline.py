@@ -506,7 +506,16 @@ class Converter:
             [float(q[:, 0].min()), float(q[:, 1].min()), float(q[:, 0].max()), float(q[:, 1].max())]
             for q in quads
         ]
-        crops = [crop_quad(img, q) for q in quads]
+        # Guard against rotating narrow upright single-glyph boxes (e.g. receipt quantity '1' with w=20, h=38)
+        # sideways 90 deg: only allow rot90 when a tall box genuinely exceeds normal horizontal line height.
+        horiz_hs = [b[3] - b[1] for b in bboxes if (b[2] - b[0]) >= (b[3] - b[1]) and (b[3] - b[1]) > 0]
+        med_line_h = statistics.median(horiz_hs) if len(horiz_hs) >= 3 else None
+        crops = []
+        for q, b in zip(quads, bboxes):
+            bw = max(1.0, b[2] - b[0])
+            bh = max(1.0, b[3] - b[1])
+            allow_rot = (med_line_h is None) or (bh > 1.65 * med_line_h) or (bh / bw >= 2.6)
+            crops.append(crop_quad(img, q, allow_rot90=allow_rot))
         # Pad tiny isolated single-symbol crops (centered dashes '-'/'–', footnote '*') to median line height
         # so vertical resize to H=48/H=64 does not stretch a 2px dash 5-9x into a solid black block.
         crops = pad_small_crops(crops, bboxes)

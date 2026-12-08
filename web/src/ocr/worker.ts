@@ -270,7 +270,18 @@ async function runOcrJob(
       detail: `อ่านข้อความ ${quads.length} บรรทัดด้วย SVTR_LCNet + CTC...`,
     });
     const bboxes = quads.map(quadBbox);
-    let crops = quads.map((q) => cropQuad(pageImg, q));
+    const horizHs = bboxes
+      .filter((b) => b[2] - b[0] >= b[3] - b[1] && b[3] - b[1] > 0)
+      .map((b) => b[3] - b[1])
+      .sort((a, b) => a - b);
+    const medLineH = horizHs.length >= 3 ? horizHs[Math.floor(horizHs.length / 2)] : null;
+    let crops = quads.map((q, idx) => {
+      const b = bboxes[idx];
+      const bw = Math.max(1, b[2] - b[0]);
+      const bh = Math.max(1, b[3] - b[1]);
+      const allowRot90 = medLineH === null || bh > 1.65 * medLineH || bh / bw >= 2.6;
+      return cropQuad(pageImg, q, allowRot90);
+    });
     crops = padSmallCrops(crops, bboxes);
 
     const oriFlags = await detectLineOrientations(lineOriSess, crops);

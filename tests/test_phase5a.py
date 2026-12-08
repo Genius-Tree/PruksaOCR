@@ -224,3 +224,40 @@ def test_layout_reading_order_tilted_lines_and_orient_guards():
     banner = np.full((180, 900, 3), 255, dtype=np.uint8)
     assert ori(tiny) == 0
     assert ori(banner) == 0
+
+
+def test_single_digit_narrow_box_not_rotated_90_in_crop_quad_and_pipeline():
+    from aksonocr_lite.det import crop_quad
+    from aksonocr_lite.pipeline import Converter
+
+    img = np.full((400, 600, 3), 255, dtype=np.uint8)
+    # Single upright digit '1' box: w=22, h=40 (h/w = 1.82 >= 1.5), normal line height
+    q_one = np.array([[50, 100], [72, 100], [72, 140], [50, 140]], dtype=np.float32)
+    # Without guard (default allow_rot90=True) -> rotated sideways (w=40, h=22)
+    assert crop_quad(img, q_one, allow_rot90=True).shape[:2] == (22, 40)
+    # With allow_rot90=False -> stays upright (h=40, w=22)!
+    assert crop_quad(img, q_one, allow_rot90=False).shape[:2] == (40, 22)
+
+    # Full pipeline `_recognize_quads` guard: keeps single-digit '1' upright while still rotating true vertical text!
+    q_h1 = np.array([[100, 40], [400, 40], [400, 78], [100, 78]], dtype=np.float32)
+    q_h2 = np.array([[100, 100], [380, 100], [380, 140], [100, 140]], dtype=np.float32)
+    q_h3 = np.array([[100, 160], [410, 160], [410, 198], [100, 198]], dtype=np.float32)
+    q_vert = np.array([[520, 40], [550, 40], [550, 320], [520, 320]], dtype=np.float32)  # w=30, h=280 -> true vertical
+
+    seen_shapes = []
+
+    class _StubRec:
+        analyzer = None
+
+        def recognize_detailed(self, crops, collect_audit=False):
+            seen_shapes.extend(c.shape[:2] for c in crops)
+            return [("ok", 0.99, 0.99, None, False) for _ in crops]
+
+    conv = Converter.__new__(Converter)
+    conv.line_ori = lambda crops: [False] * len(crops)
+    conv.rec = _StubRec()
+    conv._recognize_quads(img, [q_h1, q_h2, q_h3, q_one, q_vert])
+    # q_one (index 3) stays upright (h=40 > w=22); q_vert (index 4) rotates horizontal (h=30 < w=280)!
+    assert seen_shapes[3][0] > seen_shapes[3][1], f"expected upright digit crop, got {seen_shapes[3]}"
+    assert seen_shapes[4][1] > seen_shapes[4][0], f"expected rotated vertical text crop, got {seen_shapes[4]}"
+

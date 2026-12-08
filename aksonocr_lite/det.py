@@ -300,13 +300,15 @@ def drop_mark_fragments(quads, img_bgr: np.ndarray | None = None):
     return [out_quads[i] for i in range(len(out_quads)) if i not in dropped]
 
 
-def crop_quad(img, quad):
-    """Perspective-warp a quad to an upright crop; tall crops (h/w >= 1.5) are turned 90 degrees."""
+def crop_quad(img, quad, allow_rot90: bool = True):
+    """Perspective-warp a quad to an upright crop; tall multi-char vertical crops (h/w >= 1.5) are turned 90 degrees
+    when `allow_rot90=True`. Callers with page-level line heights should pass `allow_rot90=False` for single
+    upright narrow glyphs (e.g. digit '1', 'I') whose height matches normal horizontal lines."""
     pts = np.asarray(quad, np.float32)
     w = max(1, int(max(np.linalg.norm(pts[0] - pts[1]), np.linalg.norm(pts[2] - pts[3]))))
     h = max(1, int(max(np.linalg.norm(pts[0] - pts[3]), np.linalg.norm(pts[1] - pts[2]))))
     M = cv2.getPerspectiveTransform(pts, np.float32([[0, 0], [w, 0], [w, h], [0, h]]))
     dst = cv2.warpPerspective(img, M, (w, h), borderMode=cv2.BORDER_REPLICATE, flags=cv2.INTER_CUBIC)
-    if dst.shape[0] / max(dst.shape[1], 1) >= 1.5:
+    if allow_rot90 and dst.shape[0] / max(dst.shape[1], 1) >= 1.5:
         dst = np.rot90(dst)
     return np.ascontiguousarray(dst)

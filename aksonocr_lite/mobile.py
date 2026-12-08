@@ -103,6 +103,16 @@ def rectify_card_or_doc(
     if best_quad is None:
         return img_bgr, False
 
+    # Do not perspective-crop close-up / edge-touching receipts (e.g. hand-held thermal slip filling the frame):
+    # if >= 2 corners sit on the image border, approximating curved paper with a straight quad clips edge digits.
+    bx_tol, by_tol = 0.025 * W, 0.025 * H
+    border_corners = sum(
+        1 for px, py in best_quad
+        if px <= bx_tol or px >= W - 1 - bx_tol or py <= by_tol or py >= H - 1 - by_tol
+    )
+    if border_corners >= 2:
+        return img_bgr, False
+
     # Verify real card-vs-background contrast (avoid false triggers on internal table frames on white paper)
     poly_mask = np.zeros((H, W), dtype=np.uint8)
     cv2.fillConvexPoly(poly_mask, best_quad.astype(np.int32), 255)
