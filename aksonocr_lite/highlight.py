@@ -76,13 +76,12 @@ def _norm_match(text: str) -> str:
 
 
 def _is_high_audit(aud: schema.LineAudit | None, spans: list[schema.AuditSpan]) -> bool:
-    if any(s.severity == "high" for s in spans):
-        return True
+    if spans:
+        return any(s.severity == "high" for s in spans)
     if aud is not None:
-        if aud.risk_score >= 0.65:
-            return True
-        if any(s.severity == "high" for s in aud.spans):
-            return True
+        if aud.spans:
+            return any(s.severity == "high" for s in aud.spans)
+        return aud.risk_score >= 0.65
     return False
 
 
@@ -231,12 +230,14 @@ def render_highlighted_span(text: str, entry: FlagEntry, tip_ids: _TipIdGen) -> 
         else ""
     )
 
+    anchor_id = f"--{tip_id}"
     return (
         f'<span class="pk-hl pk-hl-{sev_cls}">'
         f'<mark class="pk-hl-txt" title="{title_attr}">{html.escape(text)}</mark>'
-        f'<button type="button" class="pk-hl-tag" popovertarget="{tip_id}" '
+        f'<button type="button" class="pk-hl-tag" style="anchor-name:{anchor_id}" popovertarget="{tip_id}" '
         f'aria-label="{aria_lbl}">#{entry.num} {icon}</button>'
-        f'<div id="{tip_id}" popover="auto" role="tooltip" class="pk-tip pk-tip-{sev_cls}">'
+        f'<div id="{tip_id}" popover="auto" role="tooltip" class="pk-tip pk-tip-{sev_cls}" '
+        f'style="position-anchor:{anchor_id}">'
         f'<div class="pk-tip-head">'
         f'<span class="pk-badge {sev_badge}">#{entry.num} • {sev_th}</span>'
         f'<span class="pk-tip-risk">risk {entry.risk_score:.2f}</span>'

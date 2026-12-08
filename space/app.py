@@ -232,7 +232,7 @@ def _draw_overlay(
         aud = ln.audit
         color = (129, 185, 16)  # BGR emerald (#10b981)
         if aud and aud.needs_review:
-            is_high = aud.risk_score >= 0.65 or any(s.severity == "high" for s in aud.spans)
+            is_high = any(s.severity == "high" for s in aud.spans) if aud.spans else (aud.risk_score >= 0.65)
             color = (68, 68, 239) if is_high else (11, 158, 245)  # BGR red / amber
         pts = np.asarray(ln.poly, dtype=np.int32).reshape(-1, 1, 2)
         cv2.fillPoly(overlay, [pts], color)
@@ -246,7 +246,7 @@ def _draw_overlay(
         aud = ln.audit
         color = (129, 185, 16)
         if aud and aud.needs_review:
-            is_high = aud.risk_score >= 0.65 or any(s.severity == "high" for s in aud.spans)
+            is_high = any(s.severity == "high" for s in aud.spans) if aud.spans else (aud.risk_score >= 0.65)
             color = (68, 68, 239) if is_high else (11, 158, 245)
         pts = np.asarray(ln.poly, dtype=np.int32).reshape(-1, 1, 2)
         cv2.polylines(vis, [pts], True, color, thick, cv2.LINE_AA)

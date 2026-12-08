@@ -192,3 +192,12 @@ def test_vlm_receipt_html_highlights_flagged_price_and_preserves_clean_rows():
     assert "#1 ▲" in out_html
     assert '<mark class="pk-hl-txt"' in out_html
     assert "9.00N</mark>" in out_html
+    assert "anchor-name:--pk-tip-1-1" in out_html
+    assert "position-anchor:--pk-tip-1-1" in out_html
+
+
+def test_medium_span_with_high_numeric_risk_stays_consistent_medium():
+    ln = _ln("ราคาตอหน่วย", [400, 180, 560, 210], needs_review=True, risk=0.74, severity="medium", kind="low_char_conf")
+    idx = build_flag_index(_page([ln]))
+    assert len(idx.entries) == 1
+    assert idx.entries[0].severity == "medium"
