@@ -1161,8 +1161,11 @@ CUSTOM_CSS = """
 }
 .pk-tip.pk-tip-high[popover] { border-left: 4px solid #ef4444; }
 .pk-tip.pk-tip-med[popover] { border-left: 4px solid #f59e0b; }
-@supports (position-area: block-start) {
+@supports (anchor-scope: all) and (position-area: block-start) {
+  .pk-hl { anchor-scope: --pk-flag; }
+  .pk-hl-tag { anchor-name: --pk-flag; }
   .pk-tip[popover] {
+    position-anchor: --pk-flag;
     inset: auto; margin: 6px 0;
     position-area: block-start;
     position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
