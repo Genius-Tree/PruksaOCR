@@ -133,6 +133,7 @@ conv = aksonocr_lite.load(
     layout_model="v4",       # "v4" (PP-DocLayoutV4 D2RO, default) | "v3"
     reading_order="layout",  # "layout" | "rows" | "xycut"
     table_model="wired",     # "tatr" | "wired" | "slanext" | "slanet_det"
+    table_cell_recovery=True,  # CLI: --cell-recovery (re-read empty table cells that hold ink)
     figure_text="confident", # "keep" (default) | "confident" | "drop": text found inside pictures
     audit=True,              # 5-layer zero-halu audit telemetry
 )
@@ -143,6 +144,11 @@ for page in conv.convert("financial_report.pdf"):
     for issue in page.audit_issues:
         print(issue.severity, issue.kind, issue.bbox, issue.message)
 ```
+
+Keyword arguments are the fields of `aksonocr_lite.Config`. Most CLI flags share the field's name; the ones that
+do not are `--cell-recovery` → `table_cell_recovery` (`cell_recovery=True` is accepted as well), `--no-rotate` →
+`rotate=False`, `--no-tables` → `tables=False` and `--line-flip on|off|auto` → `line_flip=True|False|"auto"`.
+A name `load()` does not know raises `TypeError` naming the closest field.
 
 ---
 

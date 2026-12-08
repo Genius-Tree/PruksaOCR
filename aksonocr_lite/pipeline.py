@@ -103,9 +103,30 @@ class Config:
     extra: dict = field(default_factory=dict)
 
 
+# Options the CLI spells differently from the Config field (`--cell-recovery`)
+_CONFIG_ALIASES = {"cell_recovery": "table_cell_recovery"}
+
+
+def config_from_kwargs(**kw) -> Config:
+    """Config(**kw) that accepts the CLI's spelling of an option and, for a name it does not know, says which
+    field was probably meant instead of the dataclass's bare "unexpected keyword argument"."""
+    kw = {_CONFIG_ALIASES.get(k, k): v for k, v in kw.items()}
+    fields = Config.__dataclass_fields__
+    unknown = [k for k in kw if k not in fields]
+    if unknown:
+        import difflib
+
+        named = []
+        for k in unknown:
+            near = difflib.get_close_matches(k, fields, n=1, cutoff=0.6)
+            named.append(repr(k) + (f" (did you mean {near[0]!r}?)" if near else ""))
+        raise TypeError("unknown Config option: " + ", ".join(named))
+    return Config(**kw)
+
+
 class Converter:
     def __init__(self, config: Config | None = None, **kw):
-        self.cfg = config or Config(**kw)
+        self.cfg = config or config_from_kwargs(**kw)
         c = self.cfg
         if c.figure_text not in ("keep", "confident", "drop"):
             raise ValueError(f"unsupported figure_text: {c.figure_text!r} (expected 'keep', 'confident' or 'drop')")

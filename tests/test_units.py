@@ -304,6 +304,19 @@ def test_figure_text_modes_decide_what_a_picture_contributes():
     assert not empty.get("_mute_text")
 
 
+# ---------------------------------------------------------------- option names
+def test_cli_spelling_and_typos_of_config_options():
+    import pytest
+    from aksonocr_lite.pipeline import config_from_kwargs
+
+    assert config_from_kwargs(table_cell_recovery=True).table_cell_recovery is True
+    assert config_from_kwargs(cell_recovery=True).table_cell_recovery is True      # as in `--cell-recovery`
+    with pytest.raises(TypeError, match=r"'table_cel_recovery' \(did you mean 'table_cell_recovery'\?\)"):
+        config_from_kwargs(table_cel_recovery=True)
+    with pytest.raises(TypeError, match="unknown Config option: 'zzz'$"):
+        config_from_kwargs(zzz=1)
+
+
 def test_unknown_figure_text_mode_is_rejected_before_any_model_loads():
     import pytest
     from aksonocr_lite.pipeline import Config, Converter
