@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install huggingface_hub
-      - name: Deploy space/ to geniustree/PruksaOCR
+      - name: Deploy space/ to pramoths/PruksaOCR
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
@@ -26,10 +26,10 @@ jobs:
           import os
           from huggingface_hub import HfApi
           api = HfApi(token=os.environ["HF_TOKEN"])
-          api.create_repo("geniustree/PruksaOCR", repo_type="space", space_sdk="gradio", exist_ok=True)
+          api.create_repo("pramoths/PruksaOCR", repo_type="space", space_sdk="gradio", exist_ok=True)
           api.upload_folder(
               folder_path="space",
-              repo_id="geniustree/PruksaOCR",
+              repo_id="pramoths/PruksaOCR",
               repo_type="space",
               ignore_patterns=["*.sh", "__pycache__/**", ".DS_Store"],
               commit_message="Sync PruksaOCR Space from GitHub Actions",

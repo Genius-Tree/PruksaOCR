@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Deploy PruksaOCR full Python Gradio Space to https://huggingface.co/spaces/geniustree/PruksaOCR
-# Prerequisite: `hf auth login` with a token that has WRITE access to org `geniustree`
-# (Create token at https://huggingface.co/settings/tokens)
+# Deploy PruksaOCR full Python Gradio Space to https://huggingface.co/spaces/pramoths/PruksaOCR
+# Prerequisite: `hf auth login` with a token that has WRITE access to the target namespace
+# (Create/edit token at https://huggingface.co/settings/tokens)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ID="${1:-geniustree/PruksaOCR}"
+REPO_ID="${1:-pramoths/PruksaOCR}"
 
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 if [[ -x "/Users/pramoth/work/project/akson-venv/bin/python" ]]; then
