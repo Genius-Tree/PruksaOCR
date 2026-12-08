@@ -124,6 +124,7 @@ def test_confidently_read_cell_is_reported_as_a_source_slip_and_never_rewritten(
     sure = audit_table_arithmetic(html, BBOX, block_lines=[line("1,000.00", 100.0), line("-5,500.00", 140.0)])
     assert [sp.kind for sp in sure] == ["table_cell_math_triangulated"]
     assert sure[0].suggested_fix is None
+    assert sure[0].candidates == []
     assert "kept as printed" in sure[0].message
     assert sure[0].line_id == 140 and sure[0].bbox == [760.0, 140.0, 880.0, 160.0]
 
@@ -205,3 +206,46 @@ def test_dot_in_an_already_malformed_number_stays_flagged():
     raw = _analyze("1,2.50", 3, {".": 0.56, ",": 0.42})
     assert raw["needs_review"] is True
     assert any(s["kind"] == "low_dotcomma_margin" for s in raw["raw_spans"])
+
+
+def test_third_section_unreadable_figure_does_not_flag_against_prev_totals():
+    html = (
+        "<table>"
+        "<tr><th>รายการ</th><th>งบประมาณ</th></tr>"
+        + _row("ก1", "100.00") + _row("ก2", "200.00") + _row("รวม", "300.00")
+        + _row("ข1", "400.00") + _row("ข2", "500.00") + _row("รวม", "900.00")
+        + _row("ค1", "100.00") + _row("ค2", "2 50.00 (ประมาณ)") + _row("รวม", "350.00")
+        + "</table>"
+    )
+    assert audit_table_arithmetic(html, [0.0, 0.0, 400.0, 400.0]) == []
+
+
+def test_two_sections_in_same_column_both_triangulate():
+    html = (
+        "<table>"
+        "<tr><th>รายการ</th><th>งบประมาณ</th><th>ค่าใช้จ่าย</th><th>คงเหลือ</th></tr>"
+        + _row("ก1", "100.00", "40.00", "60.00")
+        + _row("ก2", "200.00", "50.00", "150.00")
+        + _row("ก3", "300.00", "100.00", "290.00")   # should be 200.00 (+90)
+        + _row("รวม", "600.00", "190.00", "410.00")
+        + _row("ข1", "100.00", "20.00", "80.00")
+        + _row("ข2", "200.00", "30.00", "170.00")
+        + _row("ข3", "300.00", "50.00", "210.00")    # should be 250.00 (-40)
+        + _row("รวม", "600.00", "100.00", "500.00")
+        + "</table>"
+    )
+    issues = audit_table_arithmetic(html, [0.0, 0.0, 600.0, 400.0])
+    assert [sp.kind for sp in issues] == ["table_cell_math_triangulated", "table_cell_math_triangulated"]
+    assert {sp.suggested_fix for sp in issues} == {"200.00", "250.00"}
+
+
+def test_dotcomma_syntax_settles_at_exact_boundary_and_strict_threshold():
+    # Exact boundary m_peak == 0.75 (0.875 - 0.125) and custom strict risk_threshold=0.15
+    steps = [{ch: 0.99} for ch in "160,861.42"]
+    steps[7] = {".": 0.875, ",": 0.125}
+    raw_eq = CTCAnalyzer(_CHARS, risk_threshold=0.25).analyze(_posterior(steps), "160,861.42")
+    assert raw_eq["needs_review"] is False and raw_eq["raw_spans"] == []
+
+    steps[7] = {".": 0.90, ",": 0.10}
+    raw_strict = CTCAnalyzer(_CHARS, risk_threshold=0.15).analyze(_posterior(steps), "160,861.42")
+    assert raw_strict["needs_review"] is False and raw_strict["raw_spans"] == []

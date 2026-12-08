@@ -315,11 +315,15 @@ def test_cli_spelling_and_typos_of_config_options():
         config_from_kwargs(table_cel_recovery=True)
     with pytest.raises(TypeError, match="unknown Config option: 'zzz'$"):
         config_from_kwargs(zzz=1)
+    with pytest.raises(TypeError, match="got multiple values for Config option 'table_cell_recovery'"):
+        config_from_kwargs(cell_recovery=True, table_cell_recovery=False)
 
 
 def test_unknown_figure_text_mode_is_rejected_before_any_model_loads():
     import pytest
-    from aksonocr_lite.pipeline import Config, Converter
+    from aksonocr_lite.pipeline import Config, config_from_kwargs
 
     with pytest.raises(ValueError, match="unsupported figure_text"):
-        Converter(Config(figure_text="sometimes"))
+        Config(figure_text="sometimes")
+    with pytest.raises(ValueError, match="unsupported figure_text"):
+        config_from_kwargs(figure_text="sometimes")

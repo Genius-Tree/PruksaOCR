@@ -366,12 +366,15 @@ class CTCAnalyzer:
         # the language model rewrote the line, in which case that check is skipped.
         offs: list[int] = []
         greedy: list[str] = []
+        cur_off = 0
         prev_id = 0
         for cid in ids:
             cid = int(cid)
             if cid != 0 and cid != prev_id:
-                offs.append(sum(len(g) for g in greedy))
-                greedy.append(self.chars[cid])
+                ch_g = self.chars[cid]
+                offs.append(cur_off)
+                cur_off += len(ch_g)
+                greedy.append(ch_g)
             prev_id = cid
         aligned = "".join(greedy) == text
         n_emitted = 0
@@ -451,7 +454,8 @@ class CTCAnalyzer:
                     m_peak = max(m_peak, dash_p - other_p)
 
                 # A '.' / ',' whose only rival would make the figure malformed is not in doubt
-                if aligned and self.is_dotcomma[c] and m_peak < self.dotcomma_margin_flag:
+                dc_settle_thresh = max(self.dotcomma_margin_flag, 1.0 - self.risk_threshold)
+                if aligned and self.is_dotcomma[c] and m_peak <= dc_settle_thresh:
                     settled = self._dotcomma_margin_given_syntax(p[tb], c, text, offs[n_emitted])
                     if settled is not None and settled > m_peak:
                         alt_i = self.comma_idx if c == self.dot_idx else self.dot_idx
@@ -1064,6 +1068,14 @@ def audit_table_arithmetic(
             tol = _tol(tot_val)
             if any(abs(s - tot_val) <= tol for s, _rows, _complete, _min_terms in hyps):
                 continue
+            # If this non-grand total's own section contains an unreadable digit cell, its sum is unknowable;
+            # do not fall back to comparing a section subtotal against prior sections' subtotals (prev_totals).
+            prev_totals_tr = [pr for pr in total_rows if pr < tr]
+            prev_cut_tr = prev_totals_tr[-1] if prev_totals_tr else -1
+            since_rows_tr = [r for r in range(prev_cut_tr + 1, tr) if r not in vat_rows]
+            _, since_complete = _terms(since_rows_tr, c)
+            if not since_complete and not _row_has_kw(grid[tr], _GRAND_TOTAL_KEYWORDS):
+                continue
             # Only a sum whose every figure was read, over enough rows, can contradict the printed total
             usable = [(s, rows) for s, rows, complete, min_terms in hyps if complete and len(rows) >= min_terms]
             if not usable:
@@ -1197,8 +1209,9 @@ def audit_table_arithmetic(
                         best = (rank, a, b, sign, r_bad, exp)
         return best[1:] if best else None
 
+    pinned_sections: set[tuple[int, int]] = set()
     for c, tr, diff, term_rows, col_sp in col_mismatch_terms:
-        if c in pinned_cols or len(term_rows) < 3:
+        if c in pinned_cols or (c, tr) in pinned_sections or len(term_rows) < 3:
             continue
         found = _row_identity(c, term_rows, diff)
         if found is None:
@@ -1232,12 +1245,12 @@ def audit_table_arithmetic(
             bbox=cbbox,
             text=grid[r_bad][c],
             message=msg,
-            candidates=[[grid[r_bad][c], 0.0], [f"{exp:,.2f}", 1.0]],
+            candidates=[] if confident else [[grid[r_bad][c], 0.0], [f"{exp:,.2f}", 1.0]],
             suggested_fix=None if confident else f"{exp:,.2f}",
             line_id=clid,
             block_id=block_id,
         ))
-        pinned_cols.add(c)
+        pinned_sections.add((c, tr))
 
     # 1C. Percentage Share Cross-Check (pct[r] == val[r] / total_val * 100)
     pct_cols = [

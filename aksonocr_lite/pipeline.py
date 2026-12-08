@@ -102,6 +102,10 @@ class Config:
     numeric_rescue: bool = False         # opt-in conservative H64 rescue on syntax-error / low-margin numeric cells (audited)
     extra: dict = field(default_factory=dict)
 
+    def __post_init__(self) -> None:
+        if self.figure_text not in ("keep", "confident", "drop"):
+            raise ValueError(f"unsupported figure_text: {self.figure_text!r} (expected 'keep', 'confident' or 'drop')")
+
 
 # Options the CLI spells differently from the Config field (`--cell-recovery`)
 _CONFIG_ALIASES = {"cell_recovery": "table_cell_recovery"}
@@ -110,9 +114,14 @@ _CONFIG_ALIASES = {"cell_recovery": "table_cell_recovery"}
 def config_from_kwargs(**kw) -> Config:
     """Config(**kw) that accepts the CLI's spelling of an option and, for a name it does not know, says which
     field was probably meant instead of the dataclass's bare "unexpected keyword argument"."""
-    kw = {_CONFIG_ALIASES.get(k, k): v for k, v in kw.items()}
+    normalized: dict = {}
+    for k, v in kw.items():
+        canon = _CONFIG_ALIASES.get(k, k)
+        if canon in normalized:
+            raise TypeError(f"got multiple values for Config option {canon!r} (via {k!r})")
+        normalized[canon] = v
     fields = Config.__dataclass_fields__
-    unknown = [k for k in kw if k not in fields]
+    unknown = [k for k in normalized if k not in fields]
     if unknown:
         import difflib
 
@@ -121,15 +130,13 @@ def config_from_kwargs(**kw) -> Config:
             near = difflib.get_close_matches(k, fields, n=1, cutoff=0.6)
             named.append(repr(k) + (f" (did you mean {near[0]!r}?)" if near else ""))
         raise TypeError("unknown Config option: " + ", ".join(named))
-    return Config(**kw)
+    return Config(**normalized)
 
 
 class Converter:
     def __init__(self, config: Config | None = None, **kw):
         self.cfg = config or config_from_kwargs(**kw)
         c = self.cfg
-        if c.figure_text not in ("keep", "confident", "drop"):
-            raise ValueError(f"unsupported figure_text: {c.figure_text!r} (expected 'keep', 'confident' or 'drop')")
         self.layout = LayoutDetector(c.device, threshold=c.layout_threshold, model=c.layout_model)
         self.det = TextDetector(c.device, limit_side_len=c.det_limit_side_len, thresh=c.det_thresh,
                                 box_thresh=c.det_box_thresh, unclip_ratio=c.det_unclip_ratio)
@@ -408,6 +415,8 @@ class Converter:
             line_to_block = {li: b.id for b in out_blocks for li in b.line_ids}
             # Lines inside a muted picture are not in the output: nothing there for a reviewer to check
             muted = {li for b in seq if b.get("_mute_text") for li in b.get("_lines", [])}
+            muted_bboxes = [b["bbox"] for b in seq if b.get("_mute_text")]
+            emitted = [l for i, l in enumerate(lines) if i not in muted]
             for i, l in enumerate(lines):
                 a: schema.LineAudit = l["_audit"]
                 bid = line_to_block.get(i)
@@ -437,14 +446,17 @@ class Converter:
                 audit_issues.extend(cell_audit_spans)
             if glare_issues:
                 for gsp in glare_issues:
+                    if gsp.line_id is not None and gsp.line_id in muted:
+                        continue
                     if gsp.line_id is not None:
                         gsp.block_id = line_to_block.get(gsp.line_id)
-                audit_issues.extend(glare_issues)
+                    audit_issues.append(gsp)
             if self.cfg.audit_ink_loss:
                 audit_issues.extend(detect_ink_loss(img, seq, lines))
             surviving_drops = [
                 ed for ed in empty_drops
                 if not any(_inside(_center(ed["bbox"]), l["bbox"]) for l in lines)
+                and not any(_inside(_center(ed["bbox"]), mb) for mb in muted_bboxes)
             ]
             if surviving_drops:
                 drop_ot: dict[int, tuple[str, float]] = {}
@@ -494,19 +506,18 @@ class Converter:
                         if b["bbox"][3] >= 0.55 * h:
                             next_table_carry = extract_table_continuation_state(b["html"], b["bbox"], float(w))
             self._last_table_carry = next_table_carry
-            audit_issues.extend(audit_thai_id_and_dates(lines))
+            audit_issues.extend(audit_thai_id_and_dates(emitted))
             decoded_qrs: list[dict] = []
             if self.cfg.audit_slip_qr:
-                slip_issues, decoded_qrs = audit_slip_and_qr(img, lines, blocks=seq)
+                slip_issues, decoded_qrs = audit_slip_and_qr(img, emitted, blocks=seq)
                 audit_issues.extend(slip_issues)
             audit_issues.sort(key=lambda s: (_SEV_RANK.get(s.severity, 9), s.bbox[1], s.bbox[0]))
-            emitted = [l for i, l in enumerate(lines) if i not in muted]
             n_lines = len(emitted)
             n_num = sum(1 for l in emitted if l["_audit"].has_numeric)
             n_flag = sum(1 for l in emitted if l["_audit"].needs_review)
             n_flag_num = sum(1 for l in emitted if l["_audit"].needs_review and l["_audit"].has_numeric)
-            n_ver = sum(1 for l in lines if l["_audit"].verifier_text is not None)
-            n_dis = sum(1 for l in lines if l["_audit"].verifier_agrees_num is False)
+            n_ver = sum(1 for l in emitted if l["_audit"].verifier_text is not None)
+            n_dis = sum(1 for l in emitted if l["_audit"].verifier_agrees_num is False)
             audit_summary = {
                 "total_lines": n_lines,
                 "numeric_lines": n_num,
@@ -520,7 +531,7 @@ class Converter:
                 "dual_verified_lines": n_ver,
                 "dual_disagreements": n_dis,
                 "recovered_table_cells": recovered_count,
-                "suggested_fixes": sum(1 for l in lines if l["_audit"].suggested_fix is not None),
+                "suggested_fixes": sum(1 for l in emitted if l["_audit"].suggested_fix is not None),
                 "qr_codes_decoded": len(decoded_qrs),
                 "qr_codes_crc_verified": sum(1 for q in decoded_qrs if q.get("parsed") and q["parsed"].get("crc_valid")),
             }
