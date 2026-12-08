@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import re
+import statistics
 import time
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -586,3 +587,109 @@ def classify_document_post(
     if pre_route and pre_route.pre_doc_hint == "receipt_photo" and not has_formal_table:
         return _make("receipt", "medium", ["ภาพถ่ายสลิป/ใบเสร็จ"], use_rcpt=True)
     return _make("general_doc", "medium", ["เอกสารทั่วไป"])
+
+
+_CRITICAL_ESCALATION_KINDS: tuple[str, ...] = (
+    "invalid_thai_id_checksum",
+    "table_math_mismatch",
+    "table_row_sum_mismatch",
+    "table_row_math_mismatch",
+    "table_cell_math_triangulated",
+    "slip_qr_ref_mismatch",
+    "qr_amount_mismatch",
+    "qr_id_mismatch",
+    "slip_amount_fee_mismatch",
+    "date_be_ce_mismatch",
+)
+
+
+@dataclass
+class HybridPolicy:
+    """Zero-Halu Audit thresholds deciding when CPU-First Hybrid Auto escalates a page to VLM."""
+    min_high_issues: int = 2
+    max_review_rate_pct: float = 30.0
+    min_flagged_for_rate: int = 4
+    min_median_char_conf: float = 0.94
+    min_glare_hits: int = 2
+    min_lines_expected: int = 2
+    critical_kinds: tuple[str, ...] = _CRITICAL_ESCALATION_KINDS
+
+
+@dataclass
+class EscalationDecision:
+    """Transparent, explainable Hybrid Auto routing decision from CPU Zero-Halu telemetry."""
+    escalate: bool
+    reasons: list[str] = field(default_factory=list)
+    cpu_high_issues: int = 0
+    cpu_flagged_lines: int = 0
+    cpu_total_lines: int = 0
+    cpu_review_rate_pct: float = 0.0
+    cpu_median_char_conf: float = 1.0
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def should_escalate_to_vlm(
+    cpu_page: schema.Page,
+    policy: HybridPolicy | None = None,
+) -> EscalationDecision:
+    """Evaluate a CPU `Page`'s Zero-Halu Audit telemetry and decide whether to escalate to VLM.
+
+    Fast clean pages stay on CPU (~0.6-1.2s, $0 GPU); high-risk pages (checksum/math/QR failures,
+    specular glare, >=2 high-severity issues, >=30% review rate, low median confidence, or near-empty
+    extraction) automatically escalate to VLM with `cpu_ref_page` numeric cross-verification.
+    """
+    pol = policy or HybridPolicy()
+    s = cpu_page.audit_summary or {}
+    total_lines = int(s.get("total_lines", len(cpu_page.lines)))
+    flagged_lines = int(s.get("flagged_lines", sum(1 for l in cpu_page.lines if l.audit and l.audit.needs_review)))
+    review_rate = float(s.get("review_rate_pct", round(100.0 * flagged_lines / max(total_lines, 1), 2)))
+    high_issues = int(
+        s.get("high_severity_issues", sum(1 for sp in cpu_page.audit_issues if sp.severity == "high"))
+    )
+    cconfs = [float(l.char_confidence) for l in cpu_page.lines if (l.text or "").strip() and l.char_confidence > 0]
+    med_cc = round(statistics.median(cconfs), 4) if cconfs else 0.0
+
+    kinds_count: dict[str, int] = dict(s.get("issues_by_kind") or {})
+    if not kinds_count and cpu_page.audit_issues:
+        for sp in cpu_page.audit_issues:
+            kinds_count[sp.kind] = kinds_count.get(sp.kind, 0) + 1
+
+    reasons: list[str] = []
+
+    # 1. Near-empty CPU extraction on a substantial page (e.g. stylized/low-contrast/handwritten)
+    if total_lines < pol.min_lines_expected and min(cpu_page.width, cpu_page.height) >= 200:
+        reasons.append(f"CPU อ่านพบเพียง {total_lines} บรรทัด")
+
+    # 2. Deterministic critical contradiction (Mod-11 ID / 2D table math / BOT QR / BE-CE date)
+    crit_hits = [k for k in pol.critical_kinds if kinds_count.get(k, 0) > 0]
+    if crit_hits:
+        reasons.append(f"พบข้อขัดแย้งสำคัญ ({', '.join(crit_hits[:2])})")
+
+    # 3. Specular glare occlusion on glossy cards / photos
+    glare_n = kinds_count.get("glare_occlusion", 0)
+    if glare_n >= pol.min_glare_hits:
+        reasons.append(f"แสงสะท้อนทับตัวอักษร {glare_n} จุด")
+
+    # 4. Multiple high-severity audit findings
+    if high_issues >= pol.min_high_issues:
+        reasons.append(f"ความเสี่ยงสูง {high_issues} จุด")
+
+    # 5. High fraction of lines flagged for review
+    if flagged_lines >= pol.min_flagged_for_rate and review_rate >= pol.max_review_rate_pct:
+        reasons.append(f"ต้องตรวจทาน {review_rate:.1f}% ({flagged_lines}/{total_lines} บรรทัด)")
+
+    # 6. Low overall median character confidence (blur / faded ink / degraded scan)
+    if len(cconfs) >= 4 and med_cc < pol.min_median_char_conf:
+        reasons.append(f"ความมั่นใจเฉลี่ยต่ำ ({med_cc:.2f})")
+
+    return EscalationDecision(
+        escalate=bool(reasons),
+        reasons=reasons,
+        cpu_high_issues=high_issues,
+        cpu_flagged_lines=flagged_lines,
+        cpu_total_lines=total_lines,
+        cpu_review_rate_pct=review_rate,
+        cpu_median_char_conf=med_cc,
+    )

@@ -424,25 +424,35 @@ class VLMConverter:
                     if sp.line_id is not None:
                         flagged_lids.add(sp.line_id)
 
-            # Layer 5 (Optional): Cross-check VLM numeric lines against pure-vision CPU OCR page!
-            if cpu_ref_page is not None:
+            # Layer 5 (Optional): Cross-check VLM numeric lines against confident pure-vision CPU OCR!
+            if cpu_ref_page is not None and cpu_ref_page.width == w and cpu_ref_page.height == h:
+                confident_cpu_lines = [
+                    cl for cl in cpu_ref_page.lines
+                    if (cl.char_confidence == 0.0 or cl.char_confidence >= 0.85)
+                    and not (cl.audit and any(s.severity == "high" for s in cl.audit.spans))
+                ]
                 cpu_nums = {
                     strict_num_stream(l.text)
-                    for l in cpu_ref_page.lines
+                    for l in confident_cpu_lines
                     if len(strict_num_stream(l.text)) >= 3
                 }
                 for ld in line_dicts:
                     v_num = strict_num_stream(ld["text"])
                     if len(v_num) >= 4 and v_num not in cpu_nums:
-                        # Check whether a spatially overlapping CPU line exists with different digits
+                        # Check whether a spatially overlapping confident CPU line exists with different digits
                         lx1, ly1, lx2, ly2 = ld["bbox"]
-                        for cl in cpu_ref_page.lines:
+                        for cl in confident_cpu_lines:
                             cx1, cy1, cx2, cy2 = cl.bbox
                             ix = max(0.0, min(lx2, cx2) - max(lx1, cx1))
                             iy = max(0.0, min(ly2, cy2) - max(ly1, cy1))
                             if ix > 0 and iy > 0:
                                 c_num = strict_num_stream(cl.text)
-                                if len(c_num) >= 4 and c_num != v_num:
+                                if (
+                                    len(c_num) >= 4
+                                    and c_num != v_num
+                                    and c_num not in v_num
+                                    and v_num not in c_num
+                                ):
                                     audit_issues.append(schema.AuditSpan(
                                         kind="vlm_cpu_numeric_mismatch",
                                         severity="high",

@@ -44,7 +44,13 @@ from aksonocr_lite.lm import CharLM, Rescorer, default_latin_document_words, loa
 from aksonocr_lite.models import session as ort_session
 from aksonocr_lite.orient import rotate
 from aksonocr_lite.pipeline import _sort_lines_rows_only
-from aksonocr_lite.router import DocumentClassification, PreRouteResult, classify_document_post, route_document_pre
+from aksonocr_lite.router import (
+    DocumentClassification,
+    PreRouteResult,
+    classify_document_post,
+    route_document_pre,
+    should_escalate_to_vlm,
+)
 from aksonocr_lite.slip_audit import audit_slip_and_qr
 from aksonocr_lite.vlm import VLMConfig, VLMConverter
 
@@ -54,9 +60,10 @@ VLM_URL = os.getenv("PRUKSAOCR_VLM_URL", "").strip()
 VLM_MODEL = os.getenv("PRUKSAOCR_VLM_MODEL", "typhoon-ocr2-2b").strip()
 VLM_API_KEY = os.getenv("PRUKSAOCR_VLM_API_KEY", "local").strip()
 VLM_MODEL_LABEL = VLM_MODEL.split("/")[-1].split(":")[0] if VLM_MODEL else "typhoon-ocr2-2b"
-REC_MODEL_VLM = "VLM แม่นยำสูง"
-REC_MODEL_THERMAL = "CPU สลิป/POS"
-REC_MODEL_STOCK = "CPU มาตรฐาน"
+REC_MODEL_HYBRID = "Hybrid Auto"
+REC_MODEL_VLM = "VLM ตรง"
+REC_MODEL_THERMAL = "CPU สลิป"
+REC_MODEL_STOCK = "CPU เดิม"
 
 PRESET_AUTO = "อัตโนมัติ (แยกสลิป / บัตร / ตาราง / หลายคอลัมน์เอง)"
 PRESET_GENERAL = "เอกสารทั่วไป / หลายคอลัมน์"
@@ -300,6 +307,7 @@ def _render_status_and_audit_html(
     doc_cls: DocumentClassification | None = None,
     flag_index: FlagIndex | None = None,
     is_vlm: bool = False,
+    hybrid_info: dict | None = None,
 ) -> tuple[str, str]:
     """Build (banner_html, full_audit_html) cleanly escaped against XSS."""
     s = page.audit_summary or {}
@@ -309,8 +317,12 @@ def _render_status_and_audit_html(
         if "total" in timings
         else sum(timings.values())
     )
-    t_parts = [f"Total {total_s:.2f}s {'VLM' if is_vlm else 'CPU'}"]
-    for key in ("route", "mobile", "rotate", "orient", "layout", "det", "ocr", "vlm", "tables", "verify", "audit"):
+    if hybrid_info:
+        eng_tag = "Hybrid→VLM" if hybrid_info.get("engine_used") == "vlm" else "Hybrid→CPU"
+    else:
+        eng_tag = "VLM" if is_vlm else "CPU"
+    t_parts = [f"Total {total_s:.2f}s {eng_tag}"]
+    for key in ("route", "cpu", "mobile", "rotate", "orient", "layout", "det", "ocr", "vlm", "tables", "verify", "audit"):
         if key in timings:
             t_parts.append(f"{key} {timings[key]*1000:.0f}ms")
     if page.rotation:
@@ -339,7 +351,7 @@ def _render_status_and_audit_html(
         b_cls = "pk-banner pk-warn" if n_high == 0 else "pk-banner pk-high"
         b_msg = (
             f"⚠ Zero-Halu Audit พบ {n_flag}/{n_lines} บรรทัดที่ต้องตรวจทาน ({rev_pct:.1f}%) "
-            f"• ความเสี่ยงสูง {n_high} จุด (ดูรายละเอียดที่แท็บ Zero-Halu Audit)"
+            f"• ความเสี่ยงสูง {n_high} จุด (ดูรายละเอียดที่แท็บ Audit)"
         )
 
     doc_row_html = ""
@@ -354,6 +366,29 @@ def _render_status_and_audit_html(
             '</div>'
         )
 
+    hybrid_row_html = ""
+    if hybrid_info:
+        used = hybrid_info.get("engine_used")
+        reasons = hybrid_info.get("decision", {}).get("reasons") or []
+        if used == "vlm":
+            h_cls = "pk-hyb-pill pk-hyb-vlm"
+            h_lbl = "🚀 Hybrid → ส่งต่อ VLM อัตโนมัติ"
+            h_detail = " • ".join(reasons[:2]) + " • เทียบตัวเลขกับ CPU แล้ว" if reasons else "เทียบตัวเลขกับ CPU แล้ว"
+        elif used == "cpu_fallback":
+            h_cls = "pk-hyb-pill pk-hyb-fb"
+            h_lbl = "⚡ Hybrid → ใช้ผล CPU (VLM ออฟไลน์)"
+            h_detail = "VLM ไม่พร้อมใช้งานชั่วคราว จึงคืนผลจาก CPU แทนโดยอัตโนมัติ"
+        else:
+            h_cls = "pk-hyb-pill pk-hyb-cpu"
+            h_lbl = "⚡ Hybrid → จบที่ CPU"
+            h_detail = "Zero-Halu Audit ผ่านเกณฑ์ความเสี่ยงต่ำ (ประหยัด GPU)"
+        hybrid_row_html = (
+            '<div class="pk-doc-row">'
+            f'<span class="{h_cls}">{html.escape(h_lbl)}</span>'
+            f'<span class="pk-doc-sig">{html.escape(h_detail)}</span>'
+            '</div>'
+        )
+
     banner_html = f"""
     <div class="pk-result-card">
       <div class="pk-meta-row">
@@ -361,6 +396,7 @@ def _render_status_and_audit_html(
         <span class="pk-mono">{html.escape(timing_line)}</span>
       </div>
       {doc_row_html}
+      {hybrid_row_html}
     </div>
     <div class="{b_cls}">{html.escape(b_msg)}</div>
     """
@@ -741,16 +777,98 @@ def run_ocr(
         preset = base_preset
         effective_preset_label = preset_name
 
-    use_vlm = rec_model_choice == REC_MODEL_VLM and _has_vlm()
+    want_hybrid = rec_model_choice == REC_MODEL_HYBRID and _has_vlm()
+    want_vlm_direct = rec_model_choice == REC_MODEL_VLM and _has_vlm()
+    actual_is_vlm = False
+    hybrid_info: dict | None = None
+
+    def _run_cpu_once(*, prefer_thermal: bool, force_audit: bool):
+        conv = get_converter()
+        if prefer_thermal and _has_thermal_rec():
+            conv.rec.sess = get_thermal_rec_session()
+        else:
+            conv.rec.sess = _STOCK_REC_SESS
+        conv.cfg.reading_order = preset["reading_order"]
+        conv.cfg.tables = preset["tables"]
+        conv.cfg.table_cell_recovery = preset["cell_recovery"]
+        conv.cfg.mobile_preprocess = preset["mobile_preprocess"]
+        conv.cfg.audit = bool(force_audit or enable_audit or enable_dual_verifier)
+        conv.tatr = _BASE_TATR if preset["tables"] else None
+        conv.page_ori = _BASE_PAGE_ORI if enable_rotate else None
+        conv.rec.rescorer = get_thai_rescorer(conv.rec.chars) if enable_thai_lm else None
+        if enable_dual_verifier:
+            conv.verifier = get_dual_verifier()
+            conv._verifier_label = "OpenThai2.2"
+        else:
+            conv.verifier = None
+            conv._verifier_label = ""
+        return conv.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
+
+    def _build_disp_bgr(page_obj, *, apply_lab_flatten: bool) -> np.ndarray:
+        disp = img_bgr
+        if preset["mobile_preprocess"]:
+            from aksonocr_lite.mobile import flatten_illumination_lab, rectify_card_or_doc
+            disp, _ = rectify_card_or_doc(disp)
+            if apply_lab_flatten:
+                disp, _ = flatten_illumination_lab(disp)
+        if page_obj.rotation:
+            disp = rotate(disp, page_obj.rotation)
+        return disp
+
+    def _run_vlm_once(cpu_ref_page=None):
+        vlm_conv = get_vlm_converter()
+        vlm_conv.cfg.rotate = bool(enable_rotate)
+        vlm_conv.cfg.mobile_preprocess = bool(preset["mobile_preprocess"])
+        vlm_conv.cfg.audit = bool(enable_audit)
+        vlm_conv.cfg.audit_table_math = bool(enable_audit)
+        vlm_conv.cfg.audit_glare = bool(enable_audit)
+        vlm_conv.cfg.audit_slip_qr = bool(enable_audit)
+        return vlm_conv.convert_image(img_bgr, page_num=max(1, int(pdf_page_num)), cpu_ref_page=cpu_ref_page)
+
     with _LOCK:
-        if use_vlm:
-            vlm_conv = get_vlm_converter()
-            vlm_conv.cfg.rotate = bool(enable_rotate)
-            vlm_conv.cfg.mobile_preprocess = bool(preset["mobile_preprocess"])
-            vlm_conv.cfg.audit = bool(enable_audit)
-            vlm_conv.cfg.audit_table_math = bool(enable_audit)
-            vlm_conv.cfg.audit_glare = bool(enable_audit)
-            vlm_conv.cfg.audit_slip_qr = bool(enable_audit)
+        if want_hybrid:
+            # Stage 1: Fast Thermal/Stock CPU pass with Zero-Halu Audit telemetry
+            cpu_page = _run_cpu_once(prefer_thermal=True, force_audit=True)
+            cpu_total_s = sum(float(v) for v in (cpu_page.timings or {}).values())
+            esc = should_escalate_to_vlm(cpu_page)
+            if esc.escalate:
+                try:
+                    # Stage 2: Escalate high-risk page to VLM + FREE numeric cross-check against cpu_page!
+                    page = _run_vlm_once(cpu_ref_page=cpu_page)
+                    page.timings["cpu"] = round(cpu_total_s, 4)
+                    page.timings["total"] = round(float(page.timings.get("total", 0.0)) + cpu_total_s, 4)
+                    actual_is_vlm = True
+                    hybrid_info = {
+                        "mode": "hybrid_auto",
+                        "escalated": True,
+                        "engine_used": "vlm",
+                        "cpu_s": round(cpu_total_s, 3),
+                        "decision": esc.to_dict(),
+                    }
+                except RuntimeError as exc:
+                    # Graceful fallback: never fail the request if VLM server is sleeping/offline
+                    page = cpu_page
+                    actual_is_vlm = False
+                    hybrid_info = {
+                        "mode": "hybrid_auto",
+                        "escalated": True,
+                        "engine_used": "cpu_fallback",
+                        "cpu_s": round(cpu_total_s, 3),
+                        "fallback_error": str(exc),
+                        "decision": esc.to_dict(),
+                    }
+            else:
+                page = cpu_page
+                actual_is_vlm = False
+                hybrid_info = {
+                    "mode": "hybrid_auto",
+                    "escalated": False,
+                    "engine_used": "cpu",
+                    "cpu_s": round(cpu_total_s, 3),
+                    "decision": esc.to_dict(),
+                }
+            disp_bgr = _build_disp_bgr(page, apply_lab_flatten=not actual_is_vlm)
+        elif want_vlm_direct:
             cpu_ref = None
             if enable_dual_verifier:
                 c_cpu = get_converter()
@@ -762,65 +880,28 @@ def run_ocr(
                 c_cpu.page_ori = _BASE_PAGE_ORI if enable_rotate else None
                 cpu_ref = c_cpu.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
             try:
-                page = vlm_conv.convert_image(img_bgr, page_num=max(1, int(pdf_page_num)), cpu_ref_page=cpu_ref)
+                page = _run_vlm_once(cpu_ref_page=cpu_ref)
             except RuntimeError as exc:
                 raise gr.Error(
                     f"เซิร์ฟเวอร์ VLM ไม่พร้อมใช้งานชั่วคราว ({exc}) — "
                     f"สามารถสลับไปใช้โหมด {REC_MODEL_THERMAL} แทนได้ทันทีครับ"
                 ) from exc
-
-            disp_bgr = img_bgr
-            if preset["mobile_preprocess"]:
-                from aksonocr_lite.mobile import rectify_card_or_doc
-                disp_bgr, _ = rectify_card_or_doc(disp_bgr)
-            if page.rotation:
-                disp_bgr = rotate(disp_bgr, page.rotation)
-
-            decoded_qrs = []
-            if enable_audit and page.audit_summary.get("qr_codes_decoded", 0) > 0:
-                _, decoded_qrs = audit_slip_and_qr(
-                    disp_bgr,
-                    [dict(text=l.text, bbox=l.bbox, char_confidence=l.char_confidence) for l in page.lines],
-                )
+            actual_is_vlm = True
+            disp_bgr = _build_disp_bgr(page, apply_lab_flatten=False)
         else:
-            conv = get_converter()
-            # Switch 4.5MB recognizer ONNX weights seamlessly for live A/B testing (Track 1)
-            if rec_model_choice == REC_MODEL_THERMAL and _has_thermal_rec():
-                conv.rec.sess = get_thermal_rec_session()
-            else:
-                conv.rec.sess = _STOCK_REC_SESS
-            conv.cfg.reading_order = preset["reading_order"]
-            conv.cfg.tables = preset["tables"]
-            conv.cfg.table_cell_recovery = preset["cell_recovery"]
-            conv.cfg.mobile_preprocess = preset["mobile_preprocess"]
-            conv.cfg.audit = bool(enable_audit or enable_dual_verifier)
-            conv.tatr = _BASE_TATR if preset["tables"] else None
-            conv.page_ori = _BASE_PAGE_ORI if enable_rotate else None
-            conv.rec.rescorer = get_thai_rescorer(conv.rec.chars) if enable_thai_lm else None
-            if enable_dual_verifier:
-                conv.verifier = get_dual_verifier()
-                conv._verifier_label = "OpenThai2.2"
-            else:
-                conv.verifier = None
-                conv._verifier_label = ""
+            page = _run_cpu_once(
+                prefer_thermal=(rec_model_choice in (REC_MODEL_THERMAL, REC_MODEL_HYBRID)),
+                force_audit=False,
+            )
+            actual_is_vlm = False
+            disp_bgr = _build_disp_bgr(page, apply_lab_flatten=True)
 
-            page = conv.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
-
-            # Reconstruct upright display image matching page coordinates (for overlay & QR highlight)
-            disp_bgr = img_bgr
-            if preset["mobile_preprocess"]:
-                from aksonocr_lite.mobile import flatten_illumination_lab, rectify_card_or_doc
-                disp_bgr, _ = rectify_card_or_doc(disp_bgr)
-                disp_bgr, _ = flatten_illumination_lab(disp_bgr)
-            if page.rotation:
-                disp_bgr = rotate(disp_bgr, page.rotation)
-
-            decoded_qrs: list[dict] = []
-            if enable_audit and page.audit_summary.get("qr_codes_decoded", 0) > 0:
-                _, decoded_qrs = audit_slip_and_qr(
-                    disp_bgr,
-                    [dict(text=l.text, bbox=l.bbox, char_confidence=l.char_confidence) for l in page.lines],
-                )
+        decoded_qrs: list[dict] = []
+        if enable_audit and page.audit_summary.get("qr_codes_decoded", 0) > 0:
+            _, decoded_qrs = audit_slip_and_qr(
+                disp_bgr,
+                [dict(text=l.text, bbox=l.bbox, char_confidence=l.char_confidence) for l in page.lines],
+            )
 
     if pre_route is not None:
         page.timings["route"] = round(pre_route.elapsed_ms / 1000.0, 4)
@@ -838,13 +919,20 @@ def run_ocr(
     flag_index = build_flag_index(page)
     overlay_rgb = _draw_overlay(disp_bgr, page, decoded_qrs, flag_index=flag_index, show_blocks=show_blocks)
     banner_html, audit_html = _render_status_and_audit_html(
-        page, decoded_qrs, src_name, effective_preset_label, doc_cls=doc_cls, flag_index=flag_index, is_vlm=use_vlm,
+        page,
+        decoded_qrs,
+        src_name,
+        effective_preset_label,
+        doc_cls=doc_cls,
+        flag_index=flag_index,
+        is_vlm=actual_is_vlm,
+        hybrid_info=hybrid_info,
     )
     want_receipt_fmt = (
         not has_formal_table
         and (preset["reading_order"] == "rows" or (is_auto and doc_cls.use_receipt_formatter))
     )
-    if use_vlm:
+    if actual_is_vlm:
         if want_receipt_fmt:
             doc_preview_html, raw_text = render_vlm_receipt_html(page, flag_index)
         else:
@@ -862,6 +950,8 @@ def run_ocr(
         doc_preview_html = render_blocks_html(page, flag_index)
     out_dict = page.to_dict()
     out_dict["document_classification"] = doc_cls.to_dict()
+    if hybrid_info is not None:
+        out_dict["hybrid_routing"] = hybrid_info
     json_text = json.dumps(out_dict, ensure_ascii=False, indent=2)
     return overlay_rgb, banner_html, doc_preview_html, audit_html, raw_text, json_text
 
@@ -944,10 +1034,10 @@ CUSTOM_CSS = """
 .pk-engine-radio { background: transparent !important; border: none !important; padding: 0 !important; }
 .pk-engine-radio .wrap {
   display: grid !important;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)) !important;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)) !important;
   gap: 6px !important;
 }
-.pk-engine-radio label { justify-content: center; text-align: center; white-space: nowrap; }
+.pk-engine-radio label { justify-content: center; text-align: center; white-space: nowrap; padding-left: 8px !important; padding-right: 8px !important; }
 .pk-auto-hint {
   font-size: 0.76rem; color: var(--body-text-color-subdued);
   margin: -4px 2px 2px 2px; line-height: 1.4;
@@ -1026,6 +1116,17 @@ CUSTOM_CSS = """
   background: #e0f2fe; color: #075985; border: 1px solid #bae6fd;
 }
 .dark .pk-doc-pill { background: rgba(14, 165, 233, 0.16); color: #bae6fd; border-color: rgba(56, 189, 248, 0.35); }
+.pk-hyb-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 0.78rem;
+  border: 1px solid transparent;
+}
+.pk-hyb-cpu { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+.pk-hyb-vlm { background: #f3e8ff; color: #6b21a8; border-color: #d8b4fe; }
+.pk-hyb-fb { background: #fffbeb; color: #92400e; border-color: #fcd34d; }
+.dark .pk-hyb-cpu { background: rgba(16, 185, 129, 0.16); color: #a7f3d0; border-color: rgba(16, 185, 129, 0.38); }
+.dark .pk-hyb-vlm { background: rgba(168, 85, 247, 0.18); color: #e9d5ff; border-color: rgba(192, 132, 252, 0.42); }
+.dark .pk-hyb-fb { background: rgba(245, 158, 11, 0.16); color: #fde68a; border-color: rgba(245, 158, 11, 0.38); }
 .pk-doc-sig { color: var(--body-text-color-subdued); font-size: 0.78rem; }
 .pk-doc-mode { margin-left: auto; color: var(--body-text-color-subdued); font-size: 0.75rem; opacity: 0.85; }
 .pk-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem; color: var(--body-text-color-subdued); }
@@ -1301,6 +1402,7 @@ def build_demo() -> gr.Blocks:
 
         rec_choices = []
         if _has_vlm():
+            rec_choices.append(REC_MODEL_HYBRID)
             rec_choices.append(REC_MODEL_VLM)
         if _has_thermal_rec():
             rec_choices.append(REC_MODEL_THERMAL)
@@ -1342,11 +1444,12 @@ def build_demo() -> gr.Blocks:
                     container=False,
                     elem_classes=["pk-engine-radio"],
                 )
-                gr.HTML(
-                    '<div class="pk-auto-hint">'
-                    'โหมดอัตโนมัติทำงานอยู่: แยกสลิป / บัตร / ตาราง / หลายคอลัมน์เอง พร้อม Zero-Halu Audit'
-                    '</div>'
+                hint_txt = (
+                    "Hybrid Auto: อ่านด้วย CPU (~1 วิ) ก่อน → ส่งต่อ VLM อัตโนมัติเฉพาะหน้าที่เสี่ยงสูง พร้อมเทียบตัวเลขซ้ำ"
+                    if _has_vlm()
+                    else "โหมดอัตโนมัติทำงานอยู่: แยกสลิป / บัตร / ตาราง / หลายคอลัมน์เอง พร้อม Zero-Halu Audit"
                 )
+                gr.HTML(f'<div class="pk-auto-hint">{hint_txt}</div>')
 
                 gr.HTML('<div class="pk-section-label">ลองเอกสารตัวอย่าง</div>')
                 with gr.Row(elem_classes=["pk-sample-row"]):

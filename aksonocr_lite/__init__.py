@@ -8,7 +8,15 @@ from .highlight import (
     render_vlm_receipt_html,
 )
 from .pipeline import Config, Converter, config_from_kwargs
-from .router import DocumentClassification, PreRouteResult, classify_document_post, route_document_pre
+from .router import (
+    DocumentClassification,
+    EscalationDecision,
+    HybridPolicy,
+    PreRouteResult,
+    classify_document_post,
+    route_document_pre,
+    should_escalate_to_vlm,
+)
 from .schema import AuditSpan, Block, Line, LineAudit, Page
 from .vlm import VLMConfig, VLMConverter
 
@@ -30,8 +38,11 @@ __all__ = [
     "render_vlm_receipt_html",
     "PreRouteResult",
     "DocumentClassification",
+    "HybridPolicy",
+    "EscalationDecision",
     "route_document_pre",
     "classify_document_post",
+    "should_escalate_to_vlm",
     "__version__",
 ]
 

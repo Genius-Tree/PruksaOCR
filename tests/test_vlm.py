@@ -94,3 +94,35 @@ def test_vlm_converter_runs_zero_halu_table_math_and_cpu_cross_check():
     assert "table_math_mismatch" in kinds
     assert "vlm_cpu_numeric_mismatch" in kinds
     assert page.audit_summary["high_severity_issues"] >= 2
+
+
+def test_vlm_cpu_cross_check_ignores_low_conf_glare_cpu_and_substring_merges():
+    """Escalated Hybrid VLM should NOT raise false mismatch alarms against admitted low-conf CPU glare lines
+    or when VLM combines two adjacent dates onto a single line."""
+    img = np.full((800, 1000, 3), 250, dtype=np.uint8)
+    fake_vlm_json = (
+        "```json\n"
+        "[\n"
+        '  {"bbox": [50, 40, 950, 120], "category": "text", "text": "29 มี.ค. 2575 วันบัตรหมดอายุ 29 Mar. 2032"},\n'
+        '  {"bbox": [50, 160, 950, 240], "category": "text", "text": "31 Mar. 2023"}\n'
+        "]\n"
+        "```"
+    )
+    conv = VLMConverter(VLMConfig(rotate=False, audit=True, audit_glare=False, audit_slip_qr=False))
+    conv._call_vlm = lambda _img, prompt="": fake_vlm_json  # type: ignore[method-assign]
+
+    cpu_ref = schema.Page(
+        index=0, width=1000, height=800, rotation=0, dewarped=False, markdown="",
+        blocks=[], timings={},
+        lines=[
+            # Substring of VLM's combined line (NOT a contradiction)
+            schema.Line(text="29 มี.ค. 2575", confidence=0.98, char_confidence=0.98,
+                        bbox=[50.0, 40.0, 450.0, 120.0], poly=[[50, 40], [450, 40], [450, 120], [50, 120]]),
+            # Low-confidence glare-corrupted CPU line (CPU already doubted this line)
+            schema.Line(text="31 Mar. 2088", confidence=0.30, char_confidence=0.68,
+                        bbox=[50.0, 160.0, 450.0, 240.0], poly=[[50, 160], [450, 160], [450, 240], [50, 240]]),
+        ],
+    )
+    page = conv.convert_image(img, cpu_ref_page=cpu_ref)
+    kinds = {sp.kind for sp in page.audit_issues}
+    assert "vlm_cpu_numeric_mismatch" not in kinds

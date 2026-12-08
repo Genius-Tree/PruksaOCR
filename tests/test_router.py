@@ -9,12 +9,14 @@ import pytest
 
 from aksonocr_lite import schema
 from aksonocr_lite.router import (
+    HybridPolicy,
     PreRouteResult,
     classify_document_post,
     decide_layout_order_from_blocks,
     has_wired_table_grid,
     is_multicolumn_blocks,
     route_document_pre,
+    should_escalate_to_vlm,
 )
 
 SAMPLES_DIR = Path(__file__).resolve().parent.parent / "space" / "samples"
@@ -264,3 +266,72 @@ def test_classify_post_multicolumn_and_general_and_mobile_card():
 
     gen_page = _make_page(lines=[_ln("บันทึกข้อความ ส่วนราชการ", [60, 60, 500, 100])])
     assert classify_document_post(gen_page).doc_type == "general_doc"
+
+
+def test_hybrid_escalation_keeps_clean_pages_on_cpu():
+    # Clean invoice / slip / single-warning page with high median confidence stays on CPU
+    lines = [_ln(f"บรรทัด {i}", [40, 40 + i * 30, 500, 65 + i * 30]) for i in range(10)]
+    pg = _make_page(lines=lines)
+    pg.audit_summary = {
+        "total_lines": 10,
+        "flagged_lines": 1,
+        "review_rate_pct": 10.0,
+        "high_severity_issues": 1,
+        "issues_by_kind": {"low_num_margin": 1},
+    }
+    dec = should_escalate_to_vlm(pg)
+    assert dec.escalate is False
+    assert dec.reasons == []
+
+
+def test_hybrid_escalation_triggers_on_critical_glare_rate_conf_and_empty():
+    lines = [_ln(f"บรรทัด {i}", [40, 40 + i * 30, 500, 65 + i * 30]) for i in range(10)]
+
+    # 1. Critical contradiction (Mod-11 / table math / QR mismatch)
+    pg_crit = _make_page(lines=lines)
+    pg_crit.audit_summary = {
+        "total_lines": 10, "flagged_lines": 1, "review_rate_pct": 10.0,
+        "high_severity_issues": 1, "issues_by_kind": {"invalid_thai_id_checksum": 1},
+    }
+    assert should_escalate_to_vlm(pg_crit).escalate is True
+
+    # 2. Specular glare occlusion (>=2 hits)
+    pg_glare = _make_page(lines=lines)
+    pg_glare.audit_summary = {
+        "total_lines": 10, "flagged_lines": 2, "review_rate_pct": 20.0,
+        "high_severity_issues": 1, "issues_by_kind": {"glare_occlusion": 2},
+    }
+    assert should_escalate_to_vlm(pg_glare).escalate is True
+
+    # 3. Multiple high-severity issues (>=2)
+    pg_high = _make_page(lines=lines)
+    pg_high.audit_summary = {
+        "total_lines": 10, "flagged_lines": 2, "review_rate_pct": 20.0,
+        "high_severity_issues": 2, "issues_by_kind": {"low_num_margin": 2},
+    }
+    assert should_escalate_to_vlm(pg_high).escalate is True
+
+    # 4. High review rate (>=30% & >=4 lines)
+    pg_rate = _make_page(lines=lines)
+    pg_rate.audit_summary = {
+        "total_lines": 10, "flagged_lines": 4, "review_rate_pct": 40.0,
+        "high_severity_issues": 0, "issues_by_kind": {"low_char_conf": 4},
+    }
+    assert should_escalate_to_vlm(pg_rate).escalate is True
+
+    # 5. Low median character confidence (<0.94)
+    blur_lines = [
+        schema.Line(
+            text=f"เบลอ {i}", confidence=0.6, char_confidence=0.89,
+            bbox=[40, 40 + i * 30, 500, 65 + i * 30],
+            poly=[[40, 40], [500, 40], [500, 65], [40, 65]],
+        )
+        for i in range(6)
+    ]
+    pg_blur = _make_page(lines=blur_lines)
+    pg_blur.audit_summary = {"total_lines": 6, "flagged_lines": 1, "review_rate_pct": 16.7, "high_severity_issues": 0}
+    assert should_escalate_to_vlm(pg_blur).escalate is True
+
+    # 6. Near-empty CPU extraction on substantial page
+    pg_empty = _make_page(width=800, height=1000, lines=[_ln("x", [40, 40, 80, 70])])
+    assert should_escalate_to_vlm(pg_empty, HybridPolicy()).escalate is True
