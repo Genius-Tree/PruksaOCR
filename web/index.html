@@ -176,6 +176,10 @@
               <input id="opt-audit" type="checkbox" switch checked />
               <span>Zero-Halu Audit</span>
             </label>
+            <label class="switch-label" for="opt-mobile-enhance" title="เพิ่มความคมชัดและปรับคอนทราสต์สำหรับภาพถ่ายมือถือ/บัตรที่เบลอหรือมีเงา">
+              <input id="opt-mobile-enhance" type="checkbox" switch />
+              <span>ปรับภาพถ่ายมือถือ</span>
+            </label>
             <label class="switch-label" for="opt-rotate">
               <input id="opt-rotate" type="checkbox" switch checked />
               <span>หมุนหน้าอัตโนมัติ</span>
@@ -302,12 +306,15 @@
             <div role="tabpanel" id="panel-text" aria-labelledby="tab-text" tabindex="0">
               <div class="panel-inner">
                 <div id="timing-strip" class="timing-strip" hidden></div>
+                <div id="inline-audit-banner" class="inline-audit-banner" hidden></div>
                 <div class="text-toolbar" id="text-toolbar" hidden>
                   <div class="segmented" role="group" aria-label="รูปแบบข้อความ">
-                    <button type="button" id="mode-plain" class="seg-btn active">ข้อความเรียงแถว</button>
+                    <button type="button" id="mode-audit-text" class="seg-btn active">ไฮไลต์ Audit</button>
+                    <button type="button" id="mode-plain" class="seg-btn">ข้อความล้วน</button>
                     <button type="button" id="mode-md" class="seg-btn">Markdown</button>
                   </div>
                 </div>
+                <div id="output-annotated" class="output-annotated" hidden></div>
                 <pre id="output-text" class="output-pre"><span class="placeholder-note">ผลลัพธ์ภาษาไทยและตัวเลขจะแสดงที่นี่หลังประมวลผล...</span></pre>
               </div>
             </div>

@@ -15,6 +15,7 @@ export interface OcrOptions {
   autoRotate: boolean;
   lineFlip: LineFlipMode;
   audit: boolean;
+  mobileEnhance: boolean;
   backend: ExecutionBackend;
 }
 

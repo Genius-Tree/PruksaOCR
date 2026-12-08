@@ -13,7 +13,149 @@ const IMAGENET_MEAN: [number, number, number] = [0.485, 0.456, 0.406];
 const IMAGENET_STD: [number, number, number] = [0.229, 0.224, 0.225];
 
 /**
- * Resize RGBA image using bilinear interpolation (or area-like box averaging when downscaling > 2x).
+ * Catmull-Rom cubic kernel weight matching `cv2.INTER_CUBIC` (a = -0.5).
+ */
+function cubicWeight(t: number): number {
+  const x = Math.abs(t);
+  if (x <= 1) return (1.5 * x - 2.5) * x * x + 1;
+  if (x < 2) return ((-0.5 * x + 2.5) * x - 4) * x + 2;
+  return 0;
+}
+
+function clampByte(v: number): number {
+  return v <= 0 ? 0 : v >= 255 ? 255 : Math.round(v);
+}
+
+/**
+ * Sample RGBA image at fractional (sx, sy) with 4x4 Catmull-Rom bicubic interpolation
+ * and BORDER_REPLICATE edge clamping (matches `cv2.warpPerspective(..., INTER_CUBIC)`).
+ */
+function sampleBicubic(
+  sdata: Uint8ClampedArray,
+  sw: number,
+  sh: number,
+  sx: number,
+  sy: number,
+  dst: Uint8ClampedArray,
+  di: number,
+): void {
+  const ix = Math.floor(sx);
+  const iy = Math.floor(sy);
+  const fx = sx - ix;
+  const fy = sy - iy;
+
+  const wx0 = cubicWeight(fx + 1);
+  const wx1 = cubicWeight(fx);
+  const wx2 = cubicWeight(fx - 1);
+  const wx3 = cubicWeight(fx - 2);
+
+  let r = 0, g = 0, b = 0;
+  for (let m = -1; m <= 2; m++) {
+    const wy = cubicWeight(fy - m);
+    const cy = iy + m < 0 ? 0 : iy + m >= sh ? sh - 1 : iy + m;
+    const rowOff = cy * sw;
+
+    const x0 = ix - 1 < 0 ? 0 : ix - 1 >= sw ? sw - 1 : ix - 1;
+    const x1 = ix < 0 ? 0 : ix >= sw ? sw - 1 : ix;
+    const x2 = ix + 1 < 0 ? 0 : ix + 1 >= sw ? sw - 1 : ix + 1;
+    const x3 = ix + 2 < 0 ? 0 : ix + 2 >= sw ? sw - 1 : ix + 2;
+
+    const p0 = (rowOff + x0) * 4;
+    const p1 = (rowOff + x1) * 4;
+    const p2 = (rowOff + x2) * 4;
+    const p3 = (rowOff + x3) * 4;
+
+    r += wy * (sdata[p0] * wx0 + sdata[p1] * wx1 + sdata[p2] * wx2 + sdata[p3] * wx3);
+    g += wy * (sdata[p0 + 1] * wx0 + sdata[p1 + 1] * wx1 + sdata[p2 + 1] * wx2 + sdata[p3 + 1] * wx3);
+    b += wy * (sdata[p0 + 2] * wx0 + sdata[p1 + 2] * wx1 + sdata[p2 + 2] * wx2 + sdata[p3 + 2] * wx3);
+  }
+  dst[di] = clampByte(r);
+  dst[di + 1] = clampByte(g);
+  dst[di + 2] = clampByte(b);
+  dst[di + 3] = 255;
+}
+
+/**
+ * Chroma-preserving luminance enhancement (local contrast stretch + gentle unsharp mask)
+ * for blurry, shadowed, or low-contrast mobile phone photos of ID cards & receipts.
+ */
+export function enhanceMobilePhoto(src: RgbaImage): RgbaImage {
+  const { width: w, height: h, data: s } = src;
+  const n = w * h;
+  const lum = new Float32Array(n);
+  const hist = new Uint32Array(256);
+
+  for (let i = 0; i < n; i++) {
+    const p = i * 4;
+    const y = 0.299 * s[p] + 0.587 * s[p + 1] + 0.114 * s[p + 2];
+    lum[i] = y;
+    hist[Math.min(255, Math.max(0, Math.round(y)))]++;
+  }
+
+  // Robust 2nd-98th percentile luminance contrast stretch (avoids blowing out glare hotspots)
+  const loTarget = Math.floor(n * 0.02);
+  const hiTarget = Math.floor(n * 0.98);
+  let acc = 0, lo = 0, hi = 255;
+  for (let b = 0; b < 256; b++) {
+    acc += hist[b];
+    if (acc >= loTarget) {
+      lo = b;
+      break;
+    }
+  }
+  acc = 0;
+  for (let b = 0; b < 256; b++) {
+    acc += hist[b];
+    if (acc >= hiTarget) {
+      hi = b;
+      break;
+    }
+  }
+  const span = Math.max(40, hi - lo);
+  const stretch = span < 215;
+
+  // Separable 3-tap box blur for fast gentle unsharp mask on luminance (amount = 0.45)
+  const tmp = new Float32Array(n);
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      const xm = x > 0 ? x - 1 : 0;
+      const xp = x + 1 < w ? x + 1 : w - 1;
+      tmp[row + x] = 0.25 * lum[row + xm] + 0.5 * lum[row + x] + 0.25 * lum[row + xp];
+    }
+  }
+
+  const out = new Uint8ClampedArray(s.length);
+  const amount = 0.45;
+  for (let y = 0; y < h; y++) {
+    const ym = y > 0 ? y - 1 : 0;
+    const yp = y + 1 < h ? y + 1 : h - 1;
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      const idx = row + x;
+      const blur = 0.25 * tmp[ym * w + x] + 0.5 * tmp[idx] + 0.25 * tmp[yp * w + x];
+      const yOrig = lum[idx];
+      let yNew = yOrig + amount * (yOrig - blur);
+      if (stretch) {
+        yNew = ((yNew - lo) * 245) / span + 5;
+      }
+      yNew = yNew < 0 ? 0 : yNew > 255 ? 255 : yNew;
+
+      // Apply luminance ratio gently so blue/colored ink on Thai ID cards keeps crisp chroma
+      const delta = yNew - yOrig;
+      const p = idx * 4;
+      out[p] = clampByte(s[p] + delta);
+      out[p + 1] = clampByte(s[p + 1] + delta);
+      out[p + 2] = clampByte(s[p + 2] + delta);
+      out[p + 3] = 255;
+    }
+  }
+  return { data: out, width: w, height: h };
+}
+
+/**
+ * Resize RGBA image using area averaging (downscale >= 1.6x), Catmull-Rom bicubic (upscale),
+ * or bilinear interpolation — matching `cv2.INTER_AREA` / `cv2.INTER_CUBIC` in `rec.py`.
  */
 export function resizeRgba(src: RgbaImage, dstW: number, dstH: number): RgbaImage {
   const sw = src.width;
@@ -27,6 +169,18 @@ export function resizeRgba(src: RgbaImage, dstW: number, dstH: number): RgbaImag
   const sdata = src.data;
   const scaleX = sw / dw;
   const scaleY = sh / dh;
+
+  // Catmull-Rom bicubic when upscaling small text crops (keeps blurry Thai/Latin strokes crisp!)
+  if (scaleX < 0.98 || scaleY < 0.98) {
+    for (let y = 0; y < dh; y++) {
+      const sy = (y + 0.5) * scaleY - 0.5;
+      for (let x = 0; x < dw; x++) {
+        const sx = (x + 0.5) * scaleX - 0.5;
+        sampleBicubic(sdata, sw, sh, sx, sy, out, (y * dw + x) * 4);
+      }
+    }
+    return { data: out, width: dw, height: dh };
+  }
 
   // Area averaging for clean downscaling (preserves thin Thai diacritics & decimal dots)
   if (scaleX >= 1.6 || scaleY >= 1.6) {
@@ -310,34 +464,7 @@ export function cropQuad(img: RgbaImage, quad: [number, number][]): RgbaImage {
       const denom = H[6] * x + hy2;
       const sx = (H[0] * x + hy0) / denom;
       const sy = (H[3] * x + hy1) / denom;
-
-      // BORDER_REPLICATE clamping + bilinear sampling
-      const cx = Math.max(0, Math.min(sw - 1, sx));
-      const cy = Math.max(0, Math.min(sh - 1, sy));
-      const x0 = Math.floor(cx);
-      const y0 = Math.floor(cy);
-      const x1 = Math.min(sw - 1, x0 + 1);
-      const y1 = Math.min(sh - 1, y0 + 1);
-      const dx = cx - x0;
-      const dy = cy - y0;
-      const wx0 = 1 - dx;
-      const wy0 = 1 - dy;
-
-      const i00 = (y0 * sw + x0) * 4;
-      const i10 = (y0 * sw + x1) * 4;
-      const i01 = (y1 * sw + x0) * 4;
-      const i11 = (y1 * sw + x1) * 4;
-
-      const w00 = wx0 * wy0;
-      const w10 = dx * wy0;
-      const w01 = wx0 * dy;
-      const w11 = dx * dy;
-
-      const di = (y * w + x) * 4;
-      out[di] = Math.round(sdata[i00] * w00 + sdata[i10] * w10 + sdata[i01] * w01 + sdata[i11] * w11);
-      out[di + 1] = Math.round(sdata[i00 + 1] * w00 + sdata[i10 + 1] * w10 + sdata[i01 + 1] * w01 + sdata[i11 + 1] * w11);
-      out[di + 2] = Math.round(sdata[i00 + 2] * w00 + sdata[i10 + 2] * w10 + sdata[i01 + 2] * w01 + sdata[i11 + 2] * w11);
-      out[di + 3] = 255;
+      sampleBicubic(sdata, sw, sh, sx, sy, out, (y * w + x) * 4);
     }
   }
 

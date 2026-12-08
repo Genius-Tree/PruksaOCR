@@ -6,7 +6,7 @@ import {
   getModelCacheStatus,
   MODEL_SPECS,
 } from './modelCache';
-import { cropQuad, padSmallCrops, rotateRgba, type RgbaImage } from './image';
+import { cropQuad, enhanceMobilePhoto, padSmallCrops, rotateRgba, type RgbaImage } from './image';
 import { detectTextLines, type Quad } from './det';
 import { detectLineOrientations, detectPageOrientation } from './orient';
 import { recognizeLines } from './rec';
@@ -229,6 +229,12 @@ async function runOcrJob(
 
   let img = inputImg;
   let angle = 0;
+
+  if (options.mobileEnhance) {
+    post({ type: 'stage', jobId, stage: 'enhance', detail: 'ปรับแสงและความคมชัดภาพถ่ายมือถือ...' });
+    img = enhanceMobilePhoto(img);
+    tick('enhance_ms');
+  }
 
   if (options.autoRotate) {
     post({ type: 'stage', jobId, stage: 'rotate', detail: 'ตรวจทิศทางหน้าเอกสาร (0/90/180/270°)...' });
@@ -468,7 +474,7 @@ async function runOcrJob(
   }
 
   // Row-joined plain text for clean copy-paste (joins segments on the same visual row with spaces)
-  const plainText = buildReadableText(finalLines, options.readingOrder);
+  const plainText = buildReadableText(finalLines, options.readingOrder, img.width);
   const markdown = mdParts.length > 0 ? mdParts.join('\n\n') : plainText;
   tick('merge_ms');
 
@@ -611,10 +617,11 @@ async function runOcrJob(
 }
 
 /**
- * In 'rows' mode, join horizontally adjacent segments on the same visual row with `  `
- * so financial invoices & bank slips read cleanly line-by-line!
+ * In 'rows' mode, join horizontally adjacent segments on the same visual row with `  `,
+ * while keeping distant low-confidence background noise (e.g. portrait photo height ruler
+ * far across an ID card) separated with ` | ` instead of fusing directly onto Thai sentences.
  */
-function buildReadableText(lines: OcrLine[], mode: string): string {
+function buildReadableText(lines: OcrLine[], mode: string, pageWidth: number): string {
   if (lines.length === 0) return '';
   if (mode !== 'rows') {
     return lines.map((l) => l.text).join('\n');
@@ -622,6 +629,16 @@ function buildReadableText(lines: OcrLine[], mode: string): string {
   const ordered = rowMajorGeneric(lines, (l) => l.bbox, 0.35);
   const outRows: string[] = [];
   let curRow: OcrLine[] = [ordered[0]];
+
+  const formatRow = (row: OcrLine[]): string => {
+    let acc = row[0].text;
+    for (let k = 1; k < row.length; k++) {
+      const gap = row[k].bbox[0] - row[k - 1].bbox[2];
+      const sep = gap > Math.max(80, pageWidth * 0.12) ? '   |   ' : '  ';
+      acc += sep + row[k].text;
+    }
+    return acc;
+  };
 
   for (let i = 1; i < ordered.length; i++) {
     const prev = curRow[curRow.length - 1];
@@ -633,11 +650,11 @@ function buildReadableText(lines: OcrLine[], mode: string): string {
     if (sameRow) {
       curRow.push(cur);
     } else {
-      outRows.push(curRow.map((l) => l.text).join('  '));
+      outRows.push(formatRow(curRow));
       curRow = [cur];
     }
   }
-  outRows.push(curRow.map((l) => l.text).join('  '));
+  outRows.push(formatRow(curRow));
   return outRows.join('\n');
 }
 

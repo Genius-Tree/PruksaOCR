@@ -941,6 +941,103 @@ progress {
   color: var(--muted);
 }
 
+.inline-audit-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.83rem;
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.inline-audit-banner.banner-ok {
+  border-color: color-mix(in srgb, var(--brand) 35%, transparent);
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+}
+
+.output-annotated {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  min-block-size: 320px;
+}
+
+.ann-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.ann-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 0.93rem;
+  line-height: 1.5;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: start;
+}
+
+.ann-seg:hover,
+.ann-seg.selected {
+  background: color-mix(in srgb, var(--brand-soft) 65%, var(--surface));
+  border-color: var(--brand);
+}
+
+.ann-seg.risk-med {
+  background: color-mix(in srgb, var(--warn-soft) 80%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+}
+
+.ann-seg.risk-high {
+  background: color-mix(in srgb, var(--danger-soft) 82%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+}
+
+.ann-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+}
+
+.ann-tag.med {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.ann-tag.high {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.ann-sep {
+  color: var(--muted);
+  font-size: 0.8rem;
+  user-select: none;
+}
+
 /* Audit KPIs & Cards */
 .kpi-grid {
   display: grid;
