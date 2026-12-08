@@ -1148,29 +1148,22 @@ CUSTOM_CSS = """
   background: rgba(239, 68, 68, 0.25); color: #fecaca; border-color: rgba(239, 68, 68, 0.6);
 }
 
-/* Native Top-Layer Popover detail card (accessible, light-dismiss, never clipped by overflow) */
+/* Native Top-Layer Popover detail card (clean floating inspector, light-dismiss, works identically on all browsers) */
 .pk-tip[popover] {
   user-select: none; -webkit-user-select: none;
-  max-width: min(360px, 90vw);
-  padding: 12px 14px; border-radius: 11px;
+  position: fixed;
+  inset: auto 0 20px 0;
+  margin: 0 auto;
+  width: min(400px, calc(100vw - 32px));
+  padding: 13px 15px; border-radius: 12px;
   background: var(--block-background-fill);
   color: var(--body-text-color);
   border: 1px solid var(--border-color-primary);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
-  font-size: 0.82rem; line-height: 1.5; text-align: left;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.36);
+  font-size: 0.83rem; line-height: 1.5; text-align: left;
 }
 .pk-tip.pk-tip-high[popover] { border-left: 4px solid #ef4444; }
 .pk-tip.pk-tip-med[popover] { border-left: 4px solid #f59e0b; }
-@supports (anchor-scope: all) and (position-area: block-start) {
-  .pk-hl { anchor-scope: --pk-flag; }
-  .pk-hl-tag { anchor-name: --pk-flag; }
-  .pk-tip[popover] {
-    position-anchor: --pk-flag;
-    inset: auto; margin: 6px 0;
-    position-area: block-start;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
-  }
-}
 .pk-tip-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
 .pk-tip-risk { font-family: ui-monospace, monospace; font-size: 0.72rem; color: var(--body-text-color-subdued); }
 .pk-tip-kinds { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
