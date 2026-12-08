@@ -335,3 +335,17 @@ def test_hybrid_escalation_triggers_on_critical_glare_rate_conf_and_empty():
     # 6. Near-empty CPU extraction on substantial page
     pg_empty = _make_page(width=800, height=1000, lines=[_ln("x", [40, 40, 80, 70])])
     assert should_escalate_to_vlm(pg_empty, HybridPolicy()).escalate is True
+
+    # 7. Newly covered critical kinds (QR CRC invalid, VAT mismatch, invalid PromptPay ID)
+    for k in ("qr_crc_invalid", "table_vat_mismatch", "invalid_promptpay_id"):
+        pg_k = _make_page(lines=lines)
+        pg_k.audit_summary = {"total_lines": 10, "flagged_lines": 1, "review_rate_pct": 10.0, "high_severity_issues": 1, "issues_by_kind": {k: 1}}
+        assert should_escalate_to_vlm(pg_k).escalate is True
+
+
+def test_classify_post_promptpay_payment_standard_name():
+    page = _make_page(lines=[_ln("ชำระเงินสำเร็จ", [100, 50, 400, 90]), _ln("จำนวนเงิน 500.00 บาท", [100, 120, 420, 160])])
+    pp_qr = [{"parsed": {"standard": "promptpay_payment", "crc_valid": True, "amount": 500.0}}]
+    cls = classify_document_post(page, decoded_qrs=pp_qr)
+    assert cls.doc_type == "bank_slip"
+    assert "PromptPay QR" in cls.signals

@@ -363,7 +363,10 @@ def route_document_pre(img_bgr: np.ndarray, *, check_qr: bool = True) -> PreRout
     is_narrow_mobile = aspect_wh <= 0.60
 
     # PromptPay QR without a formal wired table grid -> slip / payment screen (leaves A4 QR invoices alone)
-    has_promptpay = any((q.get("parsed") or {}).get("standard") == "promptpay" for q in qrs)
+    has_promptpay = any(
+        (q.get("parsed") or {}).get("standard") in ("promptpay", "promptpay_payment")
+        for q in qrs
+    )
     if has_promptpay and not has_grid and (is_camera_surround or is_narrow_mobile or aspect_wh <= 0.85):
         return PreRouteResult(
             preset_key="slip_receipt",
@@ -522,7 +525,10 @@ def classify_document_post(
 
     # 2. Thai Bank Transfer Slip
     bot_qr = next((q for q in qrs if (q.get("parsed") or {}).get("standard") == "bot_slip_verify"), None)
-    pp_qr = next((q for q in qrs if (q.get("parsed") or {}).get("standard") == "promptpay"), None)
+    pp_qr = next(
+        (q for q in qrs if (q.get("parsed") or {}).get("standard") in ("promptpay", "promptpay_payment")),
+        None,
+    )
     slip_hits = [k for k in _SLIP_MARKERS if k in low]
     has_masked_acct = bool(_MASKED_ACCT_RE.search(full_text))
     if bot_qr is not None:
@@ -591,11 +597,17 @@ def classify_document_post(
 
 _CRITICAL_ESCALATION_KINDS: tuple[str, ...] = (
     "invalid_thai_id_checksum",
+    "invalid_promptpay_id",
+    "qr_crc_invalid",
     "table_math_mismatch",
     "table_row_sum_mismatch",
     "table_row_math_mismatch",
     "table_cell_math_triangulated",
+    "table_vat_mismatch",
+    "table_pct_mismatch",
     "slip_qr_ref_mismatch",
+    "slip_qr_bank_mismatch",
+    "slip_qr_date_mismatch",
     "qr_amount_mismatch",
     "qr_id_mismatch",
     "slip_amount_fee_mismatch",

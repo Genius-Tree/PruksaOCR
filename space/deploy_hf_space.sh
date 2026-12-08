@@ -38,7 +38,7 @@ api.upload_folder(
     folder_path=str(space_dir),
     repo_id=repo_id,
     repo_type="space",
-    ignore_patterns=["*.sh", "__pycache__/**", ".DS_Store"],
+    ignore_patterns=["*.sh", ".env*", "__pycache__/**", ".DS_Store"],
     commit_message="Deploy PruksaOCR Python CPU ONNX Gradio Space",
 )
 

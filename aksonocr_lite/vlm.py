@@ -257,14 +257,17 @@ class VLMConverter:
             with urllib.request.urlopen(req, timeout=self.cfg.timeout) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
-            err_txt = e.read().decode("utf-8", errors="ignore")[:300]
-            raise RuntimeError(f"VLM server HTTP {e.code} at {url}: {err_txt}") from e
+            raise RuntimeError(f"VLM server returned HTTP {e.code}") from e
         except urllib.error.URLError as e:
-            raise RuntimeError(f"Cannot reach VLM server at {url}: {e.reason}") from e
+            raise RuntimeError(f"Cannot reach VLM server ({type(e.reason).__name__})") from e
+        except (TimeoutError, OSError, json.JSONDecodeError, ValueError) as e:
+            raise RuntimeError(f"VLM server communication failed ({type(e).__name__})") from e
 
+        if not isinstance(body, dict):
+            raise RuntimeError("VLM server returned malformed response")
         choices = body.get("choices") or []
         if not choices:
-            raise RuntimeError(f"VLM server returned no choices: {str(body)[:200]}")
+            raise RuntimeError("VLM server returned no choices")
         msg = choices[0].get("message", {})
         return str(msg.get("content") or "")
 
@@ -426,10 +429,31 @@ class VLMConverter:
 
             # Layer 5 (Optional): Cross-check VLM numeric lines against confident pure-vision CPU OCR!
             if cpu_ref_page is not None and cpu_ref_page.width == w and cpu_ref_page.height == h:
+                _num_tok_re = re.compile(r"[0-9๐-๙](?:[0-9๐-๙,./-]|\s+(?=[0-9๐-๙]))*")
+
+                def _num_tokens(txt: str) -> set[str]:
+                    return {
+                        strict_num_stream(m.group(0))
+                        for m in _num_tok_re.finditer(txt or "")
+                        if len(strict_num_stream(m.group(0))) >= 4
+                    }
+
+                # Exclude CPU lines flagged as high-severity or glare-occluded in EITHER cl.audit OR page.audit_issues
+                bad_cpu_lids = {
+                    sp.line_id for sp in (cpu_ref_page.audit_issues or [])
+                    if sp.line_id is not None and (sp.severity == "high" or sp.kind == "glare_occlusion")
+                }
                 confident_cpu_lines = [
-                    cl for cl in cpu_ref_page.lines
-                    if (cl.char_confidence == 0.0 or cl.char_confidence >= 0.85)
-                    and not (cl.audit and any(s.severity == "high" for s in cl.audit.spans))
+                    cl for ci, cl in enumerate(cpu_ref_page.lines)
+                    if ci not in bad_cpu_lids
+                    and (cl.char_confidence == 0.0 or cl.char_confidence >= 0.85)
+                    and not (
+                        cl.audit
+                        and (
+                            any(s.severity == "high" for s in cl.audit.spans)
+                            or "glare_occlusion" in (cl.audit.reasons or [])
+                        )
+                    )
                 ]
                 cpu_nums = {
                     strict_num_stream(l.text)
@@ -439,7 +463,7 @@ class VLMConverter:
                 for ld in line_dicts:
                     v_num = strict_num_stream(ld["text"])
                     if len(v_num) >= 4 and v_num not in cpu_nums:
-                        # Check whether a spatially overlapping confident CPU line exists with different digits
+                        v_toks = _num_tokens(ld["text"])
                         lx1, ly1, lx2, ly2 = ld["bbox"]
                         for cl in confident_cpu_lines:
                             cx1, cy1, cx2, cy2 = cl.bbox
@@ -447,12 +471,10 @@ class VLMConverter:
                             iy = max(0.0, min(ly2, cy2) - max(ly1, cy1))
                             if ix > 0 and iy > 0:
                                 c_num = strict_num_stream(cl.text)
-                                if (
-                                    len(c_num) >= 4
-                                    and c_num != v_num
-                                    and c_num not in v_num
-                                    and v_num not in c_num
-                                ):
+                                c_toks = _num_tokens(cl.text)
+                                # Allow merged multi-date lines ONLY when every discrete >=4-char numeric token matches verbatim
+                                merged_match = bool(c_toks and v_toks and (c_toks <= v_toks or v_toks <= c_toks))
+                                if len(c_num) >= 4 and c_num != v_num and not merged_match:
                                     audit_issues.append(schema.AuditSpan(
                                         kind="vlm_cpu_numeric_mismatch",
                                         severity="high",

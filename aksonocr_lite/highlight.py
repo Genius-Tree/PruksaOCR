@@ -4,7 +4,7 @@
   - `build_flag_index(page)` assigns consistent visual reading-order numbers (`#1, #2, #3...`) shared
     across the Image Overlay (`กรอบพิกัด`), inline highlighted text/tables (`ข้อความ & ตาราง`), and
     the detailed Audit tab (`Audit`).
-  - Highlighted spans render semantic `<mark>` text with an adjacent `user-select: none` `#N ▲/◆`
+  - Highlighted spans render `<span class="pk-hl-txt">` text with an adjacent `user-select: none` `#N ▲/◆`
     toggletip button (`popover="auto"` + `popovertarget`) so users can:
       1. Drag-select and copy clean text without copying indicator symbols or tooltip content.
       2. Click/tap `#N` (or hover `<mark>` for quick summary) to inspect reasons, CTC candidates,
@@ -99,12 +99,21 @@ def _is_high_audit(aud: schema.LineAudit | None, spans: list[schema.AuditSpan]) 
 def build_flag_index(page: schema.Page) -> FlagIndex:
     """Build deterministic reading-order `#1, #2, ...` flag markers from `page.lines` & `page.audit_issues`."""
     line_to_block = {lid: b.id for b in page.blocks for lid in b.line_ids}
+    # Exclude lines belonging exclusively to muted empty-text picture blocks (consistent with audit_summary)
+    active_lids = {lid for b in page.blocks if (b.html or (b.text or "").strip()) for lid in b.line_ids}
+    muted_lids = {
+        lid for b in page.blocks
+        if not b.html and not (b.text or "").strip()
+        for lid in b.line_ids
+        if lid not in active_lids
+    }
     spans_by_lid: dict[int, list[schema.AuditSpan]] = {}
     orphan_spans: list[schema.AuditSpan] = []
 
     for sp in page.audit_issues:
         if sp.line_id is not None and 0 <= sp.line_id < len(page.lines):
-            spans_by_lid.setdefault(sp.line_id, []).append(sp)
+            if sp.line_id not in muted_lids:
+                spans_by_lid.setdefault(sp.line_id, []).append(sp)
         else:
             orphan_spans.append(sp)
 
@@ -112,6 +121,8 @@ def build_flag_index(page: schema.Page) -> FlagIndex:
     seen_lids: set[int] = set()
 
     for lid, ln in enumerate(page.lines):
+        if lid in muted_lids:
+            continue
         aud = ln.audit
         extra_sp = spans_by_lid.get(lid, [])
         if not ((aud and aud.needs_review) or extra_sp):
@@ -241,6 +252,7 @@ def render_highlighted_span(text: str, entry: FlagEntry, tip_ids: _TipIdGen) -> 
         else ""
     )
 
+    kinds_html = f'<div class="pk-tip-kinds">{reason_tags}</div>' if reason_tags else ""
     return (
         f'<span class="pk-hl pk-hl-{sev_cls}">'
         f'<span class="pk-hl-txt" title="{title_attr}">{html.escape(text)}</span>'
@@ -251,7 +263,7 @@ def render_highlighted_span(text: str, entry: FlagEntry, tip_ids: _TipIdGen) -> 
         f'<span class="pk-badge {sev_badge}">#{entry.num} • {sev_th}</span>'
         f'<span class="pk-tip-risk">risk {entry.risk_score:.2f}</span>'
         f'</div>'
-        f'{f"<div class=\"pk-tip-kinds\">{reason_tags}</div>" if reason_tags else ""}'
+        f'{kinds_html}'
         f'{msgs_html}{cands_html}{fix_html}'
         f'</div>'
         f'</span>'
@@ -494,6 +506,14 @@ def render_receipt_rows_html(
         raw_blocks.append(row_plain[i])
         i += 1
 
+    # Surface page/QR-level orphan spans (line_id=None) so every #N on image/Audit is visible here too
+    if flag_index.line_less:
+        notes = [
+            render_highlighted_span(e.messages[0] if e.messages else e.text or "จุดตรวจทาน", e, tip_ids)
+            for e in flag_index.line_less
+        ]
+        html_blocks.append(f'<div class="pk-tbl-notes">{" ".join(notes)}</div>')
+
     bar = render_flag_summary_strip(flag_index)
     out_html = f'{bar}<div class="pk-doc-view">{"".join(html_blocks)}</div>'
     return out_html, "\n".join(raw_blocks)
@@ -505,21 +525,32 @@ def render_vlm_receipt_html(page: schema.Page, flag_index: FlagIndex) -> tuple[s
     if not lines_txt:
         return '<div class="pk-empty-doc">(ไม่พบข้อความในหน้านี้)</div>', ""
 
-    # Match each markdown line back to its corresponding FlagEntry in sequential reading order
+    # Two-pass sequential matching: exact line matches first, then bounded token/containment matches
     used_nums: set[int] = set()
-    line_flags: list[FlagEntry | None] = []
-    for txt in lines_txt:
-        norm = _norm_match(txt)
-        matched = None
+    line_flags: list[FlagEntry | None] = [None] * len(lines_txt)
+    norms = [_norm_match(t) for t in lines_txt]
+
+    for idx, norm in enumerate(norms):
         for e in flag_index.entries:
-            if e.num in used_nums or not e.text:
+            if e.num in used_nums or e.line_id is None or not e.text:
                 continue
-            en = _norm_match(e.text)
-            if en == norm or (len(en) >= 3 and en in norm):
-                matched = e
+            if _norm_match(e.text) == norm:
+                line_flags[idx] = e
                 used_nums.add(e.num)
                 break
-        line_flags.append(matched)
+
+    for idx, norm in enumerate(norms):
+        if line_flags[idx] is not None:
+            continue
+        toks = set(norm.split())
+        for e in flag_index.entries:
+            if e.num in used_nums or e.line_id is None or not e.text:
+                continue
+            en = _norm_match(e.text)
+            if (len(en) >= 6 and en in norm) or (len(en) >= 4 and en in toks):
+                line_flags[idx] = e
+                used_nums.add(e.num)
+                break
 
     tip_ids = _TipIdGen()
     parsed = [_VLM_RECEIPT_ITEM_RE.match(ln) for ln in lines_txt]
@@ -574,6 +605,14 @@ def render_vlm_receipt_html(page: schema.Page, flag_index: FlagIndex) -> tuple[s
             html_blocks.append(f'<div class="pk-line">{inner}</div>')
         raw_blocks.append(ln)
         i += 1
+
+    leftover = [e for e in flag_index.entries if e.num not in used_nums]
+    if leftover:
+        notes = [
+            render_highlighted_span(e.messages[0] if e.messages else e.text or "จุดตรวจทาน", e, tip_ids)
+            for e in leftover
+        ]
+        html_blocks.append(f'<div class="pk-tbl-notes">{" ".join(notes)}</div>')
 
     bar = render_flag_summary_strip(flag_index)
     return f'{bar}<div class="pk-doc-view">{"".join(html_blocks)}</div>', "\n".join(raw_blocks)
