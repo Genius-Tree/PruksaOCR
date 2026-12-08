@@ -64,6 +64,7 @@ class Config:
     layout_threshold: float = 0.1
     line_flip: bool | str = True         # True: always read 180 deg too; False: upright only; "auto": only uncertain lines
     rec_budget: int = 3_000_000          # recognizer batch size in pixels
+    rec_model_path: str | None = None    # optional local drop-in ONNX weights (e.g. thermal-tuned rec.onnx)
     timings: bool = True
     reading_order: str = "layout"        # layout | rows | xycut.
                                          # layout: PP-DocLayoutV4 D2RO (or V3 + column-aware row-major fill_missing_order).
@@ -102,7 +103,12 @@ class Converter:
         self.det = TextDetector(c.device, limit_side_len=c.det_limit_side_len, thresh=c.det_thresh,
                                 box_thresh=c.det_box_thresh, unclip_ratio=c.det_unclip_ratio)
         self.line_ori = LineOrientation(c.small_device)
-        self.rec = Recognizer(c.small_device, budget=c.rec_budget, flip=c.line_flip)
+        self.rec = Recognizer(
+            c.small_device,
+            budget=c.rec_budget,
+            flip=c.line_flip,
+            model_name=c.rec_model_path or "rec.onnx",
+        )
         if c.audit or c.verifier:
             self.rec.analyzer = CTCAnalyzer(self.rec.chars, risk_threshold=c.audit_threshold)
         if c.lm_path:

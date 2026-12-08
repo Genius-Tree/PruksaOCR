@@ -34,11 +34,15 @@ from aksonocr_lite import Config, Converter
 from aksonocr_lite.audit import OpenThai22Verifier
 from aksonocr_lite.inputs import load_pages
 from aksonocr_lite.lm import CharLM, Rescorer, default_latin_document_words, load_words
+from aksonocr_lite.models import session as ort_session
 from aksonocr_lite.orient import rotate
 from aksonocr_lite.pipeline import _sort_lines_rows_only
 from aksonocr_lite.slip_audit import audit_slip_and_qr
 
 SAMPLES_DIR = Path(__file__).resolve().parent / "samples"
+THERMAL_REC_PATH = os.getenv("PRUKSAOCR_THERMAL_REC", "/cache/rec_thermal.onnx")
+REC_MODEL_THERMAL = "🔥 Thermal-Tuned rec.onnx (ข้อ 1: ปรับจูนฟอนต์สลิป/POS 4.5MB)"
+REC_MODEL_STOCK = "📦 Stock rec.onnx (AksonOCR-Lite เดิม 4.5MB)"
 
 PRESETS = {
     "เอกสารทั่วไป / หลายคอลัมน์ (PP-DocLayoutV4 D²RO)": dict(
@@ -59,8 +63,21 @@ _LOCK = threading.Lock()
 _CONVERTER: Converter | None = None
 _BASE_TATR = None
 _BASE_PAGE_ORI = None
+_STOCK_REC_SESS = None
+_THERMAL_REC_SESS = None
 _DUAL_VERIFIER: OpenThai22Verifier | None = None
 _THAI_RESCORER: Rescorer | None = None
+
+
+def _has_thermal_rec() -> bool:
+    return bool(THERMAL_REC_PATH) and Path(THERMAL_REC_PATH).is_file()
+
+
+def get_thermal_rec_session():
+    global _THERMAL_REC_SESS
+    if _THERMAL_REC_SESS is None and _has_thermal_rec():
+        _THERMAL_REC_SESS = ort_session(THERMAL_REC_PATH, "cpu")
+    return _THERMAL_REC_SESS
 
 
 def get_thai_rescorer(chars: list[str]) -> Rescorer | None:
@@ -111,6 +128,8 @@ def get_converter() -> Converter:
         _CONVERTER = Converter(cfg)
         _BASE_TATR = _CONVERTER.tatr
         _BASE_PAGE_ORI = _CONVERTER.page_ori
+        global _STOCK_REC_SESS
+        _STOCK_REC_SESS = _CONVERTER.rec.sess
     return _CONVERTER
 
 
@@ -454,6 +473,7 @@ def run_ocr(
     pdf_file: str | None,
     pdf_page_num: int,
     preset_name: str,
+    rec_model_choice: str,
     enable_audit: bool,
     enable_rotate: bool,
     enable_thai_lm: bool,
@@ -465,6 +485,11 @@ def run_ocr(
 
     with _LOCK:
         conv = get_converter()
+        # Switch 4.5MB recognizer ONNX weights seamlessly for live A/B testing (Track 1)
+        if rec_model_choice == REC_MODEL_THERMAL and _has_thermal_rec():
+            conv.rec.sess = get_thermal_rec_session()
+        else:
+            conv.rec.sess = _STOCK_REC_SESS
         conv.cfg.reading_order = preset["reading_order"]
         conv.cfg.tables = preset["tables"]
         conv.cfg.table_cell_recovery = preset["cell_recovery"]
@@ -637,13 +662,20 @@ def build_demo() -> gr.Blocks:
                     label="เลือกโหมดให้เหมาะกับประเภทเอกสาร",
                 )
 
+                rec_choices = [REC_MODEL_THERMAL, REC_MODEL_STOCK] if _has_thermal_rec() else [REC_MODEL_STOCK]
+                rec_model_in = gr.Radio(
+                    choices=rec_choices,
+                    value=rec_choices[0],
+                    label="เลือกโมเดล Recognizer (เทียบ A/B ข้อ 1 ได้ทันที)",
+                )
+
                 with gr.Row():
                     audit_in = gr.Checkbox(value=True, label="Zero-Halu Audit (5 Layers)")
                     rotate_in = gr.Checkbox(value=True, label="หมุนหน้าอัตโนมัติ (0/90/180/270°)")
                 with gr.Row():
                     thai_lm_in = gr.Checkbox(
                         value=True,
-                        label="แก้คำไทย/อังกฤษด้วยพจนานุกรมจาก CTC Top-K (ไม่แตะตัวเลข)",
+                        label="ข้อ 2: แก้คำไทย/อังกฤษจาก CTC Top-K (ไม่แตะตัวเลข)",
                     )
                     blocks_in = gr.Checkbox(value=False, label="แสดงกรอบลำดับ Layout (#1, #2...)")
                 with gr.Row():
@@ -661,6 +693,7 @@ def build_demo() -> gr.Blocks:
                         None,
                         1,
                         "งบประมาณ / ตารางบัญชี (Rows + Wired Table + 2D Math)",
+                        rec_choices[0],
                         True,
                         True,
                         True,
@@ -672,6 +705,7 @@ def build_demo() -> gr.Blocks:
                         None,
                         1,
                         "สลิปโอนเงิน / ใบเสร็จ (Rows + BOT Mini-QR CRC16)",
+                        rec_choices[0],
                         True,
                         True,
                         True,
@@ -683,6 +717,7 @@ def build_demo() -> gr.Blocks:
                         None,
                         1,
                         "เอกสารทั่วไป / หลายคอลัมน์ (PP-DocLayoutV4 D²RO)",
+                        rec_choices[0],
                         True,
                         True,
                         True,
@@ -692,7 +727,7 @@ def build_demo() -> gr.Blocks:
                 ]
                 gr.Examples(
                     examples=examples_data,
-                    inputs=[img_in, pdf_in, pdf_page, preset_in, audit_in, rotate_in, thai_lm_in, dual_in, blocks_in],
+                    inputs=[img_in, pdf_in, pdf_page, preset_in, rec_model_in, audit_in, rotate_in, thai_lm_in, dual_in, blocks_in],
                     label="ลองกดทดสอบทันที (เอกสารสังเคราะห์ ไม่มีข้อมูลส่วนบุคคล)",
                     cache_examples=False,
                 )
@@ -717,7 +752,7 @@ def build_demo() -> gr.Blocks:
 
         run_btn.click(
             fn=run_ocr,
-            inputs=[img_in, pdf_in, pdf_page, preset_in, audit_in, rotate_in, thai_lm_in, dual_in, blocks_in],
+            inputs=[img_in, pdf_in, pdf_page, preset_in, rec_model_in, audit_in, rotate_in, thai_lm_in, dual_in, blocks_in],
             outputs=[overlay_out, banner_out, md_preview_out, audit_out, raw_md_out, json_out],
         )
 
@@ -741,6 +776,7 @@ if __name__ == "__main__":
             with _LOCK:
                 conv = get_converter()
                 get_thai_rescorer(conv.rec.chars)
+                get_thermal_rec_session()
 
         threading.Thread(target=_prewarm, daemon=True).start()
     launch_sig = inspect.signature(demo.launch).parameters

@@ -35,8 +35,8 @@ class Recognizer:
 
     def __init__(self, device: str = "auto", budget: int = 3_000_000, flip: bool | str = True,
                  flip_margin: float = 0.05, bucket: int | None = None, rescorer=None, analyzer=None,
-                 flip_auto_cconf: float = 0.92, flip_auto_min: float = 0.72):
-        self.sess = session("rec.onnx", device)
+                 flip_auto_cconf: float = 0.92, flip_auto_min: float = 0.72, model_name: str = "rec.onnx"):
+        self.sess = session(model_name, device)
         self.input = self.sess.get_inputs()[0].name
         self.chars = json.load(open(model_path("rec_charset.json"), encoding="utf-8"))["chars"]
         self.gpu = self.sess.get_providers()[0] != "CPUExecutionProvider"

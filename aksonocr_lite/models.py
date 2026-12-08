@@ -42,6 +42,18 @@ MODEL_FILES = {
 
 
 def model_path(name: str) -> str:
+    if name == "rec.onnx":
+        rec_override = os.getenv("PRUKSAOCR_REC_ONNX")
+        if rec_override:
+            p = Path(rec_override)
+            if not p.exists():
+                raise FileNotFoundError(f"{p} not found (PRUKSAOCR_REC_ONNX={rec_override})")
+            return str(p)
+    if os.path.isabs(name) or Path(name).is_file():
+        p = Path(name)
+        if not p.exists():
+            raise FileNotFoundError(f"{p} not found")
+        return str(p)
     local = os.getenv("AKSONOCR_WEIGHTS")
     if local:
         p = Path(local) / name
