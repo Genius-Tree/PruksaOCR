@@ -1,64 +1,116 @@
-# Pruksa-OCR
+<h1 align="center">🌿 Pruksa-OCR</h1>
 
-**Verifiable, Zero-Hallucination Thai Document OCR on CPU ONNX** — built by [Genius-Tree](https://github.com/Genius-Tree) on top of the Apache-2.0 [AksonOCR-Lite](https://github.com/Remtir/AksonOCR-Lite) engine.
+<p align="center">
+  <strong>Verifiable, Zero-Hallucination Thai Document OCR on CPU ONNX</strong><br/>
+  <sub>Built by <a href="https://github.com/Genius-Tree">Genius-Tree</a> on top of <a href="https://github.com/Remtir/AksonOCR-Lite">AksonOCR-Lite</a> (Apache-2.0)</sub>
+</p>
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square)](pyproject.toml)
-[![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-CPU%20%7C%20GPU-005CED?style=flat-square)](pyproject.toml)
-[![OpenThaiOCR-Bench-v1](https://img.shields.io/badge/OpenThaiOCR--Bench--v1-87.45%25%20(%2311%2F37)-2ea44f?style=flat-square)](docs/phase5b-layout-v4-and-leaderboard-report.md)
+<p align="center">
+  <a href="https://github.com/Genius-Tree/pruksa-ocr/actions/workflows/ci.yml"><img src="https://github.com/Genius-Tree/pruksa-ocr/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="Apache-2.0"></a>
+  <a href="BENCHMARKS.md"><img src="https://img.shields.io/badge/OpenThaiOCR--Bench--v1-87.45%25%20(%2311%2F37)-059669?style=flat-square" alt="87.45% #11/37"></a>
+  <a href="BENCHMARKS.md"><img src="https://img.shields.io/badge/CPU%20%2F%20System%20OCR-%231%20(+4.35pp%20vs%20OneOCR)-059669?style=flat-square" alt="#1 CPU OCR"></a>
+  <a href="BENCHMARKS.md"><img src="https://img.shields.io/badge/Budget%20PDFs-%231%20(78.31%25)-059669?style=flat-square" alt="#1 Budget PDFs"></a>
+  <img src="https://img.shields.io/badge/speed-1.24%20s%2Fpage%20CPU-374151?style=flat-square" alt="1.24 s/page CPU">
+  <img src="https://img.shields.io/badge/API%20cost-%240%20offline-374151?style=flat-square" alt="$0 offline">
+</p>
 
-Pruksa-OCR extends AksonOCR-Lite for **high-stakes Thai production documents** (scanned government/financial PDFs, multi-column reports, photographed Thai National ID cards, and Thai mobile bank transfer slips) while staying **100% Commercial-Open (Apache-2.0 / MIT)**, **CPU-only (~1.24 s/page, `$0` API)**, and **Zero-Hallucination** (grounded to pixel bounding boxes with localized error detection).
-
----
-
-## Highlights
-
-- **#1 CPU/System OCR on [`iapp/OpenThaiOCR-Bench-v1`](https://huggingface.co/datasets/iapp/OpenThaiOCR-Bench-v1) (`415` real Thai pages, `ocrbench_score.py` vs 36 official models):**
-  - **`87.45%` overall (#11 / 37)** at **`1.24 s/page` on CPU** — statistically beating `OneOCR` (`+4.35 pp`), `dots.mocr` (`+4.30 pp`), `Gemini 2.5 Flash` (`+2.47 pp`), `Pathumma Vision 3.0` (`+2.48 pp`), `OvisOCR3` (`+2.02 pp`), `OpenThai2.2-OCR-Text` (`+1.74 pp`), `Apple Vision` (`+5.46 pp`), `Google Cloud Vision` (`+6.96 pp`), `PaddleOCR` (`+11.79 pp`), and `Tesseract` (`+16.55 pp`), while statistically tying `Gemini 3.1 Pro` (`87.99%`) and `Gemma 4 31B` (`88.39%`).
-  - **`ThaiOCRBench`: `92.76%`** (ahead of `Typhoon OCR V2 2B 91.93%` and `Muse Spark 1.3 92.10%`).
-  - **`Budget PDFs` (`--reading-order rows`): `78.31%` (#1 / 37)** and **`Budget Strict Numeric`: `86.71%` (#2 / 37)**.
-- **PP-DocLayoutV4 (D²RO) + Thai Reading-Order & Orientation Engine:**
-  - Apache-2.0 `PP-DocLayoutV4_onnx` (`1.5×` faster than V3 on CPU) with native dual-relation reading order (`--layout-model v4 --reading-order layout`, with `--layout-model v3` and `--reading-order rows` selectable).
-  - DBNet floating Thai diacritic absorption & expansion (`ิ ี ึ ื ั ่ ้ ุ ู`) with ink-height protection for dense ID cards & tables.
-  - Self-verifying `180°` page-flip consensus + tiny-crop orientation guard + tilted-photo line sorting + diagram column splitting.
-- **5-Layer Verifiable Zero-Halu Audit Engine (`--audit`):**
-  - Token-level CTC probability margins on digits (`0-9`, `๐-๙`), `.` and `,`, blank-spike drop detection, un-boxed ink-loss detection, deterministic Thai numeric syntax & 13-digit Mod-11 ID/BE-CE date verification, and 2D table arithmetic cross-checks (column/row totals, 7% VAT, `qty × price`, multi-page carry-over).
-  - Optional secondary verifier support (`--verifier openthai22 | akson_num_h64 | triple`) and audited opt-in `--numeric-rescue`.
-- **Hybrid Tables & Mobile/Slip Verification:**
-  - OpenCV pixel-exact wired grids + Apache-2.0 `PP-TableMagic` (`SLANeXt` + `RT-DETR-L` cell detection) + empty-cell ink recovery + bar/pie chart disambiguation guard.
-  - Opt-in `--mobile-preprocess` (4-point card/slip perspective rectification + chroma-preserving CIE L\*a\*b\* shadow flattening), specular glare detection, and cryptographic **BOT Slip-Verify Mini-QR & PromptPay EMVCo CRC16** cross-verification.
-
----
-
-## Install
+> **#1 CPU / System OCR on Thai documents — no GPU, no PyTorch, `$0` API, Zero Hallucination.**
+> On [`iapp/OpenThaiOCR-Bench-v1`](https://huggingface.co/datasets/iapp/OpenThaiOCR-Bench-v1) (`415` real Thai pages, official `ocrbench_score.py` vs 36 published models), **Pruksa-OCR** reaches **`87.45%` (#11/37)** at **`1.24 s/page` on CPU** — statistically tying **`Gemini 3.1 Pro` (`87.99%`)** and **`Gemma 4 31B` (`88.39%`)**, beating **`Typhoon OCR V2 2B` (`87.10%`)**, and significantly outperforming **`Gemini 2.5 Flash` (`+2.47 pp`)**, **`OneOCR` (`+4.35 pp`)**, **`Apple Vision` (`+5.46 pp`)**, and **`Google Cloud Vision` (`+6.96 pp`)**.
 
 ```bash
 pip install git+https://github.com/Genius-Tree/pruksa-ocr
+pruksa-ocr report.pdf --audit -f json -o out/
 ```
 
-No PyTorch or PaddlePaddle installation is required at runtime — everything runs on `onnxruntime` (CPU or CUDA).
+---
+
+## Why Pruksa-OCR?
+
+Most modern Thai OCR benchmarks are dominated by multi-billion-parameter VLMs that require expensive GPUs, leak data to paid APIs, lack line-level bounding boxes, and silently hallucinate numbers. **Pruksa-OCR** is engineered for **high-stakes Thai production workflows** where a single wrong decimal point or tampered bank slip is unacceptable:
+
+| Capability | **Pruksa-OCR (CPU ONNX)** | Open VLM OCR (2B–31B) | Paid Cloud API |
+|---|---|---|---|
+| **Overall Thai Accuracy (415 pages)** | **`87.45%`** (#11/37, ties Gemini 3.1 Pro & Gemma 4 31B) | `82.1% – 88.6%` | `80.5% – 90.6%` |
+| **Thai Parliament Budget PDFs** | **`78.31%` (#1/37)** • Num **`86.71%` (#2/37)** | `69.4% – 77.0%` | `56.6% – 77.8%` |
+| **Hardware & Cost** | **CPU only** (`1.24 s/page`), **`$0`**, runs air-gapped | GPU (`8–48 GB VRAM`) | Per-page billing + cloud upload |
+| **Hallucination Risk** | **Zero Hallucination** — grounded to pixel `bbox` | Can invent/alter digits | Can invent/alter digits |
+| **Built-in Error Detection (`--audit`)** | **5-layer audit** (CTC margins, table math, Thai ID Mod-11, BOT Mini-QR CRC16, glare) | None | None |
+| **License** | **100% Commercial-Open (Apache-2.0 / MIT)** | Varies | Proprietary |
+
+---
+
+## Benchmarks at a Glance
+
+Evaluated end-to-end on all **415 real Thai pages** of [`iapp/OpenThaiOCR-Bench-v1`](https://huggingface.co/datasets/iapp/OpenThaiOCR-Bench-v1) using the official `ocrbench_score.py` scorer. **[See full charts, per-category breakdowns & paired bootstrap 95% CIs → `BENCHMARKS.md`](BENCHMARKS.md)**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/charts/overall_dark.png">
+  <img alt="OpenThaiOCR-Bench-v1 Overall Thai OCR Accuracy (415 Pages)" src="assets/charts/overall_light.png" width="100%">
+</picture>
+
+### #1 on Thai Parliament Budget PDFs & #2 Strict Numeric (ahead of GPT-6.2 & Gemini 4)
+
+With `--reading-order rows`, Pruksa-OCR leads the entire 37-model leaderboard on dense Thai Parliament Budget PDFs (**`78.31%`**) and achieves **`86.71%`** strict numeric accuracy (`0-9`, `๐-๙`, `.`, `,`) — beating every LLM and VLM on the board:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/charts/budget_dark.png">
+  <img alt="Thai Parliament Budget PDFs Overall and Numeric Accuracy" src="assets/charts/budget_light.png" width="100%">
+</picture>
+
+### Engineering Progression (`+4.94 pp` Accuracy & `18.5%` Faster on CPU)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/charts/progression_dark.png">
+  <img alt="Pruksa-OCR Engineering Progression" src="assets/charts/progression_light.png" width="100%">
+</picture>
+
+---
+
+## Key Capabilities
+
+### 1. PP-DocLayoutV4 (D²RO) + Thai Reading-Order & Orientation Engine
+- **PP-DocLayoutV4 (`layout_v4.onnx`, Apache-2.0):** `1.5×` faster on CPU than V3 (`290 ms` vs `436 ms`) with direct quadrilateral regression and native **D²RO** dual-relation reading order (`--layout-model v4 --reading-order layout`; `--layout-model v3` and `--reading-order rows` remain one flag away).
+- **Thai Floating-Diacritic Absorption (`det.py`):** Absorbs DBNet-detached Thai vowels and tone marks (`ิ ี ึ ื ั ่ ้ ุ ู`) and expands parent line boxes (`+12.08 pp` on vintage Thai books) while `_protruding_ink_height()` protects dense adjacent lines on Thai ID cards and forms.
+- **Self-Verifying Orientation & Tilted Photos:** Skips full-page rotation on tiny snippets, auto-corrects `180°` upside-down pages when `>= 70%` of substantial lines flip, sorts tilted phone-photo lines via vertical centers + horizontal non-overlap (`CE8213EE`: `43.1% → 95.8%`), and splits multi-column diagram blocks while preserving row-paired item/amount tables.
+
+### 2. Verifiable 5-Layer Zero-Halu Audit Engine (`--audit`)
+Instead of silently guessing when OCR is uncertain, `--audit` pinpoints the exact pixel `bbox`, severity (`high` / `medium` / `low`), reason, and safe `suggested_fix` so humans or downstream validators only review ~8–10% of flagged lines:
+1. **Token-Level CTC Margins:** Catches numeric confusions (`5↔6`, `0↔8`, `.↔,`) and near-dropped decimals (`blank_dotcomma_drop`).
+2. **Deterministic Thai Syntax & Checksums:** Flags malformed commas/decimals (`12,34`), invalid 13-digit Thai National ID / Tax ID Mod-11 checksums (`invalid_thai_id_checksum`), and bilingual BE/CE date mismatches (`date_be_ce_mismatch`).
+3. **Ink-Loss & Specular Glare Detection:** Flags un-boxed dark ink clusters (`ink_loss`), empty detections (`empty_recognition`), and flash/hologram glare occluding glossy ID cards (`glare_occlusion`).
+4. **2D Table Math & Cryptographic BOT Mini-QR Verification:**
+   - Cross-checks financial table column/row totals, 7% VAT, `qty × price`, and multi-page table carry-over (`table_math_mismatch`).
+   - Decodes **BOT Slip-Verify Mini-QR** & **PromptPay EMVCo QR (CRC16)** on Thai mobile bank slips to cross-verify `transRef`, sending bank, and date (`slip_qr_ref_mismatch` — detects both OCR errors and tampered slips).
+5. **Optional Dual-Engine Verifier (`--verifier`):** Cross-checks numeric lines with a second Apache-2.0 engine (`openthai22`, `akson_num_h64`, or `triple`) and supports audited opt-in `--numeric-rescue`.
+
+### 3. Hybrid Tables & Mobile Preprocessing
+- **Hybrid Table Structure (`--table-model`):** Choose `tatr` (default), `wired` (pixel-exact OpenCV wired grid → TATR fallback), or Apache-2.0 `PP-TableMagic` (`slanet_plus`, `slanet_det`, `slanext`) with `--cell-recovery` (recovers missed `-` / `0` / short numbers in empty cells) and bar/pie chart disambiguation.
+- **Mobile Photo Rectification (`--mobile-preprocess`):** 4-point card/slip perspective rectification + chroma-preserving CIE L\*a\*b\* shadow flattening that keeps colored ink on Thai ID cards and pastel bank slips crisp.
 
 ---
 
 ## Quick Start
 
-### CLI (`pruksa-ocr` or `aksonocr`)
+### Production Recipes (CLI: `pruksa-ocr` or `aksonocr`)
 
 ```bash
-# Default: PP-DocLayoutV4 (D2RO reading order) -> Markdown
+# 1. General Thai documents & multi-column PDFs (default: PP-DocLayoutV4 + D2RO)
 pruksa-ocr report.pdf --out out/
 
-# Verifiable Zero-Halu Audit + Hybrid Tables + JSON telemetry
+# 2. Financial / Accounting PDFs with 5-layer Zero-Halu Audit + Hybrid Tables
 pruksa-ocr financial.pdf -f json -o out/ --table-model wired --cell-recovery --audit
 
-# Row-major reading order (best for horizontal budget/ledger tables)
+# 3. Thai Budget / Ledger PDFs (row-major order across columns -> #1 on Budget benchmark)
 pruksa-ocr budget.pdf --reading-order rows --audit
 
-# Photographed Thai National ID card / Mobile Bank Slip
+# 4. Photographed Thai National ID card (rectify + shadow flatten + glare & Mod-11/BE-CE audit)
 pruksa-ocr id_card.jpg -f json -o out/ --mobile-preprocess --audit
+
+# 5. Thai Mobile Bank Transfer Slip (BOT Mini-QR & PromptPay CRC16 cross-verification)
 pruksa-ocr bank_slip.png -f json -o out/ --audit
 
-# Interactive HTML visual audit overlay
+# 6. Visual HTML Audit Overlay (draws color-coded bounding boxes & issue details on page PNGs)
 python tools/audit_preview.py financial.pdf:1-3 --out preview/ --verifier none
 ```
 
@@ -74,7 +126,7 @@ conv = aksonocr_lite.load(
     audit=True,              # 5-layer zero-halu audit telemetry
 )
 
-for page in conv.convert("report.pdf"):
+for page in conv.convert("financial_report.pdf"):
     print(page.markdown)
     print(page.audit_summary)
     for issue in page.audit_issues:
@@ -83,21 +135,15 @@ for page in conv.convert("report.pdf"):
 
 ---
 
-## Benchmarks (`iapp/OpenThaiOCR-Bench-v1`, 415 Pages)
+## Documentation & Engineering Reports
 
-| Configuration (CPU ONNX, `$0` API) | Overall | Rank / 37 | Gazette (47) | Budget (54) | OldBooks (61) | ThaiOCRBench (195) | OCR104 (58) | Speed |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **Default: `V4 + D²RO` (`layout`)** | **`87.45%`** | **#11** | **`94.68%`** | `74.94%` | **`78.49%`** | **`92.76%`** | **`96.38%`** | **`1.24 s/pg`** |
-| `V3 + layout` | `87.10%` | #11 | `94.15%` | `74.48%` | `78.85%` | `91.62%` | `96.38%` | `1.30 s/pg` |
-| `V4 + rows` (`--reading-order rows`) | `86.95%` | #12 | `94.68%` | **`78.31%` (#1)** | `78.39%` | `86.97%` | `96.38%` | `1.24 s/pg` |
-
-See detailed phase engineering reports and commercial-open license audit in [`docs/`](docs/):
+- **[Full Benchmarks & Charts (`BENCHMARKS.md`)](BENCHMARKS.md)** — all 5 chart suites, paired bootstrap 95% CIs, and Top-25 leaderboard
 - [Commercial-Open License Matrix](docs/commercial-open-license-matrix.md)
 - [Phase 1: 5-Layer Zero-Halu Audit Engine](docs/phase1-verifiable-ocr-report.md)
 - [Phase 2 & 2.5: Hybrid Tables & PP-TableMagic](docs/phase2.5-pp-tablemagic-report.md)
 - [Phase 4B: BOT Mini-QR, Mobile Rectification & Glare](docs/phase4b-qr-mobile-table-report.md)
-- [Phase 5A: AksonNum-H64 v4 Verifier](docs/phase5a-akson-num-h64-v4-report.md)
-- [Phase 5B-1: PP-DocLayoutV4 (D²RO) & OpenThaiOCR-Bench-v1 Leaderboard](docs/phase5b-layout-v4-and-leaderboard-report.md)
+- [Phase 5A: AksonNum-H64 v4 Specialist Verifier](docs/phase5a-akson-num-h64-v4-report.md)
+- [Phase 5B-1: PP-DocLayoutV4 (D²RO) & OpenThaiOCR-Bench-v1 Report](docs/phase5b-layout-v4-and-leaderboard-report.md)
 
 ---
 
@@ -113,9 +159,8 @@ Pruksa-OCR stands on the shoulders of generous open-source work from the Thai an
 | **[MonkeyOCRv2](https://github.com/Yuliang-Liu/MonkeyOCRv2)** | Optional curved/photographed page dewarping (`dewarp_mask.onnx`, `dewarp_grid.onnx`) | Apache-2.0 |
 | **[iApp Technology](https://huggingface.co/iapp)** | [`OpenThaiOCR-Bench-v1`](https://huggingface.co/datasets/iapp/OpenThaiOCR-Bench-v1) public Thai OCR leaderboard benchmark (`CC-BY-SA-4.0`, read-only evaluation) and optional `OpenThai2.2-OCR-Text` verifier (`Apache-2.0`) | CC-BY-SA-4.0 / Apache-2.0 |
 
-Bug fixes discovered while building Pruksa-OCR (Thai diacritic absorption, orphan-block ordering, tilted-photo line sorting, snowball-proof `fill_missing_order`, and orientation guards) are contributed back upstream to [`Remtir/AksonOCR-Lite`](https://github.com/Remtir/AksonOCR-Lite).
+General bug fixes discovered during development (Thai floating-diacritic absorption, column-aware `fill_missing_order`, orphan-block ordering, tilted-photo line sorting, and `180°` orientation guards) have been contributed back upstream in [`Remtir/AksonOCR-Lite#2`](https://github.com/Remtir/AksonOCR-Lite/pull/2).
 
 ## License
 
 Licensed under the **Apache License 2.0** — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
-
