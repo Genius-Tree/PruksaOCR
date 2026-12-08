@@ -198,3 +198,45 @@ def test_charlm_roundtrip(tmp_path):
     lm.save(str(tmp_path / "m.json.gz"))
     again = CharLM.load(str(tmp_path / "m.json.gz"))
     assert abs(lm.p("การเกษ", "ต") - again.p("การเกษ", "ต")) < 1e-12 and lm.p("การเกษ", "ต") > lm.p("การเกษ", "ด")
+
+
+def test_rescorer_latin_ctc_grounded_and_zero_halu():
+    """Uncertain thermal U->V becomes VAT/Vat when V is in CTC top-K; confident UAT and digit codes stay untouched."""
+    from aksonocr_lite.lm import CharLM, Rescorer, default_latin_document_words
+
+    lm = CharLM()
+    lm.train("ใบเสร็จรับเงิน " * 10)
+    chars = ["", "U", "V", "A", "T", "a", "t", " ", "(", ")", "P", "0", "8", "O", "S", "#", "C", "o", "d", "e"]
+    r = Rescorer(lm, frozenset({"ใบเสร็จ", "รับเงิน"}), chars, latin_words=default_latin_document_words())
+
+    # Uncertain thermal '(UAT)' with V as CTC runner-up (12%) -> '(VAT)'
+    p_vat = _post(chars, [{"(": .99}, {"U": .88, "V": .12}, {"A": .99}, {"T": .99}, {")": .99}])
+    assert r(p_vat) == "(VAT)"
+
+    # Razor-thin 'Uat Code' (U=54%, V=46%) -> 'Vat Code'
+    p_vat2 = _post(chars, [
+        {"U": .54, "V": .46}, {"a": .99}, {"t": .99}, {" ": .99},
+        {"C": .99}, {"o": .99}, {"d": .99}, {"e": .99},
+    ])
+    assert r(p_vat2) == "Vat Code"
+
+    # Confident printed 'UAT' (U=99%) -> MUST stay 'UAT' (Zero Hallucination on IT docs)
+    p_clean_uat = _post(chars, [{"U": .99, "V": .005}, {"A": .99}, {"T": .99}])
+    assert r(p_clean_uat) is None
+
+    # Digit-containing token 'P08#' with O/S runner-ups -> NEVER touched
+    p_code = _post(chars, [{"P": .99}, {"0": .57, "O": .22}, {"8": .61, "S": .33}, {"#": .99}])
+    assert r(p_code) is None
+
+
+def test_rescorer_oov_beam_rescue_thai_place_name():
+    """ปากเกร็ต (OOV) with ด at 10% runner-up rescues to ปากเกร็ด (in-dict) without leaving dictionary."""
+    from aksonocr_lite.lm import CharLM, Rescorer
+
+    lm = CharLM(n=5)
+    for w in ("ปาก", "เกร็ด", "แจ้ง", "วัฒนะ"):
+        lm.train(w)
+    chars = ["", "ป", "า", "ก", "เ", "ร็", "ต", "ด"]
+    r = Rescorer(lm, frozenset({"ปาก", "เกร็ด"}), chars, alpha=0.25, gate=0.98, margin=2.0, min_thai=4)
+    p = _post(chars, [{"ป": .99}, {"า": .99}, {"ก": .99}, {"เ": .99}, {"ก": .99}, {"ร็": .95}, {"ต": .90, "ด": .10}])
+    assert r(p) == "ปากเกร็ด"

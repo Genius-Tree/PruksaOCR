@@ -34,14 +34,17 @@ class Recognizer:
     a cuDNN algorithm search."""
 
     def __init__(self, device: str = "auto", budget: int = 3_000_000, flip: bool | str = True,
-                 flip_margin: float = 0.05, bucket: int = 16, rescorer=None, analyzer=None,
+                 flip_margin: float = 0.05, bucket: int | None = None, rescorer=None, analyzer=None,
                  flip_auto_cconf: float = 0.92, flip_auto_min: float = 0.72):
         self.sess = session("rec.onnx", device)
         self.input = self.sess.get_inputs()[0].name
         self.chars = json.load(open(model_path("rec_charset.json"), encoding="utf-8"))["chars"]
-        self.budget, self.flip, self.flip_margin, self.bucket = budget, flip, flip_margin, bucket
-        self.flip_auto_cconf, self.flip_auto_min = flip_auto_cconf, flip_auto_min
         self.gpu = self.sess.get_providers()[0] != "CPUExecutionProvider"
+        # On CPU, right-padding to 16px buckets saves ~10ms/page while distorting SVTR global attention
+        # on tight crops (e.g. flipping 52% vs 45% Thai clusters). Default to unpadded exact widths on CPU.
+        self.bucket = int(bucket) if bucket is not None else (16 if self.gpu else 1)
+        self.budget, self.flip, self.flip_margin = budget, flip, flip_margin
+        self.flip_auto_cconf, self.flip_auto_min = flip_auto_cconf, flip_auto_min
         self.rescorer = rescorer   # lm.Rescorer or None; None keeps the plain greedy decode
         self.analyzer = analyzer   # audit.CTCAnalyzer or None
 

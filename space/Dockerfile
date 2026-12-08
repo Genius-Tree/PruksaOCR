@@ -17,13 +17,29 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
+# Install all third-party runtime dependencies BEFORE copying local source code
+# so edits to aksonocr_lite/ or space/app.py rebuild in ~2 seconds using Docker cache.
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir \
+      "hatchling>=1.24" \
+      "numpy>=1.23" \
+      "opencv-python-headless>=4.8" \
+      "onnxruntime>=1.17" \
+      "pillow>=9.0" \
+      "pyclipper>=1.3" \
+      "shapely>=2.0" \
+      "huggingface_hub>=0.20" \
+      "zxing-cpp>=2.2.0" \
+      "pypdfium2>=4.26.0" \
+      "pythainlp>=5.0.0" \
+      "gradio>=6.0.0"
+
 COPY pyproject.toml LICENSE NOTICE README.md ./
 COPY aksonocr_lite ./aksonocr_lite
 COPY space/app.py ./app.py
 COPY space/samples ./samples
 
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir . "zxing-cpp>=2.2.0" "pypdfium2>=4.26.0" "pythainlp>=5.0.0" "gradio>=6.0.0"
+RUN pip install --no-cache-dir --no-deps --no-build-isolation .
 
 EXPOSE 7860
 

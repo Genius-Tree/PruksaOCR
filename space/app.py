@@ -14,6 +14,7 @@ import html
 import inspect
 import json
 import os
+import re
 import sys
 import threading
 from pathlib import Path
@@ -23,15 +24,16 @@ import gradio as gr
 import numpy as np
 from PIL import Image
 
-# Allow running directly inside the PruksaOCR repo without reinstalling
-_ROOT = Path(__file__).resolve().parent.parent
-if (_ROOT / "aksonocr_lite").is_dir() and str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
+# Allow running directly inside the PruksaOCR repo or container /app without reinstalling
+for _cand in (Path(__file__).resolve().parent, Path(__file__).resolve().parent.parent):
+    if (_cand / "aksonocr_lite").is_dir() and str(_cand) not in sys.path:
+        sys.path.insert(0, str(_cand))
+        break
 
 from aksonocr_lite import Config, Converter
 from aksonocr_lite.audit import OpenThai22Verifier
 from aksonocr_lite.inputs import load_pages
-from aksonocr_lite.lm import CharLM, Rescorer, load_words
+from aksonocr_lite.lm import CharLM, Rescorer, default_latin_document_words, load_words
 from aksonocr_lite.orient import rotate
 from aksonocr_lite.pipeline import _sort_lines_rows_only
 from aksonocr_lite.slip_audit import audit_slip_and_qr
@@ -62,7 +64,7 @@ _THAI_RESCORER: Rescorer | None = None
 
 
 def get_thai_rescorer(chars: list[str]) -> Rescorer | None:
-    """Build lightweight Apache-2.0 Thai dictionary + CharLM rescorer (never touches digits/Latin/punctuation)."""
+    """Build lightweight Apache-2.0 Thai + CTC-grounded document Latin rescorer (never touches digits/dots/commas)."""
     global _THAI_RESCORER
     if _THAI_RESCORER is None:
         try:
@@ -70,7 +72,16 @@ def get_thai_rescorer(chars: list[str]) -> Rescorer | None:
             lm = CharLM(n=5)
             for w in words:
                 lm.train(w)
-            _THAI_RESCORER = Rescorer(lm, words, chars, alpha=0.25, gate=0.98, margin=2.0, min_thai=4)
+            _THAI_RESCORER = Rescorer(
+                lm,
+                words,
+                chars,
+                alpha=0.25,
+                gate=0.98,
+                margin=2.0,
+                min_thai=4,
+                latin_words=default_latin_document_words(),
+            )
         except Exception:
             return None
     return _THAI_RESCORER
@@ -321,9 +332,24 @@ def _render_status_and_audit_html(page, decoded_qrs: list[dict], source_name: st
     return banner_html, audit_html
 
 
+_RECEIPT_QTY_RE = re.compile(r"^\d{1,3}$")
+_RECEIPT_AMT_RE = re.compile(r"^-?\d[\d,]*\.\d{2}[A-Za-z]?$")
+
+
+def _is_receipt_item_row(cells: list[str]) -> bool:
+    """Detect structured 3-column receipt item rows like ['1', 'กล้วยหอมทอง', '9.00N'] without inventing headers."""
+    return (
+        len(cells) == 3
+        and bool(_RECEIPT_QTY_RE.match(cells[0].strip()))
+        and len(cells[1].strip()) >= 2
+        and bool(_RECEIPT_AMT_RE.match(cells[2].strip()))
+    )
+
+
 def _format_receipt_rows(lines, page_width: int) -> tuple[str, str]:
     """Group full-page lines directly into visual horizontal rows (immune to layout-block splitting
-    on tilted thermal receipts/slips/IDs). Returns (markdown_preview, plain_text)."""
+    on tilted thermal receipts/slips/IDs). Consecutive 3-column item rows render as a clean aligned
+    table (zero invented headers). Returns (markdown_preview, plain_markdown)."""
     if not lines:
         return "(ไม่พบข้อความในหน้านี้)", ""
     ldicts = [{"bbox": l.bbox, "text": l.text} for l in lines]
@@ -342,25 +368,64 @@ def _format_receipt_rows(lines, page_width: int) -> tuple[str, str]:
         else:
             rows.append([idx])
 
-    plain_rows: list[str] = []
+    row_cells: list[list[str]] = []
+    row_plain: list[str] = []
     for r in rows:
+        cells = [lines[r[0]].text]
         parts = [lines[r[0]].text]
         for k in range(1, len(r)):
             gap = lines[r[k]].bbox[0] - lines[r[k - 1]].bbox[2]
             sep = "   " if gap > max(24.0, page_width * 0.04) else "  "
             parts.append(sep + lines[r[k]].text)
-        plain_rows.append("".join(parts))
+            cells.append(lines[r[k]].text)
+        row_cells.append(cells)
+        row_plain.append("".join(parts))
 
-    plain_text = "\n".join(plain_rows)
-    # Escape Markdown metacharacters (* _ ` #) and add hard breaks so receipts render verbatim line-by-line
-    esc_rows = []
-    for row in plain_rows:
+    def _esc_md(row: str) -> str:
         esc = row.replace("\\", "\\\\").replace("*", "\\*").replace("_", "\\_").replace("`", "\\`")
-        if esc.startswith("#"):
-            esc = "\\" + esc
-        esc_rows.append(esc)
-    md_preview = "  \n".join(esc_rows)
-    return md_preview, plain_text
+        return ("\\" + esc) if esc.startswith("#") else esc
+
+    # Emit consecutive 3-col item runs (>=2 rows) as an aligned HTML/Markdown table; keep other rows verbatim
+    md_blocks: list[str] = []
+    raw_blocks: list[str] = []
+    i, n = 0, len(rows)
+    while i < n:
+        if _is_receipt_item_row(row_cells[i]):
+            j = i
+            while j < n and _is_receipt_item_row(row_cells[j]):
+                j += 1
+            if j - i >= 2:
+                trs = []
+                md_tbl = []
+                for k in range(i, j):
+                    c0, c1, c2 = row_cells[k]
+                    trs.append(
+                        f"<tr><td style='width:42px'>{html.escape(c0)}</td>"
+                        f"<td>{html.escape(c1)}</td>"
+                        f"<td style='text-align:right;font-family:ui-monospace,monospace'>{html.escape(c2)}</td></tr>"
+                    )
+                    md_tbl.append(f"| {c0} | {c1} | {c2} |")
+                md_blocks.append("<table><tbody>" + "".join(trs) + "</tbody></table>")
+                raw_blocks.append("\n".join(md_tbl))
+                i = j
+                continue
+        md_blocks.append(_esc_md(row_plain[i]) + "  ")
+        raw_blocks.append(row_plain[i])
+        i += 1
+
+    # Add blank lines around <table> blocks so Markdown parsers render HTML tables cleanly
+    md_out: list[str] = []
+    for idx, blk in enumerate(md_blocks):
+        if blk.startswith("<table>"):
+            if md_out and md_out[-1] != "":
+                md_out.append("")
+            md_out.append(blk)
+            if idx + 1 < len(md_blocks):
+                md_out.append("")
+        else:
+            md_out.append(blk)
+
+    return "\n".join(md_out), "\n".join(raw_blocks)
 
 
 def _format_markdown_preview(md: str) -> str:
@@ -578,7 +643,7 @@ def build_demo() -> gr.Blocks:
                 with gr.Row():
                     thai_lm_in = gr.Checkbox(
                         value=True,
-                        label="แก้คำไทยด้วยพจนานุกรม (ไม่แตะตัวเลข/จุด/ลูกน้ำ)",
+                        label="แก้คำไทย/อังกฤษด้วยพจนานุกรมจาก CTC Top-K (ไม่แตะตัวเลข)",
                     )
                     blocks_in = gr.Checkbox(value=False, label="แสดงกรอบลำดับ Layout (#1, #2...)")
                 with gr.Row():

@@ -15,6 +15,9 @@ services:
       - AKSONOCR_CACHE=/cache/aksonocr
     volumes:
       - pruksaocr_cache:/cache
+      - ../aksonocr_lite:/app/aksonocr_lite:ro
+      - ./app.py:/app/app.py:ro
+      - ./samples:/app/samples:ro
     mem_limit: 8g
 
 volumes:

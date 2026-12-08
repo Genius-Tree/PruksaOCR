@@ -30,6 +30,48 @@ import numpy as np
 
 _THAI = re.compile(r"[ก-ฺเ-๎]")
 _THAI_RUN = re.compile(r"[ก-ฺเ-๎]+")
+_ASCII_LETTER = re.compile(r"^[A-Za-z]$")
+
+
+def default_latin_document_words() -> frozenset[str]:
+    """Curated lowercase vocabulary of common English terms on Thai/international receipts,
+    invoices, tax documents, bank slips, and official forms.
+
+    Used ONLY by the CTC-grounded Latin rescorer when a pure alphabetic token has uncertain
+    CTC posteriors (p < latin_gate) and the replacement letters appear directly in CTC top-K
+    (p >= latin_floor). Never touches digits, decimals, codes, or confident readings.
+    """
+    return frozenset({
+        # Tax / receipt / POS
+        "vat", "tax", "pos", "abb", "tin", "nid", "cid", "inv", "ref", "qty", "pcs", "amt", "net",
+        "sub", "tot", "disc", "cash", "card", "visa", "paid", "due", "code", "date", "time", "item",
+        "name", "rate", "unit", "line", "page", "copy", "bill", "slip", "bank", "from", "acct",
+        "memo", "note", "sign", "scan", "save", "free", "sale", "open", "shop", "mart", "mini",
+        "plus", "zero", "lite", "gold", "blue", "pink", "dark", "pack", "pair", "size", "type",
+        "included", "include", "excluded", "exclude", "invoice", "receipt", "subtotal", "total",
+        "discount", "balance", "change", "amount", "quantity", "price", "value", "added", "branch",
+        "company", "limited", "public", "office", "center", "centre", "service", "customer",
+        "member", "points", "point", "reward", "coupon", "voucher", "promptpay", "transfer",
+        "payment", "account", "reference", "transaction", "success", "successful", "completed",
+        "verified", "confirm", "confirmed", "terminal", "merchant", "register", "cashier",
+        "operator", "station", "counter", "express", "delivery", "shipping", "address", "district",
+        "province", "postal", "phone", "mobile", "email", "website", "number", "serial", "order",
+        "table", "guest", "server", "check", "credit", "debit", "wallet", "mobile", "online",
+        "baht", "thb", "usd", "eur", "jpy", "sgd", "cny", "all", "seven", "eleven", "lotus",
+        "makro", "bigc", "tops", "grab", "line", "true", "ais", "dtac", "scb", "kbank", "bbl",
+        "ktb", "bay", "ttb", "gsb", "baac", "cimbt", "uob", "citi", "hsbc",
+        # Official / ID / business docs
+        "name", "last", "first", "middle", "title", "miss", "mrs", "date", "birth", "issue",
+        "expiry", "expire", "valid", "until", "national", "identity", "identification", "passport",
+        "license", "licence", "driver", "permit", "thai", "thailand", "bangkok", "ministry",
+        "department", "division", "section", "bureau", "committee", "project", "budget", "fiscal",
+        "year", "month", "summary", "report", "document", "contract", "agreement", "statement",
+        "certificate", "registration", "signature", "approved", "checked", "prepared", "original",
+        "duplicate", "confidential", "internal", "external", "standard", "version", "status",
+        # Common English stopwords / connectors that appear on bilingual docs
+        "the", "and", "for", "with", "that", "this", "from", "have", "are", "was", "were", "not",
+        "but", "can", "all", "any", "per", "via", "inc", "ltd", "corp", "co", "tel", "fax", "ext",
+    })
 
 
 def _is_thai(cluster: str) -> bool:
@@ -120,12 +162,20 @@ def load_words(path: str | None = None) -> frozenset[str]:
 class Rescorer:
     def __init__(self, lm: CharLM, words: frozenset[str], chars: list[str], alpha: float = 0.2, gate: float = 0.98,
                  margin: float = 2.0, topk: int = 6, blank_alt: float = 0.03, floor: float = 1e-4, beam: int = 8,
-                 min_thai: int = 4):
+                 min_thai: int = 4, oov_bonus: float = 0.7,
+                 latin_words: frozenset[str] | None = None, latin_gate: float = 0.95,
+                 latin_floor: float = 0.05, latin_max_cost: float = 2.5):
         self.lm, self.words, self.chars = lm, words, chars
         self.alpha, self.gate, self.margin, self.min_thai = alpha, gate, margin, min_thai
         self.topk, self.blank_alt, self.floor, self.beam = topk, blank_alt, floor, beam
+        self.oov_bonus = float(oov_bonus)
+        self.latin_words = latin_words
+        self.latin_gate = float(latin_gate)
+        self.latin_floor = float(latin_floor)
+        self.latin_max_cost = float(latin_max_cost)
         self.maxw = max((len(w) for w in words), default=0)
         self.thai = np.array([_is_thai(c) for c in chars])
+        self.ascii_alpha = np.array([bool(_ASCII_LETTER.match(c)) for c in chars])
         self.oov = lru_cache(maxsize=100_000)(self._oov)
 
     # ------------------------------------------------------------ dictionary coverage
@@ -178,7 +228,7 @@ class Rescorer:
             t += 1
         return out, any_open
 
-    def _decode(self, pos, gate: float) -> tuple[str, float]:
+    def _decode_beams(self, pos, gate: float) -> list[tuple[float, str, str]]:
         lm, alpha = self.lm, self.alpha
         beams = [(0.0, lm.start, "")]
         for cand in pos:
@@ -207,26 +257,155 @@ class Rescorer:
                 beams.append(b)
                 if len(beams) >= self.beam:
                     break
-        best = max(beams, key=lambda b: b[0])  # confident positions re-score the beams without re-sorting them
+        return beams
+
+    def _decode(self, pos, gate: float) -> tuple[str, float]:
+        best = max(self._decode_beams(pos, gate), key=lambda b: b[0])
         return best[2], best[0]
 
     def choose(self, pos) -> str | None:
         """The rescored text, or None to keep the greedy reading."""
         greedy, gs = self._decode(pos, gate=-1.0)
-        new, ns = self._decode(pos, gate=self.gate)
-        if new == greedy:
+        beams = self._decode_beams(pos, gate=self.gate)
+        greedy_oov = self.oov(greedy.replace(" ", ""))
+        best_txt, best_obj = greedy, gs
+        for sc, _, txt in beams:
+            if txt == greedy:
+                continue
+            d = self.oov(txt.replace(" ", "")) - greedy_oov
+            if d > 0:
+                continue
+            if d == 0:
+                if sc - gs >= self.margin and sc > best_obj:
+                    best_txt, best_obj = txt, sc
+            else:
+                # Eliminating OOV Thai characters (e.g. ปากเกร็ต -> ปากเกร็ด) grants a bounded bonus
+                # so acoustic runner-ups that turn a non-word into real dictionary words are rescued.
+                bonus = min(3.0, self.oov_bonus * (-d))
+                obj = sc + bonus
+                if obj > best_obj:
+                    best_txt, best_obj = txt, obj
+        return None if best_txt == greedy else best_txt
+
+    def _rescore_latin(self, p: np.ndarray, base_text: str | None = None) -> str | None:
+        """CTC-grounded rescoring for pure alphabetic ASCII tokens (length >= 3).
+
+        Zero-Halu guarantees:
+        - NEVER modifies digits, decimals, commas, codes, or alphanumeric tokens (e.g. P08#, 14.00N).
+        - NEVER modifies confident tokens (all letters p >= latin_gate, so clean 'UAT' stays 'UAT').
+        - ONLY substitutes letters that directly appear in CTC top-K with p >= latin_floor
+          and whose resulting word is in `latin_words` within `latin_max_cost`.
+        """
+        if not self.latin_words:
             return None
-        d = self.oov(new.replace(" ", "")) - self.oov(greedy.replace(" ", ""))
-        if d > 0 or (d == 0 and ns - gs < self.margin):
+        ids, pr = p.argmax(-1), p.max(-1)
+        chars, T = self.chars, len(ids)
+        tokens: list[tuple[str, float, list[tuple[str, float]]]] = []
+        t, prev = 0, 0
+        while t < T:
+            c = int(ids[t])
+            if c != 0 and c != prev:
+                t2 = t
+                while t2 + 1 < T and int(ids[t2 + 1]) == c:
+                    t2 += 1
+                tb = t + int(np.argmax(pr[t:t2 + 1]))
+                ch = chars[c]
+                p1 = float(pr[tb])
+                alts = [(ch, p1)]
+                if self.ascii_alpha[c] and p1 < self.latin_gate:
+                    top = np.argsort(-p[tb])[1:self.topk]
+                    for k in top:
+                        pk = float(p[tb, k])
+                        if pk >= self.latin_floor and self.ascii_alpha[k]:
+                            ck = chars[k]
+                            # Preserve exact uppercase/lowercase alignment (e.g. U->V, u->v)
+                            if ch.isupper() == ck.isupper():
+                                alts.append((ck, pk))
+                tokens.append((ch, p1, alts))
+            prev = c
+            t += 1
+
+        if not tokens:
             return None
-        return new
+        greedy_chars = [tk[0] for tk in tokens]
+        greedy_str = "".join(greedy_chars)
+        # If Thai rescoring already changed Thai clusters, only patch exact unchanged ASCII spans
+        out_chars = list(base_text) if base_text is not None else list(greedy_chars)
+        use_index_map = (base_text is None or len(base_text) == len(greedy_chars))
+        changed = False
+
+        n = len(tokens)
+        i = 0
+        while i < n:
+            if not _ASCII_LETTER.match(tokens[i][0]):
+                i += 1
+                continue
+            j = i
+            while j < n and _ASCII_LETTER.match(tokens[j][0]):
+                j += 1
+            # Reject if directly adjacent to any digit (e.g. 14.00N, P08#, 05335A)
+            left_ch = tokens[i - 1][0] if i > 0 else ""
+            right_ch = tokens[j][0] if j < n else ""
+            if (left_ch and left_ch.isdigit()) or (right_ch and right_ch.isdigit()):
+                i = j
+                continue
+            word = "".join(tokens[k][0] for k in range(i, j))
+            if len(word) >= 3 and word.lower() not in self.latin_words:
+                open_idxs = [k for k in range(i, j) if len(tokens[k][2]) > 1]
+                if open_idxs:
+                    best_word: str | None = None
+                    best_cost = self.latin_max_cost + 1e-9
+                    # Search up to 2 CTC-grounded single-letter substitutions inside this token
+                    def _search(pos_idx: int, subs: int, cost: float, buf: list[str]) -> None:
+                        nonlocal best_word, best_cost
+                        if cost > best_cost:
+                            return
+                        if pos_idx == len(open_idxs):
+                            if subs > 0:
+                                cand = "".join(buf)
+                                if cand.lower() in self.latin_words and cost < best_cost:
+                                    best_word, best_cost = cand, cost
+                            return
+                        k = open_idxs[pos_idx]
+                        p0 = max(tokens[k][1], 1e-9)
+                        for idx_alt, (alt_ch, p_alt) in enumerate(tokens[k][2]):
+                            add_sub = 1 if idx_alt > 0 else 0
+                            if subs + add_sub > 2:
+                                continue
+                            delta = 0.0 if idx_alt == 0 else math.log(p0 / max(p_alt, 1e-9))
+                            old = buf[k - i]
+                            buf[k - i] = alt_ch
+                            _search(pos_idx + 1, subs + add_sub, cost + delta, buf)
+                            buf[k - i] = old
+
+                    _search(0, 0, 0.0, list(word))
+                    if best_word is not None and best_word != word:
+                        if use_index_map:
+                            for offset, ch_new in enumerate(best_word):
+                                out_chars[i + offset] = ch_new
+                            changed = True
+                        elif base_text is not None:
+                            # Safe whole-word replace in Thai-rescored string
+                            new_base = re.sub(rf"(?<![A-Za-z0-9]){re.escape(word)}(?![A-Za-z0-9])", best_word, "".join(out_chars), count=1)
+                            if new_base != "".join(out_chars):
+                                out_chars = list(new_base)
+                                changed = True
+            i = j
+
+        if not changed:
+            return base_text
+        res = "".join(out_chars)
+        return None if res == greedy_str else res
 
     def __call__(self, p: np.ndarray) -> str | None:
         """p: (T, classes) posteriors of one line. -> corrected text, or None when the greedy reading stands."""
         pos, any_open = self.positions(p)
-        if not any_open or sum(len(_THAI.findall(c[0][0])) for c in pos) < self.min_thai:
-            return None
-        return self.choose(pos)
+        thai_res: str | None = None
+        if any_open and sum(len(_THAI.findall(c[0][0])) for c in pos) >= self.min_thai:
+            thai_res = self.choose(pos)
+        if self.latin_words:
+            return self._rescore_latin(p, base_text=thai_res)
+        return thai_res
 
 
 def _main(argv: list[str]) -> int:
