@@ -10,3 +10,7 @@ bench/runner/
 bench/aksonocr_api_bench.py
 tools/export_rec.py
 .cache/
+web/node_modules/
+web/dist/
+web/public/ort/
+

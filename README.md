@@ -6,7 +6,12 @@
 </p>
 
 <p align="center">
+  <a href="https://genius-tree.github.io/PruksaOCR/"><img src="https://img.shields.io/badge/▶_Try_Live_Demo-WebAssembly_in_Browser-059669?style=for-the-badge" alt="Try Live WebAssembly Demo"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/Genius-Tree/PruksaOCR/actions/workflows/ci.yml"><img src="https://github.com/Genius-Tree/PruksaOCR/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Genius-Tree/PruksaOCR/actions/workflows/pages.yml"><img src="https://github.com/Genius-Tree/PruksaOCR/actions/workflows/pages.yml/badge.svg" alt="GitHub Pages"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="Apache-2.0"></a>
   <a href="BENCHMARKS.md"><img src="https://img.shields.io/badge/OpenThaiOCR--Bench--v1-87.45%25%20(%2311%2F37)-059669?style=flat-square" alt="87.45% #11/37"></a>
   <a href="BENCHMARKS.md"><img src="https://img.shields.io/badge/CPU%20%2F%20System%20OCR-%231%20(+4.35pp%20vs%20OneOCR)-059669?style=flat-square" alt="#1 CPU OCR"></a>
@@ -14,6 +19,8 @@
   <img src="https://img.shields.io/badge/speed-1.24%20s%2Fpage%20CPU-374151?style=flat-square" alt="1.24 s/page CPU">
   <img src="https://img.shields.io/badge/API%20cost-%240%20offline-374151?style=flat-square" alt="$0 offline">
 </p>
+
+> **▶ Live Browser Demo (100% Client-Side WebAssembly — Zero Server Upload):** **[https://genius-tree.github.io/PruksaOCR/](https://genius-tree.github.io/PruksaOCR/)** — runs ONNX weights directly in your browser (cached offline after first run) with PDF support, `Rows` / `XY-Cut` / `D²RO Layout` switching, Zero-Halu Audit overlays, and BOT Mini-QR CRC16 verification.
 
 > **#1 CPU / System OCR on Thai documents — no GPU, no PyTorch, `$0` API, Zero Hallucination.**
 > On [`iapp/OpenThaiOCR-Bench-v1`](https://huggingface.co/datasets/iapp/OpenThaiOCR-Bench-v1) (`415` real Thai pages, official `ocrbench_score.py` vs 36 published models), **PruksaOCR** reaches **`87.45%` (#11/37)** at **`1.24 s/page` on CPU** — statistically tying **`Gemini 3.1 Pro` (`87.99%`)** and **`Gemma 4 31B` (`88.39%`)**, beating **`Typhoon OCR V2 2B` (`87.10%`)**, and significantly outperforming **`Gemini 2.5 Flash` (`+2.47 pp`)**, **`OneOCR` (`+4.35 pp`)**, **`Apple Vision` (`+5.46 pp`)**, and **`Google Cloud Vision` (`+6.96 pp`)**.
