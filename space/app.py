@@ -352,14 +352,16 @@ def _render_status_and_audit_html(page, decoded_qrs: list[dict], source_name: st
 
 
 _RECEIPT_QTY_RE = re.compile(r"^\d{1,3}$")
+_RECEIPT_QTY_LOOSE_RE = re.compile(r"^(?:\d{1,3}|[lI|])$")
 _RECEIPT_AMT_RE = re.compile(r"^-?\d[\d,]*\.\d{2}[A-Za-z]?$")
 
 
-def _is_receipt_item_row(cells: list[str]) -> bool:
+def _is_receipt_item_row(cells: list[str], allow_loose_qty: bool = False) -> bool:
     """Detect structured 3-column receipt item rows like ['1', 'กล้วยหอมทอง', '9.00N'] without inventing headers."""
+    qty_re = _RECEIPT_QTY_LOOSE_RE if allow_loose_qty else _RECEIPT_QTY_RE
     return (
         len(cells) == 3
-        and bool(_RECEIPT_QTY_RE.match(cells[0].strip()))
+        and bool(qty_re.match(cells[0].strip()))
         and len(cells[1].strip()) >= 2
         and bool(_RECEIPT_AMT_RE.match(cells[2].strip()))
     )
@@ -457,11 +459,13 @@ def _format_receipt_rows(lines, page_width: int, page_height: int = 0) -> tuple[
     raw_blocks: list[str] = []
     i, n = 0, len(rows)
     while i < n:
-        if _is_receipt_item_row(row_cells[i]):
+        if _is_receipt_item_row(row_cells[i], allow_loose_qty=True):
             j = i
-            while j < n and _is_receipt_item_row(row_cells[j]):
+            while j < n and _is_receipt_item_row(row_cells[j], allow_loose_qty=True):
                 j += 1
-            if j - i >= 2:
+            # Require at least one genuine numeric-qty row so we don't table-ize non-receipt text
+            has_num_qty = any(_is_receipt_item_row(row_cells[k], allow_loose_qty=False) for k in range(i, j))
+            if j - i >= 2 and has_num_qty:
                 trs = []
                 md_tbl = []
                 for k in range(i, j):
