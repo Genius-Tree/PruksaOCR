@@ -279,8 +279,9 @@ class VLMConverter:
         t0 = time.perf_counter()
 
         work = img_bgr
+        did_rect = False
         if self.cfg.mobile_preprocess:
-            work, _ = rectify_card_or_doc(work)
+            work, did_rect = rectify_card_or_doc(work)
             timings["mobile"] = round(time.perf_counter() - t0, 4)
 
         rot = 0
@@ -505,7 +506,7 @@ class VLMConverter:
             width=w,
             height=h,
             rotation=rot,
-            dewarped=False,
+            dewarped=bool(did_rect),
             markdown=md,
             blocks=out_blocks,
             lines=out_lines,

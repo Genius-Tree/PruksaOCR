@@ -1,10 +1,25 @@
 """AksonOCR-Lite: Thai document OCR with a grapheme-cluster CTC recognizer (layout, text, tables) on ONNX Runtime."""
 from .pipeline import Config, Converter, config_from_kwargs
+from .router import DocumentClassification, PreRouteResult, classify_document_post, route_document_pre
 from .schema import AuditSpan, Block, Line, LineAudit, Page
 from .vlm import VLMConfig, VLMConverter
 
 __version__ = "1.0.0"
-__all__ = ["load", "Converter", "Config", "Page", "Block", "Line", "LineAudit", "AuditSpan", "__version__"]
+__all__ = [
+    "load",
+    "Converter",
+    "Config",
+    "Page",
+    "Block",
+    "Line",
+    "LineAudit",
+    "AuditSpan",
+    "PreRouteResult",
+    "DocumentClassification",
+    "route_document_pre",
+    "classify_document_post",
+    "__version__",
+]
 
 
 def load(**kw) -> Converter:

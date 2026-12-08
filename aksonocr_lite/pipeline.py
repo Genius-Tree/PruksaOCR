@@ -27,6 +27,7 @@ from .layout import LayoutDetector, _row_major_generic, fill_missing_order_dicts
 from .mobile import detect_glare_occlusion, flatten_illumination_lab, rectify_card_or_doc
 from .orient import LineOrientation, PageOrientation, rotate
 from .rec import Recognizer
+from .router import decide_layout_order_from_blocks
 from .slip_audit import audit_slip_and_qr
 from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, grid_to_html, is_dash_ink, is_likely_chart_crop
 
@@ -66,10 +67,11 @@ class Config:
     rec_budget: int = 3_000_000          # recognizer batch size in pixels
     rec_model_path: str | None = None    # optional local drop-in ONNX weights (e.g. thermal-tuned rec.onnx)
     timings: bool = True
-    reading_order: str = "layout"        # layout | rows | xycut.
+    reading_order: str = "layout"        # layout | rows | xycut | auto.
                                          # layout: PP-DocLayoutV4 D2RO (or V3 + column-aware row-major fill_missing_order).
                                          # rows: snowball-proof horizontal row-major (best for row-aligned tables/forms).
                                          # xycut: recursive XY-Cut (handles multi-column pages + full-width headers).
+                                         # auto: single-pass PP-DocLayoutV4 decision (table-dominant -> rows+cell_recovery, else layout).
     row_overlap: float = 0.3             # y-overlap (fraction of the shorter block) to count as the same row
     keep_short_captions: bool = False    # emit a figure's text even when it is a single short line. Off keeps
                                          # 1.0.0 behaviour, which discards it silently.
@@ -310,6 +312,12 @@ class Converter:
                 if bx1 > bx0 and by1 > by0 and is_likely_chart_crop(img[by0:by1, bx0:bx1], b["bbox"], blocks):
                     b["label"] = "chart"
 
+        effective_order = self.cfg.reading_order
+        effective_cell_recovery = self.cfg.table_cell_recovery
+        if effective_order == "auto":
+            effective_order, auto_cell_rec = decide_layout_order_from_blocks(blocks, w, h)
+            effective_cell_recovery = bool(effective_cell_recovery or auto_cell_rec)
+
         tables = [b for b in blocks if b["label"] in TABLE_LABELS] if self.tatr is not None else []
         lines, empty_drops = recover_table_dashes(img, lines, empty_drops, tables, keep_crops=keep_crops)
         rest = [b for b in blocks if b not in tables]
@@ -328,6 +336,7 @@ class Converter:
             b["html"], extra_lines, extra_spans = self._table_html(
                 img, b, [lines[i] for i in table_lines[id(b)]],
                 keep_crops=keep_crops, audit_on=audit_on,
+                cell_recovery=effective_cell_recovery,
             )
             if extra_lines:
                 base_idx = len(lines)
@@ -388,9 +397,9 @@ class Converter:
             b["_lines"] = sort_block_lines(b["_lines"], lines, split_columns=(b["label"] not in TABLE_LABELS))
 
         out_blocks, md = [], []
-        if self.cfg.reading_order == "rows":
+        if effective_order == "rows":
             seq = row_major(blocks, self.cfg.row_overlap)
-        elif self.cfg.reading_order == "xycut":
+        elif effective_order == "xycut":
             seq = xy_cut_order(blocks, row_overlap=self.cfg.row_overlap)
         else:
             seq = sorted(blocks, key=lambda b: b["order"] if b.get("order") is not None else 1e9)
@@ -645,7 +654,15 @@ class Converter:
             extra += got
         return [l for i, l in enumerate(lines) if owner.get(i) not in replaced] + extra
 
-    def _table_html(self, img, block, tlines, keep_crops: bool = False, audit_on: bool = False):
+    def _table_html(
+        self,
+        img,
+        block,
+        tlines,
+        keep_crops: bool = False,
+        audit_on: bool = False,
+        cell_recovery: bool | None = None,
+    ):
         H, W = img.shape[:2]
         x0, y0, x1, y1 = [max(0, int(v)) for v in block["bbox"]]
         x1, y1 = min(W, x1), min(H, y1)
@@ -658,7 +675,8 @@ class Converter:
 
         extra_lines: list[dict] = []
         extra_spans: list[schema.AuditSpan] = []
-        if self.cfg.table_cell_recovery and cells:
+        do_cell_recovery = self.cfg.table_cell_recovery if cell_recovery is None else bool(cell_recovery)
+        if do_cell_recovery and cells:
             empty_cands = find_empty_ink_cells(table_crop, cells, crop_lines)
             if empty_cands:
                 sub_crops = []

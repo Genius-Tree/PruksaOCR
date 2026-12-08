@@ -37,6 +37,7 @@ from aksonocr_lite.lm import CharLM, Rescorer, default_latin_document_words, loa
 from aksonocr_lite.models import session as ort_session
 from aksonocr_lite.orient import rotate
 from aksonocr_lite.pipeline import _sort_lines_rows_only
+from aksonocr_lite.router import DocumentClassification, PreRouteResult, classify_document_post, route_document_pre
 from aksonocr_lite.slip_audit import audit_slip_and_qr
 from aksonocr_lite.vlm import VLMConfig, VLMConverter
 
@@ -50,19 +51,35 @@ REC_MODEL_THERMAL = "🔥 Thermal-Tuned rec.onnx (ข้อ 1: ปรับจ�
 REC_MODEL_STOCK = "📦 Stock rec.onnx (AksonOCR-Lite เดิม 4.5MB)"
 REC_MODEL_VLM = f"🚀 PruksaOCR-VLM ({VLM_MODEL_LABEL} Apache-2.0 + Zero-Halu Audit)"
 
+PRESET_AUTO = "✨ อัตโนมัติ — ตรวจจับประเภทเอกสารและ Layout เอง (Auto-Detect)"
+PRESET_GENERAL = "เอกสารทั่วไป / หลายคอลัมน์ (PP-DocLayoutV4 D²RO)"
+PRESET_TABLE = "งบประมาณ / ตารางบัญชี (Rows + Wired Table + 2D Math)"
+PRESET_SLIP = "สลิปโอนเงิน / ใบเสร็จ (Rows + BOT Mini-QR CRC16)"
+PRESET_MOBILE = "ภาพถ่ายมือถือ / บัตร (Mobile Rectify + Glare + Mod-11)"
+
 PRESETS = {
-    "เอกสารทั่วไป / หลายคอลัมน์ (PP-DocLayoutV4 D²RO)": dict(
-        reading_order="layout", tables=True, mobile_preprocess=False, cell_recovery=False,
+    PRESET_AUTO: dict(
+        auto=True, reading_order="auto", tables=True, mobile_preprocess=False, cell_recovery=False,
     ),
-    "งบประมาณ / ตารางบัญชี (Rows + Wired Table + 2D Math)": dict(
-        reading_order="rows", tables=True, mobile_preprocess=False, cell_recovery=True,
+    PRESET_GENERAL: dict(
+        auto=False, reading_order="layout", tables=True, mobile_preprocess=False, cell_recovery=False,
     ),
-    "สลิปโอนเงิน / ใบเสร็จ (Rows + BOT Mini-QR CRC16)": dict(
-        reading_order="rows", tables=False, mobile_preprocess=False, cell_recovery=False,
+    PRESET_TABLE: dict(
+        auto=False, reading_order="rows", tables=True, mobile_preprocess=False, cell_recovery=True,
     ),
-    "ภาพถ่ายมือถือ / บัตร (Mobile Rectify + Glare + Mod-11)": dict(
-        reading_order="rows", tables=False, mobile_preprocess=True, cell_recovery=False,
+    PRESET_SLIP: dict(
+        auto=False, reading_order="rows", tables=False, mobile_preprocess=False, cell_recovery=False,
     ),
+    PRESET_MOBILE: dict(
+        auto=False, reading_order="rows", tables=False, mobile_preprocess=True, cell_recovery=False,
+    ),
+}
+
+_PRESET_KEY_TO_LABEL = {
+    "slip_receipt": PRESET_SLIP,
+    "mobile_card": PRESET_MOBILE,
+    "table": PRESET_TABLE,
+    "auto_layout": PRESET_GENERAL,
 }
 
 _LOCK = threading.Lock()
@@ -242,13 +259,24 @@ def _draw_overlay(
     return cv2.cvtColor(vis, cv2.COLOR_BGR2RGB)
 
 
-def _render_status_and_audit_html(page, decoded_qrs: list[dict], source_name: str, preset_name: str) -> tuple[str, str]:
+def _render_status_and_audit_html(
+    page,
+    decoded_qrs: list[dict],
+    source_name: str,
+    preset_name: str,
+    doc_cls: DocumentClassification | None = None,
+    is_vlm: bool = False,
+) -> tuple[str, str]:
     """Build (banner_html, full_audit_html) cleanly escaped against XSS."""
     s = page.audit_summary or {}
     timings = page.timings or {}
-    total_s = sum(timings.values())
-    t_parts = [f"Total {total_s:.2f}s CPU"]
-    for key in ("mobile", "rotate", "layout", "det", "ocr", "tables", "verify", "audit"):
+    total_s = (
+        float(timings["total"]) + float(timings.get("route", 0.0))
+        if "total" in timings
+        else sum(timings.values())
+    )
+    t_parts = [f"Total {total_s:.2f}s {'VLM' if is_vlm else 'CPU'}"]
+    for key in ("route", "mobile", "rotate", "orient", "layout", "det", "ocr", "vlm", "tables", "verify", "audit"):
         if key in timings:
             t_parts.append(f"{key} {timings[key]*1000:.0f}ms")
     if page.rotation:
@@ -280,11 +308,24 @@ def _render_status_and_audit_html(page, decoded_qrs: list[dict], source_name: st
             f"• ความเสี่ยงสูง {n_high} จุด (ดูรายละเอียดที่แท็บ Zero-Halu Audit)"
         )
 
+    doc_badge_html = ""
+    if doc_cls is not None:
+        sig_txt = " • ".join(doc_cls.signals) if doc_cls.signals else doc_cls.label_en
+        mode_tag = f"โหมด: {doc_cls.resolved_preset}" if doc_cls.resolved_preset else preset_name
+        doc_badge_html = (
+            '<div class="pk-doc-bar">'
+            f'<span class="pk-doc-pill">🧭 ตรวจพบ: {html.escape(doc_cls.label_th)}</span>'
+            f'<span class="pk-doc-sig">{html.escape(sig_txt)}</span>'
+            f'<span class="pk-doc-mode">{html.escape(mode_tag)}</span>'
+            '</div>'
+        )
+
     banner_html = f"""
     <div class="pk-meta-bar">
       <span><strong>{html.escape(source_name)}</strong> ({page.width}×{page.height}px)</span>
       <span class="pk-mono">{html.escape(timing_line)}</span>
     </div>
+    {doc_badge_html}
     <div class="{b_cls}">{html.escape(b_msg)}</div>
     """
 
@@ -610,10 +651,25 @@ def run_ocr(
     show_blocks: bool,
 ):
     img_bgr, src_name = _load_bgr_page(image_path, pdf_file, pdf_page_num)
-    preset = PRESETS.get(preset_name, next(iter(PRESETS.values())))
+    base_preset = PRESETS.get(preset_name, next(iter(PRESETS.values())))
+    is_auto = bool(base_preset.get("auto"))
+    pre_route: PreRouteResult | None = None
+    if is_auto:
+        pre_route = route_document_pre(img_bgr, check_qr=True)
+        preset = dict(
+            reading_order=pre_route.reading_order,
+            tables=pre_route.tables,
+            mobile_preprocess=pre_route.mobile_preprocess,
+            cell_recovery=pre_route.cell_recovery,
+        )
+        effective_preset_label = _PRESET_KEY_TO_LABEL.get(pre_route.preset_key, PRESET_GENERAL)
+    else:
+        preset = base_preset
+        effective_preset_label = preset_name
 
+    use_vlm = rec_model_choice == REC_MODEL_VLM and _has_vlm()
     with _LOCK:
-        if rec_model_choice == REC_MODEL_VLM and _has_vlm():
+        if use_vlm:
             vlm_conv = get_vlm_converter()
             vlm_conv.cfg.rotate = bool(enable_rotate)
             vlm_conv.cfg.mobile_preprocess = bool(preset["mobile_preprocess"])
@@ -692,21 +748,41 @@ def run_ocr(
                     [dict(text=l.text, bbox=l.bbox, char_confidence=l.char_confidence) for l in page.lines],
                 )
 
-    overlay_rgb = _draw_overlay(disp_bgr, page, decoded_qrs, show_blocks=show_blocks)
-    banner_html, audit_html = _render_status_and_audit_html(page, decoded_qrs, src_name, preset_name)
+    if pre_route is not None:
+        page.timings["route"] = round(pre_route.elapsed_ms / 1000.0, 4)
+
     has_formal_table = "<table" in (page.markdown or "").lower()
-    if rec_model_choice == REC_MODEL_VLM and _has_vlm():
-        if preset["reading_order"] == "rows" and not has_formal_table:
+    if is_auto and pre_route and pre_route.preset_key == "auto_layout" and has_formal_table:
+        effective_preset_label = PRESET_TABLE
+    doc_cls = classify_document_post(
+        page,
+        pre_route=pre_route,
+        decoded_qrs=decoded_qrs,
+        resolved_preset=effective_preset_label.split(" (")[0],
+    )
+
+    overlay_rgb = _draw_overlay(disp_bgr, page, decoded_qrs, show_blocks=show_blocks)
+    banner_html, audit_html = _render_status_and_audit_html(
+        page, decoded_qrs, src_name, effective_preset_label, doc_cls=doc_cls, is_vlm=use_vlm,
+    )
+    want_receipt_fmt = (
+        not has_formal_table
+        and (preset["reading_order"] == "rows" or (is_auto and doc_cls.use_receipt_formatter))
+    )
+    if use_vlm:
+        if want_receipt_fmt:
             md_preview, raw_text = _format_vlm_receipt_markdown(page.markdown or "")
         else:
             raw_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
             md_preview = _format_markdown_preview(raw_text)
-    elif preset["reading_order"] == "rows" and not has_formal_table:
+    elif want_receipt_fmt:
         md_preview, raw_text = _format_receipt_rows(page.lines, page.width, page.height)
     else:
         raw_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
         md_preview = _format_markdown_preview(raw_text)
-    json_text = json.dumps(page.to_dict(), ensure_ascii=False, indent=2)
+    out_dict = page.to_dict()
+    out_dict["document_classification"] = doc_cls.to_dict()
+    json_text = json.dumps(out_dict, ensure_ascii=False, indent=2)
     return overlay_rgb, banner_html, md_preview, audit_html, raw_text, json_text
 
 
@@ -735,6 +811,19 @@ CUSTOM_CSS = """
   font-size: 0.82rem; padding: 8px 12px; border-radius: 8px;
   background: var(--background-fill-secondary); margin-bottom: 8px;
 }
+.pk-doc-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  font-size: 0.82rem; padding: 7px 12px; border-radius: 8px;
+  background: var(--background-fill-secondary);
+  border: 1px solid var(--border-color-primary); margin-bottom: 8px;
+}
+.pk-doc-pill {
+  display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 700;
+  background: #e0f2fe; color: #075985; border: 1px solid #bae6fd;
+}
+.dark .pk-doc-pill { background: #0c4a6e; color: #bae6fd; border-color: #0284c7; }
+.pk-doc-sig { opacity: 0.9; font-size: 0.8rem; }
+.pk-doc-mode { margin-left: auto; opacity: 0.72; font-size: 0.76rem; }
 .pk-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.79rem; }
 .pk-banner {
   padding: 10px 14px; border-radius: 8px; font-weight: 600; font-size: 0.88rem; margin-bottom: 10px;
@@ -834,8 +923,8 @@ def build_demo() -> gr.Blocks:
 
                 preset_in = gr.Radio(
                     choices=list(PRESETS.keys()),
-                    value="งบประมาณ / ตารางบัญชี (Rows + Wired Table + 2D Math)",
-                    label="เลือกโหมดให้เหมาะกับประเภทเอกสาร",
+                    value=PRESET_AUTO,
+                    label="เลือกโหมดให้เหมาะกับประเภทเอกสาร (ค่าเริ่มต้น: ตรวจจับอัตโนมัติ)",
                 )
 
                 rec_choices = []
@@ -867,13 +956,13 @@ def build_demo() -> gr.Blocks:
 
                 run_btn = gr.Button("🌿 อ่านเอกสาร (Run PruksaOCR)", variant="primary", size="lg")
 
-                # 3 clean, zero-PII synthetic Thai examples
+                # 3 clean, zero-PII synthetic Thai examples (all run through Auto-Detect by default)
                 examples_data = [
                     [
                         str(SAMPLES_DIR / "invoice.png"),
                         None,
                         1,
-                        "งบประมาณ / ตารางบัญชี (Rows + Wired Table + 2D Math)",
+                        PRESET_AUTO,
                         rec_choices[0],
                         True,
                         True,
@@ -885,7 +974,7 @@ def build_demo() -> gr.Blocks:
                         str(SAMPLES_DIR / "slip_qr.png"),
                         None,
                         1,
-                        "สลิปโอนเงิน / ใบเสร็จ (Rows + BOT Mini-QR CRC16)",
+                        PRESET_AUTO,
                         rec_choices[0],
                         True,
                         True,
@@ -897,7 +986,7 @@ def build_demo() -> gr.Blocks:
                         str(SAMPLES_DIR / "multicolumn.png"),
                         None,
                         1,
-                        "เอกสารทั่วไป / หลายคอลัมน์ (PP-DocLayoutV4 D²RO)",
+                        PRESET_AUTO,
                         rec_choices[0],
                         True,
                         True,
