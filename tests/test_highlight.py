@@ -190,8 +190,9 @@ def test_vlm_receipt_html_highlights_flagged_price_and_preserves_clean_rows():
     assert "| 1 | กล้วยหอมทอง | 9.00N |" in raw_md
     assert "pk-hl-bar" in out_html
     assert "#1 ▲" in out_html
-    assert '<mark class="pk-hl-txt"' in out_html
-    assert "9.00N</mark>" in out_html
+    assert '<span class="pk-hl-txt"' in out_html
+    assert "9.00N</span>" in out_html
+    assert "<mark" not in out_html
     assert 'popovertarget="pk-tip-1-1"' in out_html
     assert 'id="pk-tip-1-1" popover="auto"' in out_html
 

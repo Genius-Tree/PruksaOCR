@@ -1111,14 +1111,26 @@ CUSTOM_CSS = """
 /* Inline highlighted spans (pure copy-paste: badge + popover are user-select: none) */
 .pk-hl { display: inline; position: relative; }
 .pk-hl-txt {
-  background: transparent; color: inherit; padding: 1px 3px; border-radius: 4px;
+  background: transparent; color: inherit; padding: 1px 4px; border-radius: 4px;
 }
 .pk-hl-med .pk-hl-txt {
-  background: rgba(245, 158, 11, 0.16);
-  border-bottom: 2px solid #f59e0b;
+  background: #fef3c7;
+  color: #78350f;
+  border-bottom: 2px solid #d97706;
 }
 .pk-hl-high .pk-hl-txt {
-  background: rgba(239, 68, 68, 0.18);
+  background: #fee2e2;
+  color: #7f1d1d;
+  border-bottom: 2px solid #dc2626;
+}
+.dark .pk-hl-med .pk-hl-txt {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fef3c7;
+  border-bottom: 2px solid #f59e0b;
+}
+.dark .pk-hl-high .pk-hl-txt {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fee2e2;
   border-bottom: 2px solid #ef4444;
 }
 .pk-td-med { background: rgba(245, 158, 11, 0.08) !important; }

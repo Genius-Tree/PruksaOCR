@@ -232,7 +232,7 @@ def render_highlighted_span(text: str, entry: FlagEntry, tip_ids: _TipIdGen) -> 
 
     return (
         f'<span class="pk-hl pk-hl-{sev_cls}">'
-        f'<mark class="pk-hl-txt" title="{title_attr}">{html.escape(text)}</mark>'
+        f'<span class="pk-hl-txt" title="{title_attr}">{html.escape(text)}</span>'
         f'<button type="button" class="pk-hl-tag" popovertarget="{tip_id}" '
         f'aria-label="{aria_lbl}">#{entry.num} {icon}</button>'
         f'<div id="{tip_id}" popover="auto" role="tooltip" class="pk-tip pk-tip-{sev_cls}">'
