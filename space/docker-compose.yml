@@ -13,6 +13,9 @@ services:
       - OMP_NUM_THREADS=8
       - HF_HOME=/cache/huggingface
       - AKSONOCR_CACHE=/cache/aksonocr
+      - PRUKSAOCR_VLM_URL=${PRUKSAOCR_VLM_URL:-}
+      - PRUKSAOCR_VLM_MODEL=${PRUKSAOCR_VLM_MODEL:-typhoon-ocr2-2b}
+      - PRUKSAOCR_VLM_API_KEY=${PRUKSAOCR_VLM_API_KEY:-local}
     volumes:
       - pruksaocr_cache:/cache
       - ../aksonocr_lite:/app/aksonocr_lite:ro

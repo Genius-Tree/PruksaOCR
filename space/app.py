@@ -45,9 +45,10 @@ THERMAL_REC_PATH = os.getenv("PRUKSAOCR_THERMAL_REC", "/cache/rec_thermal.onnx")
 VLM_URL = os.getenv("PRUKSAOCR_VLM_URL", "").strip()
 VLM_MODEL = os.getenv("PRUKSAOCR_VLM_MODEL", "typhoon-ocr2-2b").strip()
 VLM_API_KEY = os.getenv("PRUKSAOCR_VLM_API_KEY", "local").strip()
+VLM_MODEL_LABEL = VLM_MODEL.split("/")[-1].split(":")[0] if VLM_MODEL else "typhoon-ocr2-2b"
 REC_MODEL_THERMAL = "🔥 Thermal-Tuned rec.onnx (ข้อ 1: ปรับจูนฟอนต์สลิป/POS 4.5MB)"
 REC_MODEL_STOCK = "📦 Stock rec.onnx (AksonOCR-Lite เดิม 4.5MB)"
-REC_MODEL_VLM = f"🚀 PruksaOCR-VLM ({VLM_MODEL} Apache-2.0 + Zero-Halu Audit)"
+REC_MODEL_VLM = f"🚀 PruksaOCR-VLM ({VLM_MODEL_LABEL} Apache-2.0 + Zero-Halu Audit)"
 
 PRESETS = {
     "เอกสารทั่วไป / หลายคอลัมน์ (PP-DocLayoutV4 D²RO)": dict(
@@ -574,7 +575,13 @@ def run_ocr(
                 c_cpu.tatr = None
                 c_cpu.page_ori = _BASE_PAGE_ORI if enable_rotate else None
                 cpu_ref = c_cpu.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
-            page = vlm_conv.convert_image(img_bgr, page_num=max(1, int(pdf_page_num)), cpu_ref_page=cpu_ref)
+            try:
+                page = vlm_conv.convert_image(img_bgr, page_num=max(1, int(pdf_page_num)), cpu_ref_page=cpu_ref)
+            except RuntimeError as exc:
+                raise gr.Error(
+                    f"เซิร์ฟเวอร์ VLM ไม่พร้อมใช้งานชั่วคราว ({exc}) — "
+                    "สามารถสลับไปใช้โหมด 🔥 Thermal-Tuned rec.onnx (CPU 4.5MB) แทนได้ทันทีครับ"
+                ) from exc
 
             disp_bgr = img_bgr
             if preset["mobile_preprocess"]:

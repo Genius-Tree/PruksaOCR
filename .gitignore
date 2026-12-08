@@ -13,4 +13,6 @@ tools/export_rec.py
 web/node_modules/
 web/dist/
 web/public/ort/
+.env
+space/.env
 
