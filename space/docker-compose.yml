@@ -1,0 +1,21 @@
+services:
+  pruksaocr:
+    container_name: pruksaocr
+    build:
+      context: ..
+      dockerfile: space/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "7860:7860"
+    environment:
+      - GRADIO_SERVER_NAME=0.0.0.0
+      - GRADIO_SERVER_PORT=7860
+      - OMP_NUM_THREADS=8
+      - HF_HOME=/cache/huggingface
+      - AKSONOCR_CACHE=/cache/aksonocr
+    volumes:
+      - pruksaocr_cache:/cache
+    mem_limit: 8g
+
+volumes:
+  pruksaocr_cache:

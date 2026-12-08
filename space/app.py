@@ -575,10 +575,14 @@ def build_demo() -> gr.Blocks:
 demo = build_demo()
 
 if __name__ == "__main__":
+    # Pre-warm ONNX Runtime sessions into persistent cache volume in background so first visitor is instant
+    if os.getenv("PRUKSAOCR_PREWARM", "1") == "1":
+        threading.Thread(target=get_converter, daemon=True).start()
     launch_sig = inspect.signature(demo.launch).parameters
+    default_host = "0.0.0.0" if (os.getenv("SPACE_ID") or os.getenv("GRADIO_SERVER_NAME") == "0.0.0.0") else "127.0.0.1"
     kw = dict(
-        server_name="0.0.0.0" if os.getenv("SPACE_ID") else "127.0.0.1",
-        server_port=int(os.getenv("PORT", "7860")),
+        server_name=os.getenv("GRADIO_SERVER_NAME", default_host),
+        server_port=int(os.getenv("GRADIO_SERVER_PORT", os.getenv("PORT", "7860"))),
         ssr_mode=False,
     )
     if "theme" in launch_sig:
