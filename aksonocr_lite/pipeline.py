@@ -72,6 +72,9 @@ class Config:
                                          # rows: snowball-proof horizontal row-major (best for row-aligned tables/forms).
                                          # xycut: recursive XY-Cut (handles multi-column pages + full-width headers).
                                          # auto: single-pass PP-DocLayoutV4 decision (table-dominant -> rows+cell_recovery, else layout).
+    order_guard: bool = True             # reading_order="layout" only: when the layout model's order reads most
+                                         # stacked block pairs bottom block first, the prediction has failed and
+                                         # that page falls back to `rows` order (see layout_order_inverted)
     row_overlap: float = 0.3             # y-overlap (fraction of the shorter block) to count as the same row
     keep_short_captions: bool = False    # emit a figure's text even when it is a single short line. Off keeps
                                          # 1.0.0 behaviour, which discards it silently.
@@ -83,7 +86,11 @@ class Config:
                                          #   >= figure_text_min_conf); otherwise the picture is just <figure>.
                                          # drop: pictures never contribute text; captions outside them still do.
     figure_text_min_conf: float = 0.90   # per-line char_confidence a picture's text must reach under "confident"
-    lm_path: str | None = None           # character n-gram model (see lm.py). None: plain greedy decode (1.0.0).
+    line_image: bool = True              # an input that is itself one text line (a small strip in which the detector
+                                         # found at most one line) is also read whole, and the more confident of the
+                                         # two readings is kept. The recognizer is sensitive to how a line is
+                                         # cropped, and on a line crop the detector's box is a second, worse crop.
+    lm_path: str | None = None          # character n-gram model (see lm.py). None: plain greedy decode (1.0.0).
                                          # With a model, uncertain Thai clusters are re-read against it; digits,
                                          # Latin and punctuation are never changed.
     lexicon_path: str | None = None      # word list, one per line, for the rescoring guard (default: PyThaiNLP's)
@@ -303,6 +310,9 @@ class Converter:
                 h, w = img.shape[:2]
                 blocks, lines, empty_drops = _run_layout_det_rec(img)
         lines = filter_bad_lines(lines, page_wh=(w, h))
+        if self.cfg.line_image and is_line_image(w, h, lines, empty_drops):
+            lines, empty_drops = self._read_line_image(img, lines, empty_drops, keep_crops=keep_crops)
+            tick("line_image")
 
         # Phase 4B: Chart-vs-Table disambiguation guard — demote mislabelled bar/pie charts before table parsing
         for b in blocks:
@@ -397,6 +407,8 @@ class Converter:
             b["_lines"] = sort_block_lines(b["_lines"], lines, split_columns=(b["label"] not in TABLE_LABELS))
 
         out_blocks, md = [], []
+        if effective_order == "layout" and self.cfg.order_guard and layout_order_inverted(blocks):
+            effective_order = "rows"
         if effective_order == "rows":
             seq = row_major(blocks, self.cfg.row_overlap)
         elif effective_order == "xycut":
@@ -613,6 +625,26 @@ class Converter:
                 entry["_crop"] = np.ascontiguousarray(crop[::-1, ::-1]) if rflip else crop
             out.append(entry)
         return out
+
+    def _read_line_image(self, img, lines, empty_drops, keep_crops: bool = False):
+        """Read a line image (see `is_line_image`) whole and keep the better of that and the detector's crop.
+
+        The whole picture replaces the detector's line when the detector's line came back blank or was not found
+        at all (and the whole-picture reading is itself credible), or when the recognizer is more confident of the
+        whole picture than of the detector's crop. Either way the text stays one recognizer reading of pixels in
+        this image; nothing is merged or invented. Returns (lines, empty_drops)."""
+        h, w = img.shape[:2]
+        quad = np.array([[0, 0], [w, 0], [w, h], [0, h]], dtype=np.float32)
+        whole = self._recognize_quads(img, [quad], keep_crops=keep_crops)
+        if not whole or not whole[0]["text"].strip():
+            return lines, empty_drops
+        cand = whole[0]
+        current = lines[0] if lines else None
+        if current is None or not (current.get("text") or "").strip():
+            take = cand["char_confidence"] >= LINE_IMAGE_MIN_CONF
+        else:
+            take = cand["char_confidence"] > current["char_confidence"]
+        return ([cand], []) if take else (lines, empty_drops)
 
     def _lines(self, img, unclip_ratio, keep_crops: bool = False, empty_drops: list[dict] | None = None):
         quads = self.det(img, unclip_ratio=unclip_ratio)
@@ -979,6 +1011,36 @@ def row_major(blocks, min_overlap=0.3):
     return _row_major_generic(blocks, get_bbox=lambda b: b["bbox"], min_overlap=min_overlap)
 
 
+ORDER_GUARD_MIN_RATIO = 0.5   # share of stacked block pairs read bottom block first that marks an order as failed
+ORDER_GUARD_MIN_PAIRS = 2     # ... and the least number of such pairs (one alone can be a sidebar or a caption)
+
+
+def layout_order_inverted(blocks: list[dict]) -> bool:
+    """True when the layout model's reading order runs against the page: of the block pairs that sit one above
+    the other in the same column, at least half are read lower block first.
+
+    Whatever the layout (one column, several, a title across the top), two blocks stacked in one column are read
+    top down. A predicted order that breaks this for a pair may be placing a sidebar or a caption; one that breaks
+    it for most pairs has failed, and D2RO does fail this way on some pages (a letter read from the signature up
+    to the letterhead). Blocks that carry no text have no say.
+    """
+    seq = [b for b in sorted(blocks, key=lambda b: b["order"] if b.get("order") is not None else 1e9)
+           if b.get("_lines") or b.get("html")]
+    pairs = inverted = 0
+    for i, first in enumerate(seq):
+        a = first["bbox"]
+        for later in seq[i + 1:]:
+            b = later["bbox"]
+            if min(a[2], b[2]) - max(a[0], b[0]) < 0.5 * min(a[2] - a[0], b[2] - b[0]):
+                continue  # side by side, not stacked: either order can be right
+            if a[3] <= b[1] + 2:
+                pairs += 1
+            elif b[3] <= a[1] + 2:
+                pairs += 1
+                inverted += 1
+    return inverted >= ORDER_GUARD_MIN_PAIRS and inverted >= ORDER_GUARD_MIN_RATIO * pairs
+
+
 def _projection_split(blocks: list[dict], axis: int, min_gap: float) -> list[list[dict]] | None:
     """Split `blocks` along axis (0 = X columns, 1 = Y bands) at every clean whitespace gap >= min_gap."""
     if len(blocks) <= 1:
@@ -1089,6 +1151,29 @@ def format_html_tables(md):
     if "<table" in md.lower():
         md = _TABLE_TAG_RE.sub(lambda m: m.group(1).strip() + "\n", md)
     return "\n".join(l for l in md.splitlines() if l.strip())
+
+
+# -------------------------------------------------------------------- line images
+LINE_IMAGE_MAX_H = 256        # px. A taller input is a page or a photo, not a crop of one line
+LINE_IMAGE_MIN_ASPECT = 1.5   # width / height. Squarer inputs are icons, stamps or single glyphs
+LINE_IMAGE_MIN_COVER = 0.6    # the one detected line must span this share of the width to be "the" line
+LINE_IMAGE_MIN_CONF = 0.80    # char_confidence the whole-picture reading needs when there is nothing to beat
+
+
+def is_line_image(w: int, h: int, lines: list[dict], empty_drops: list[dict] | None = None) -> bool:
+    """True when the input picture is itself one line of text: a small landscape strip in which the detector
+    found nothing, or a single line that spans it. Two or more detected lines, or one short line inside a wider
+    picture, mean the picture has structure of its own and is left to the normal pipeline."""
+    if h <= 0 or h > LINE_IMAGE_MAX_H or w < LINE_IMAGE_MIN_ASPECT * h:
+        return False
+    found = list(lines) + list(empty_drops or [])
+    if len(found) > 1:
+        return False
+    if found:
+        b = found[0]["bbox"]
+        if (b[2] - b[0]) < LINE_IMAGE_MIN_COVER * w:
+            return False
+    return True
 
 
 # -------------------------------------------------------------------- small-crop padding & detection filter
