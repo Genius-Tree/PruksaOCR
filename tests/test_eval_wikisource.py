@@ -1,7 +1,10 @@
 """The Wikisource old-books development set: selection, text clean-up and scoring (no network, no weights)."""
 import json
 
-from eval.wikisource_oldbooks import choose_pages, html_to_text, norm, page_cer, score_runs, split_page_wikitext, thai_ratio
+from eval.wikisource_oldbooks import (
+    choose_pages, html_to_text, join_for_batch_render, norm, page_cer, page_thumb_url, score_runs, shared_text,
+    split_batch_text, split_page_wikitext, thai_ratio,
+)
 
 
 def test_page_wikitext_splits_into_header_body_footer_without_the_quality_tag():
@@ -15,6 +18,8 @@ def test_rendered_html_becomes_one_block_per_line_without_footnote_markers():
     rendered = ('<div class="mw-parser-output"><style>.x{color:red}</style><div class="center"><p>๒</p></div>'
                 '<p>บรรทัดแรก<sup id="cite_ref-1" class="reference"><a href="#n">[1]</a></sup> ต่อ<br />บรรทัดสอง &amp; สาม</p></div>')
     assert html_to_text(rendered) == "๒\nบรรทัดแรก ต่อ\nบรรทัดสอง & สาม"
+    head = "<table><tbody><tr><td>เล่ม 39</td><td>ราชกิจจานุเบกษา</td><td>น่า 449</td></tr></tbody></table><p>เนื้อความ</p>"
+    assert html_to_text(head) == "เล่ม 39 ราชกิจจานุเบกษา น่า 449\nเนื้อความ"
 
 
 def test_thai_ratio_separates_thai_books_from_english_ones():
@@ -66,3 +71,40 @@ def test_missing_predictions_count_as_empty_pages():
     pages = [{"id": "x", "book": "ก", "reference": "ข้อความ"}]
     rep = score_runs(pages, {"run": {}})
     assert rep["runs"]["run"]["missing"] == 1 and rep["runs"]["run"]["cer_by_book_mean"] == 1.0
+
+
+def test_pages_rendered_in_one_request_split_back_or_report_that_they_did_not():
+    joined = join_for_batch_render(["หน้าแรก", "หน้าสอง\n\nย่อหน้า"])
+    assert joined.count("@@PAGESEP") == 2
+    rendered = "@@PAGESEP0@@\nหน้าแรก\n@@PAGESEP1@@\nหน้าสอง\nย่อหน้า"       # what html_to_text gives back
+    assert split_batch_text(rendered, 2) == ["หน้าแรก", "หน้าสอง\nย่อหน้า"]
+    assert split_batch_text("@@PAGESEP0@@\nหน้าแรก หน้าสอง", 2) is None        # a marker was swallowed by an open table
+    assert split_batch_text("@@PAGESEP1@@\nก\n@@PAGESEP0@@\nข", 2) is None
+    assert split_batch_text("ข้อความหลุด\n@@PAGESEP0@@\nก", 1) is None
+
+
+def test_scan_url_of_another_page_of_the_same_file():
+    url = "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Book_%281%29.djvu/page64-1280px-Book_%281%29.djvu.jpg?utm_source=x"
+    assert page_thumb_url(url, 64, 7) == "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Book_%281%29.djvu/page7-1280px-Book_%281%29.djvu.jpg"
+    import pytest
+    with pytest.raises(ValueError):
+        page_thumb_url("https://example.org/Book.djvu.jpg", 64, 7)
+
+
+def test_a_translation_set_beside_a_foreign_scan_is_left_out_but_a_badly_read_page_is_not():
+    thai = "ผู้พิมพ์เจ้าเดียวกันนี้จะส่งกฤษฎีกาของสมัชชาแห่งชาติฉบับสมบูรณ์ซึ่งจัดแบ่งตามลำดับเนื้อหา"
+    french = "le meme imprimeur va livrer a l impression une edition complette des decrets de l Assemblee nationale"
+    garbled = thai.replace("ก", "ถ").replace("ส", "ล")                  # the right page, read badly
+    assert shared_text(thai, french) < 0.05
+    assert shared_text(thai, garbled) > 0.3
+    assert shared_text("", "อะไรก็ได้") == 0.0
+
+    pages = [{"id": "tr", "book": "Constitution", "reference": thai},
+             {"id": "ok", "book": "พงศาวดาร", "reference": thai},
+             {"id": "lost", "book": "กฎหมาย", "reference": thai}]
+    rep = score_runs(pages, {"run": {"tr": french, "ok": garbled}})    # "lost" was not produced at all
+    assert rep["unrelated"] == ["tr"]
+    assert rep["pages"] == 2 and rep["books"] == 2
+    assert rep["by_book"]["กฎหมาย"]["run"] == 1.0                       # a lost page still counts in full
+    assert 0.0 < rep["by_book"]["พงศาวดาร"]["run"] < 0.5
+

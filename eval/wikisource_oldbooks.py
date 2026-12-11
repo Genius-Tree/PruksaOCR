@@ -15,6 +15,10 @@ be used freely during development while the benchmark stays the final test.
 
 Nothing fetched is committed: `.cache/` is git-ignored. Scores use a simple normalizer defined here, not the
 leaderboard's, so they compare runs on this set with each other and are not leaderboard numbers.
+
+Two things keep the absolute numbers high and are the same for every run: a scan is never wider than its source
+file, so some books arrive at about 500 px; and a running head is rendered in the order its template lists the
+parts (left, right, centre), which is not always the order they are printed in.
 """
 from __future__ import annotations
 
@@ -27,6 +31,7 @@ import statistics
 import sys
 import time
 import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import defaultdict
@@ -56,6 +61,7 @@ def html_to_text(rendered: str) -> str:
     """Rendered wiki HTML -> plain text, one block per line. Footnote markers and style blocks are dropped."""
     s = re.sub(r"(?is)<style.*?</style>|<script.*?</script>|<sup[^>]*reference.*?</sup>", "", rendered or "")
     s = re.sub(r"(?i)<br\s*/?>|</(?:p|div|li|tr|h[1-6]|dd|dt|table|caption)>", "\n", s)
+    s = re.sub(r"(?i)</t[dh]>", " ", s)            # cells of a running head (volume | title | page) stay apart
     s = html.unescape(re.sub(r"<[^>]+>", "", s))
     return "\n".join(line.strip() for line in s.splitlines() if line.strip())
 
@@ -85,6 +91,33 @@ def choose_pages(titles: list[str], excluded_books: set[str], per_book: int, see
     return out
 
 
+_SEP = "@@PAGESEP{}@@"
+_SEP_RE = re.compile(r"@@PAGESEP(\d+)@@")
+
+
+def join_for_batch_render(wikitexts: list[str]) -> str:
+    """Several pages in one parser call, each preceded by a marker paragraph that survives rendering."""
+    return "\n\n".join(f"{_SEP.format(i)}\n\n{w}" for i, w in enumerate(wikitexts))
+
+
+def split_batch_text(text: str, n: int) -> list[str] | None:
+    """Undo join_for_batch_render on the rendered plain text. None when a marker went missing or out of order,
+    which happens when one page leaves a table or a tag open: the caller then renders that batch page by page."""
+    parts = _SEP_RE.split(text)
+    marks = parts[1::2]
+    if marks != [str(i) for i in range(n)] or parts[0].strip():
+        return None
+    return [seg.strip() for seg in parts[2::2]]
+
+
+def page_thumb_url(sample_url: str, sample_page: int, page: int) -> str:
+    """Scan URL of another page of the same file, from one URL the API returned (…/page64-1280px-Name.djvu.jpg)."""
+    out, n = re.subn(rf"/page{sample_page}-(\d+px-)", rf"/page{page}-\1", sample_url.split("?")[0])
+    if n != 1:
+        raise ValueError(f"unexpected thumbnail URL: {sample_url}")
+    return out
+
+
 def norm(s: str) -> str:
     """Markup stripped, NFC, sara am composed, whitespace collapsed, spaces between Thai characters removed."""
     s = html.unescape(re.sub(r"<[^>]+>", " ", s or ""))
@@ -108,13 +141,33 @@ def page_cer(reference: str, output: str) -> float:
     return min(1.0, d / max(len(g), 1))
 
 
+def shared_text(reference: str, output: str, n: int = 4) -> float:
+    """Share of the reference's character n-grams that also occur in the output. A badly read page of the right
+    text still shares most of them; a page whose reference is a translation of the scan, or belongs to another
+    scan, shares almost none."""
+    g, o = norm(reference), norm(output)
+    grams = {g[i:i + n] for i in range(len(g) - n + 1)}
+    return len(grams & {o[i:i + n] for i in range(len(o) - n + 1)}) / len(grams) if grams else 0.0
+
+
+UNRELATED_BELOW = 0.2   # the pages seen so far fall at 0.05 or less (translations) or at 0.4 and above (real pages)
+
+
 def score_runs(pages: list[dict], runs: dict[str, dict[str, str]], ref: str | None = None, n_boot: int = 2000, seed: int = 7) -> dict:
     """Per-book and overall CER for each run. The headline is the mean over books, so one long book cannot carry
-    the result. With `ref`, also the paired difference to that run with a bootstrap interval over books."""
+    the result. With `ref`, also the paired difference to that run with a bootstrap interval over books.
+
+    A page whose reference shares almost no text with any run's output is not a transcription of its scan (Thai
+    Wikisource also hosts Thai translations set beside a foreign-language scan). Such pages are left out and listed
+    under "unrelated". A page that some run did not produce at all is kept: that is a lost page, not a bad pair."""
+    unrelated = [p["id"] for p in pages
+                 if any(preds.get(p["id"]) for preds in runs.values())
+                 and all(shared_text(p["reference"], preds.get(p["id"], "")) < UNRELATED_BELOW for preds in runs.values() if preds.get(p["id"]))]
+    pages = [p for p in pages if p["id"] not in set(unrelated)]
     per_page = {name: {p["id"]: page_cer(p["reference"], preds.get(p["id"], "")) for p in pages} for name, preds in runs.items()}
     books = sorted({p["book"] for p in pages})
     ids_of = {b: [p["id"] for p in pages if p["book"] == b] for b in books}
-    report: dict = {"pages": len(pages), "books": len(books), "runs": {}}
+    report: dict = {"pages": len(pages), "books": len(books), "unrelated": unrelated, "runs": {}}
     book_means: dict[str, dict[str, float]] = {}
     for name, cers in per_page.items():
         book_means[name] = {b: statistics.mean(cers[i] for i in ids_of[b]) for b in books}
@@ -141,38 +194,41 @@ def score_runs(pages: list[dict], runs: dict[str, dict[str, str]], ref: str | No
 
 # ---------------------------------------------------------------- network
 class Wiki:
+    """Serial, paced access. The API throttles anonymous bursts with HTTP 429, so requests are spaced out, batched
+    where the API allows it, and a 429 is waited out (Retry-After when given) instead of retried at once."""
+
     def __init__(self, user_agent: str, pause: float):
         self.ua, self.pause = user_agent, pause
+
+    def _open(self, req: urllib.request.Request, timeout: int) -> bytes:
+        for attempt in range(6):
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as r:
+                    return r.read()
+            except urllib.error.HTTPError as e:
+                if e.code not in (429, 503) or attempt == 5:
+                    raise
+                wait = int(e.headers.get("Retry-After") or 0) or 60 * (attempt + 1)
+                print(f"  HTTP {e.code}: waiting {wait}s", flush=True)
+                time.sleep(wait)
+            except OSError:
+                if attempt == 5:
+                    raise
+                time.sleep(10 * (attempt + 1))
+        raise RuntimeError("unreachable")
 
     def call(self, post: bool = False, **params) -> dict:
         params.update(format="json", formatversion="2")
         q = urllib.parse.urlencode(params)
         req = urllib.request.Request(API if post else f"{API}?{q}", data=q.encode() if post else None, headers={"User-Agent": self.ua})
-        for attempt in range(4):
-            try:
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    out = json.load(r)
-                time.sleep(self.pause)
-                return out
-            except Exception:  # transient network or rate-limit error: back off and retry
-                if attempt == 3:
-                    raise
-                time.sleep(5 * (attempt + 1))
-        raise RuntimeError("unreachable")
+        out = json.loads(self._open(req, 60))
+        time.sleep(self.pause)
+        return out
 
     def fetch(self, url: str) -> bytes:
-        req = urllib.request.Request(url, headers={"User-Agent": self.ua})
-        for attempt in range(4):
-            try:
-                with urllib.request.urlopen(req, timeout=120) as r:
-                    data = r.read()
-                time.sleep(self.pause)
-                return data
-            except Exception:
-                if attempt == 3:
-                    raise
-                time.sleep(5 * (attempt + 1))
-        raise RuntimeError("unreachable")
+        data = self._open(urllib.request.Request(url, headers={"User-Agent": self.ua}), 120)
+        time.sleep(min(self.pause, 0.3))
+        return data
 
     def category_pages(self, category: str) -> list[str]:
         titles, cont = [], {}
@@ -182,6 +238,27 @@ class Wiki:
             if "continue" not in d:
                 return titles
             cont = d["continue"]
+
+    def wikitexts(self, titles: list[str]) -> dict[str, tuple[int, str]]:
+        """title -> (page id, stored text), one request for the whole batch."""
+        d = self.call(post=True, action="query", titles="|".join(titles), prop="revisions", rvprop="content", rvslots="main")
+        return {pg["title"]: (pg["pageid"], pg["revisions"][0]["slots"]["main"]["content"])
+                for pg in d["query"]["pages"] if "revisions" in pg}
+
+    def render(self, wikitexts: list[str]) -> list[str]:
+        """Plain text of each page, rendered by the wiki's own parser: one request when the batch splits cleanly."""
+        if len(wikitexts) > 1:
+            d = self.call(post=True, action="parse", text=join_for_batch_render(wikitexts), contentmodel="wikitext", prop="text", disablelimitreport="1")
+            parts = split_batch_text(html_to_text(d["parse"]["text"]), len(wikitexts))
+            if parts is not None:
+                return parts
+        return [html_to_text(self.call(post=True, action="parse", text=w, contentmodel="wikitext", prop="text", disablelimitreport="1")["parse"]["text"])
+                for w in wikitexts]
+
+    def scan(self, book: str, page: int, width: int) -> dict:
+        ii = self.call(action="query", titles=f"File:{book}", prop="imageinfo", iiprop="url|size|extmetadata", iiurlwidth=str(width),
+                       iiurlparam=f"page{page}-{width}px", iiextmetadatafilter="LicenseShortName")["query"]["pages"][0]
+        return (ii.get("imageinfo") or [{}])[0]
 
 
 def build(a) -> int:
@@ -195,45 +272,54 @@ def build(a) -> int:
 
     index = out / "pages.jsonl"
     have = {json.loads(line)["title"] for line in index.open(encoding="utf-8")} if index.exists() else set()
+    todo = [c for c in chosen if c[2] not in have]
     n_kept = len(have)
+    scans: dict[str, tuple[dict, int]] = {}      # book -> (one imageinfo answer, the page it was asked for)
     with index.open("a", encoding="utf-8") as f:
-        for book, no, title in chosen:
+        for start in range(0, len(todo), a.batch):
             if n_kept >= a.max_pages:
                 break
-            if title in have:
+            chunk = todo[start:start + a.batch]
+            stored = wiki.wikitexts([t for _, _, t in chunk])
+            rows = []
+            for book, no, title in chunk:
+                if title in stored:
+                    head, body, foot = split_page_wikitext(stored[title][1])
+                    wikitext = "\n\n".join(x for x in (head, body, foot) if x)
+                    if wikitext:
+                        rows.append((book, no, title, stored[title][0], wikitext))
+            if not rows:
                 continue
-            d = wiki.call(action="query", titles=title, prop="revisions", rvprop="content", rvslots="main")
-            page = d["query"]["pages"][0]
-            if "revisions" not in page:
-                continue
-            head, body, foot = split_page_wikitext(page["revisions"][0]["slots"]["main"]["content"])
-            wikitext = "\n\n".join(x for x in (head, body, foot) if x)
-            if not wikitext:
-                continue
-            rendered = wiki.call(post=True, action="parse", text=wikitext, contentmodel="wikitext", prop="text", disablelimitreport="1", title=title)
-            reference = html_to_text(rendered["parse"]["text"])
-            if len(reference) < a.min_chars or thai_ratio(reference) < a.min_thai:
-                continue
-            info = wiki.call(action="query", titles=f"File:{book}", prop="imageinfo", iiprop="url|size|extmetadata",
-                             iiurlwidth=str(a.width), iiurlparam=f"page{no}-{a.width}px",
-                             iiextmetadatafilter="LicenseShortName")["query"]["pages"][0]
-            ii = (info.get("imageinfo") or [{}])[0]
-            if not ii.get("thumburl"):
-                continue
-            pid = f"ws{a.level}_{page['pageid']}"
-            (out / "images" / f"{pid}.jpg").write_bytes(wiki.fetch(ii["thumburl"]))
-            row = {
-                "id": pid, "book": book, "page": no, "title": title, "quality": a.level, "reference": reference,
-                "image": f"images/{pid}.jpg", "width": ii.get("thumbwidth"), "height": ii.get("thumbheight"),
-                "scan_licence": ((ii.get("extmetadata") or {}).get("LicenseShortName") or {}).get("value"),
-                "text_licence": "CC-BY-SA-4.0 (Thai Wikisource contributors)",
-                "source_url": "https://th.wikisource.org/wiki/" + urllib.parse.quote(title.replace(" ", "_")),
-            }
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
-            f.flush()
-            n_kept += 1
-            if n_kept % 25 == 0:
-                print(f"  {n_kept} pages", flush=True)
+            for (book, no, title, pageid, _), reference in zip(rows, wiki.render([r[4] for r in rows])):
+                if n_kept >= a.max_pages:
+                    break
+                if len(reference) < a.min_chars or thai_ratio(reference) < a.min_thai:
+                    continue
+                if book not in scans:
+                    scans[book] = (wiki.scan(book, no, a.width), no)
+                ii, asked = scans[book]
+                if not ii.get("thumburl"):
+                    continue
+                try:
+                    image = wiki.fetch(ii["thumburl"].split("?")[0] if no == asked else page_thumb_url(ii["thumburl"], asked, no))
+                except (urllib.error.HTTPError, ValueError):   # this page is scaled differently: ask for it by name
+                    one = wiki.scan(book, no, a.width)
+                    if not one.get("thumburl"):
+                        continue
+                    image = wiki.fetch(one["thumburl"].split("?")[0])
+                pid = f"ws{a.level}_{pageid}"
+                (out / "images" / f"{pid}.jpg").write_bytes(image)
+                row = {
+                    "id": pid, "book": book, "page": no, "title": title, "quality": a.level, "reference": reference,
+                    "image": f"images/{pid}.jpg",
+                    "scan_licence": ((ii.get("extmetadata") or {}).get("LicenseShortName") or {}).get("value"),
+                    "text_licence": "CC-BY-SA-4.0 (Thai Wikisource contributors)",
+                    "source_url": "https://th.wikisource.org/wiki/" + urllib.parse.quote(title.replace(" ", "_")),
+                }
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+                f.flush()
+                n_kept += 1
+            print(f"  {n_kept} pages", flush=True)
     print(f"done: {n_kept} pages in {index}", flush=True)
     return 0
 
@@ -268,6 +354,8 @@ def score(a) -> int:
         runs[name] = {r["id"]: r.get("output") or "" for r in map(json.loads, open(path, encoding="utf-8"))}
     rep = score_runs(pages, runs, ref=a.ref or None)
     print(f"{rep['pages']} pages from {rep['books']} books (CER, lower is better; headline = mean over books)")
+    if rep["unrelated"]:
+        print(f"  left out, reference is not a transcription of the scan: {len(rep['unrelated'])} pages")
     for name, r in rep["runs"].items():
         line = f"  {name:24} by book {r['cer_by_book_mean']:.4f}   by page {r['cer_by_page_mean']:.4f}   missing {r['missing']}"
         if "vs_ref" in r:
@@ -293,7 +381,8 @@ def main(argv=None) -> int:
     b.add_argument("--min-chars", type=int, default=200)
     b.add_argument("--min-thai", type=float, default=0.6, help="skip pages that are not mostly Thai")
     b.add_argument("--exclude", default=DEFAULT_EXCLUDE, help="benchmark source list whose old-book titles are left out")
-    b.add_argument("--pause", type=float, default=0.3, help="seconds between requests")
+    b.add_argument("--pause", type=float, default=1.5, help="seconds between API requests")
+    b.add_argument("--batch", type=int, default=8, help="pages fetched and rendered per API request")
     b.add_argument("--user-agent", default=DEFAULT_UA)
     b.set_defaults(fn=build)
     r = sub.add_parser("run", help="OCR the pages")
