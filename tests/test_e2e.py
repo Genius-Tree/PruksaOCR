@@ -13,9 +13,9 @@ FONT = next((p for p in [os.getenv("AKSONOCR_TEST_FONT", ""), "/usr/share/fonts/
                          "C:/Windows/Fonts/tahoma.ttf"] if os.path.exists(p)), None)
 
 
-def _load():
+def _load(**kw):
     try:
-        return aksonocr_lite.load(device="cpu")
+        return aksonocr_lite.load(device="cpu", **kw)
     except Exception as e:  # weights repo private/unreachable and no token: nothing to test against
         from huggingface_hub.errors import GatedRepoError, RepositoryNotFoundError
         if isinstance(e, (RepositoryNotFoundError, GatedRepoError)) and not os.getenv("HF_TOKEN"):
@@ -73,3 +73,15 @@ def test_multipage_pdf_cli(tmp_path):
                    check=True)
     doc = json.loads((tmp_path / "doc.json").read_text(encoding="utf-8"))
     assert [p["index"] for p in doc["pages"]] == [0, 1]
+
+
+@pytest.mark.e2e
+@pytest.mark.skipif(FONT is None, reason="no Thai font installed")
+def test_small_page_detector_reads_the_page_and_keeps_medium_for_table_crops():
+    conv = _load(det_model="small")
+    assert conv.table_det is not conv.det
+    page = next(conv.convert(_page("ภาษาไทยเป็นภาษาราชการ", "Thai OCR 2026")))
+    text = page.markdown.replace(" ", "")
+    assert "ภาษาไทยเป็นภาษาราชการ" in text
+    assert "ThaiOCR2026" in text
+

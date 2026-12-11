@@ -38,6 +38,10 @@ FORMULA_LABELS = {"display_formula", "inline_formula", "algorithm"}  # read as O
 _SEV_RANK = {"high": 0, "medium": 1, "low": 2}
 
 
+# Config.det_model -> detector weights (see models.MODEL_FILES)
+DET_MODELS = {"medium": "det.onnx", "small": "det_small.onnx", "tiny": "det_tiny.onnx"}
+
+
 @dataclass
 class Config:
     device: str = "auto"                 # auto | cpu | cuda: layout, detection, tables, dewarp
@@ -56,6 +60,11 @@ class Config:
     table_cell_recovery: bool = False    # crop & re-read empty table cells that contain dark ink (recovers missed '-' / '0' / short numbers)
     table_min_score: float = 0.9         # layout confidence a table region needs to be parsed as a table
     table_ocr: bool = True               # re-detect text inside table/chart crops (tighter boxes per cell)
+    det_model: str = "medium"            # medium | small | tiny: PP-OCRv6 detector tier for the full-page pass.
+                                         # The page pass is the slowest stage; small and tiny run it in about 30% and
+                                         # 20% of the time and cost about one point on OpenThaiOCR-Bench-v1 (small on
+                                         # old books, tiny on the other sets). They do not box a lone '-' in a table
+                                         # cell, so table and chart crops keep the medium model (see table_ocr).
     det_limit_side_len: int = 1280
     det_thresh: float = 0.3
     det_box_thresh: float = 0.3
@@ -107,6 +116,8 @@ class Config:
     def __post_init__(self) -> None:
         if self.figure_text not in ("keep", "confident", "drop"):
             raise ValueError(f"unsupported figure_text: {self.figure_text!r} (expected 'keep', 'confident' or 'drop')")
+        if self.det_model not in DET_MODELS:
+            raise ValueError(f"unsupported det_model: {self.det_model!r} (expected 'medium', 'small' or 'tiny')")
 
 
 # Options the CLI spells differently from the Config field (`--cell-recovery`)
@@ -140,8 +151,12 @@ class Converter:
         self.cfg = config or config_from_kwargs(**kw)
         c = self.cfg
         self.layout = LayoutDetector(c.device, threshold=c.layout_threshold, model=c.layout_model)
-        self.det = TextDetector(c.device, limit_side_len=c.det_limit_side_len, thresh=c.det_thresh,
-                                box_thresh=c.det_box_thresh, unclip_ratio=c.det_unclip_ratio)
+        det_kw = dict(limit_side_len=c.det_limit_side_len, thresh=c.det_thresh, box_thresh=c.det_box_thresh,
+                      unclip_ratio=c.det_unclip_ratio)
+        self.det = TextDetector(c.device, model=DET_MODELS[c.det_model], **det_kw)   # full-page pass
+        # Table and chart crops are re-detected for tighter per-cell boxes (table_ocr). A cell there can hold a
+        # single '-', which only the medium detector boxes, so the crops keep it whatever the page pass uses.
+        self.table_det = self.det if (c.det_model == "medium" or not c.table_ocr) else TextDetector(c.device, **det_kw)
         self.line_ori = LineOrientation(c.small_device)
         self.rec = Recognizer(
             c.small_device,
@@ -276,7 +291,7 @@ class Converter:
                         rx1, ry1 = min(pw, rx1), min(ph, ry1)
                         if rx1 <= rx0 or ry1 <= ry0:
                             continue
-                        r_quads = self.det(np.ascontiguousarray(page_img[ry0:ry1, rx0:rx1]), unclip_ratio=self.cfg.table_det_unclip_ratio)
+                        r_quads = self.table_det(np.ascontiguousarray(page_img[ry0:ry1, rx0:rx1]), unclip_ratio=self.cfg.table_det_unclip_ratio)
                         if not r_quads:
                             continue
                         offset = np.array([rx0, ry0], dtype=np.float32)
@@ -614,8 +629,8 @@ class Converter:
             out.append(entry)
         return out
 
-    def _lines(self, img, unclip_ratio, keep_crops: bool = False, empty_drops: list[dict] | None = None):
-        quads = self.det(img, unclip_ratio=unclip_ratio)
+    def _lines(self, img, unclip_ratio, keep_crops: bool = False, empty_drops: list[dict] | None = None, det=None):
+        quads = (det or self.det)(img, unclip_ratio=unclip_ratio)
         return self._recognize_quads(img, quads, keep_crops=keep_crops, empty_drops=empty_drops)
 
     def _region_ocr(self, img, lines, regions, keep_crops: bool = False, empty_drops: list[dict] | None = None):
@@ -639,7 +654,7 @@ class Converter:
                 continue
             sub_drops: list[dict] | None = [] if empty_drops is not None else None
             got = self._lines(np.ascontiguousarray(img[y0:y1, x0:x1]), self.cfg.table_det_unclip_ratio,
-                              keep_crops=keep_crops, empty_drops=sub_drops)
+                              keep_crops=keep_crops, empty_drops=sub_drops, det=self.table_det)
             if sub_drops:
                 for ed in sub_drops:
                     ed["bbox"] = [ed["bbox"][0] + x0, ed["bbox"][1] + y0, ed["bbox"][2] + x0, ed["bbox"][3] + y0]

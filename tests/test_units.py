@@ -327,3 +327,43 @@ def test_unknown_figure_text_mode_is_rejected_before_any_model_loads():
         Config(figure_text="sometimes")
     with pytest.raises(ValueError, match="unsupported figure_text"):
         config_from_kwargs(figure_text="sometimes")
+
+
+# ---------------------------------------------------------------- detector tiers
+def test_det_model_names_resolve_to_registered_weights():
+    import pytest
+    from aksonocr_lite.models import MODEL_FILES
+    from aksonocr_lite.pipeline import DET_MODELS, Config, config_from_kwargs
+
+    assert DET_MODELS["medium"] == "det.onnx"                       # the default keeps the 1.0.0 detector
+    assert set(DET_MODELS) == {"medium", "small", "tiny"}
+    assert all(name in MODEL_FILES for name in DET_MODELS.values())
+    assert Config().det_model == "medium"
+    assert config_from_kwargs(det_model="small").det_model == "small"
+    with pytest.raises(ValueError, match="unsupported det_model"):
+        Config(det_model="large")
+
+
+def test_table_crops_are_detected_by_the_table_detector_not_the_page_one():
+    """A smaller page detector does not box a lone '-' in a cell, so the crop pass must not use it."""
+    from aksonocr_lite.pipeline import Config, Converter
+
+    class FakeDet:
+        def __init__(self):
+            self.calls = []
+
+        def __call__(self, img, unclip_ratio=None):
+            self.calls.append((img.shape[:2], unclip_ratio))
+            return []
+
+    conv = object.__new__(Converter)                                # no weights: only the routing is under test
+    conv.cfg = Config(rotate=False, tables=False, audit=False)
+    conv.layout = lambda img: [Block("table", 0.99, [100.0, 200.0, 500.0, 420.0], 1), Block("text", 0.99, [100.0, 40.0, 500.0, 120.0], 0)]
+    conv.det, conv.table_det = FakeDet(), FakeDet()
+    conv.verifier = conv.page_ori = conv.tatr = conv.dewarper = None
+    conv._last_table_carry = None
+    page = conv.page(np.full((600, 640, 3), 255, np.uint8))
+
+    assert conv.det.calls == [((600, 640), conv.cfg.det_unclip_ratio)]              # one full-page pass
+    assert conv.table_det.calls == [((220, 400), conv.cfg.table_det_unclip_ratio)]  # one pass over the table crop
+    assert page.lines == []
