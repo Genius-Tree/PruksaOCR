@@ -164,6 +164,7 @@ A name `load()` does not know raises `TypeError` naming the closest field.
 
 - **[Full Benchmarks & Charts (`BENCHMARKS.md`)](BENCHMARKS.md)** — all 5 chart suites, paired bootstrap 95% CIs, and Top-25 leaderboard
 - [Commercial-Open License Matrix](docs/commercial-open-license-matrix.md)
+- [Training Data Manifest](docs/training-data-manifest.md) — what may be trained on, how much there is, and what the benchmark was sampled from
 - [Phase 1: 5-Layer Zero-Halu Audit Engine](docs/phase1-verifiable-ocr-report.md)
 - [Phase 2 & 2.5: Hybrid Tables & PP-TableMagic](docs/phase2.5-pp-tablemagic-report.md)
 - [Phase 4B: BOT Mini-QR, Mobile Rectification & Glare](docs/phase4b-qr-mobile-table-report.md)
