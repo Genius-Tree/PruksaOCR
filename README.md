@@ -80,6 +80,10 @@ With `--reading-order rows`, PruksaOCR leads the entire 37-model leaderboard on 
 ### 1. PP-DocLayoutV4 (D²RO) + Thai Reading-Order & Orientation Engine
 - **PP-DocLayoutV4 (`layout_v4.onnx`, Apache-2.0):** `1.5×` faster on CPU than V3 (`290 ms` vs `436 ms`) with direct quadrilateral regression and native **D²RO** dual-relation reading order (`--layout-model v4 --reading-order layout`; `--layout-model v3` and `--reading-order rows` remain one flag away).
 - **Thai Floating-Diacritic Absorption (`det.py`):** Absorbs DBNet-detached Thai vowels and tone marks (`ิ ี ึ ื ั ่ ้ ุ ู`) and expands parent line boxes (`+12.08 pp` on vintage Thai books) while `_protruding_ink_height()` protects dense adjacent lines on Thai ID cards and forms.
+- **Thai Language-Model Rescoring (on by default):** uncertain Thai clusters are re-read against a bundled character 6-gram model and word list (`ยอตสุทธิ` → `ยอดสุทธิ`, `เลช` → `เลข`), and uncertain letters of common document English words are settled the same way (`UAT` → `VAT`, `ldentification` → `Identification`). Only candidates the recognizer itself produced are chosen from; digits and punctuation are never changed. With `--audit`, every line the model changed is reported as `lm_rescored` with the recognizer's own reading beside it. `--no-lm` restores the plain greedy decode; `--lm-path` uses a model built from your own text (`python -m aksonocr_lite.lm build corpus.txt model.json.gz`). No extra dependency: the model and word list ship in `aksonocr_lite/data/`.
+- **Rows as Printed:** detector segments that sit side by side on one printed row (a receipt's quantity, item and price; a form's label and value) come out on one line, left to right (`1 กล้วยหอมทอง 9.00N`). When the layout model leaves at least half of a page's lines outside every region it found (receipts and slips photographed in the hand), the page is read as lines, row by row, instead of through those regions (`Config.line_fallback`).
+- **Reading-Order Guard:** D²RO occasionally returns an order that runs against the page (a letter read from the signature up to the letterhead). When at least half of the block pairs stacked in one column are read lower block first, that page falls back to `rows` order (`--no-order-guard` keeps the model's order).
+- **Line Images:** an input that is itself one text line (a small strip in which the detector finds at most one line) is also read whole, and the more confident of the two readings is kept; the detector's box on a line crop is a second, usually worse, crop (`--no-line-image` turns this off).
 - **Self-Verifying Orientation & Tilted Photos:** Skips full-page rotation on tiny snippets, auto-corrects `180°` upside-down pages when `>= 70%` of substantial lines flip, sorts tilted phone-photo lines via vertical centers + horizontal non-overlap (`CE8213EE`: `43.1% → 95.8%`), and splits multi-column diagram blocks while preserving row-paired item/amount tables.
 
 ### 2. Verifiable 5-Layer Zero-Halu Audit Engine (`--audit`)
@@ -147,7 +151,8 @@ for page in conv.convert("financial_report.pdf"):
 
 Keyword arguments are the fields of `aksonocr_lite.Config`. Most CLI flags share the field's name; the ones that
 do not are `--cell-recovery` → `table_cell_recovery` (`cell_recovery=True` is accepted as well), `--no-table-cell-det` →
-`table_cell_det=False`, `--no-rotate` → `rotate=False`, `--no-tables` → `tables=False` and
+`table_cell_det=False`, `--no-rotate` → `rotate=False`, `--no-tables` → `tables=False`,
+`--no-order-guard` → `order_guard=False`, `--no-line-image` → `line_image=False`, `--no-lm` → `lm=False` and
 `--line-flip on|off|auto` → `line_flip=True|False|"auto"`.
 A name `load()` does not know raises `TypeError` naming the closest field.
 

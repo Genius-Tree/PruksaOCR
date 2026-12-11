@@ -12,8 +12,11 @@ candidate makes a word. This module re-reads only the uncertain positions of a l
 * a line with fewer than `min_thai` Thai characters is not rescored at all: a two- or three-letter table cell
   or abbreviation gives the model no context, so it would only swap in whichever short string is more frequent.
 
-Off by default. Enable with `Config(lm_path=...)`; build a model from your own text with
-`python -m aksonocr_lite.lm build corpus.txt model.json.gz`.
+On by default (`Config.lm`) with the model and word list in `aksonocr_lite/data/`: character 6-gram counts of
+Thai legislation text (public domain) plus PyThaiNLP's word list (CC0-1.0), and that word list itself. `Config(lm_path=...)` swaps in a model
+built from your own text with `python -m aksonocr_lite.lm build corpus.txt model.json.gz`; `Config(lm=False)` is
+the plain greedy decode. With `Config.audit` every line the model changed is reported as `lm_rescored`, with the
+recognizer's own reading beside it.
 """
 from __future__ import annotations
 
@@ -25,8 +28,13 @@ import sys
 import unicodedata
 from collections import Counter
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
+
+_DATA = Path(__file__).with_name("data")
+BUNDLED_LM = _DATA / "thai_lm.json.gz"            # CharLM of Thai legislation text (public domain) + the word list
+BUNDLED_WORDS = _DATA / "thai_words.txt.gz"       # PyThaiNLP `thai_words()` (CC0-1.0), one word per line
 
 _THAI = re.compile(r"[ก-ฺเ-๎]")
 _THAI_RUN = re.compile(r"[ก-ฺเ-๎]+")
@@ -149,10 +157,21 @@ class CharLM:
         return lm
 
 
+@lru_cache(maxsize=4)
+def load_lm(path: str | None = None) -> CharLM:
+    """The model at `path`, or the bundled one. Cached: a model is ~1 s to parse and never changes once loaded."""
+    return CharLM.load(str(path or BUNDLED_LM))
+
+
+@lru_cache(maxsize=4)
 def load_words(path: str | None = None) -> frozenset[str]:
-    """One word per line; without a path, PyThaiNLP's word list if that package is installed."""
+    """One word per line (plain text or .gz). Without a path: the bundled list, or PyThaiNLP's if this install
+    carries no data files and that package is present."""
+    if path is None and BUNDLED_WORDS.is_file():
+        path = str(BUNDLED_WORDS)
     if path:
-        with open(path, encoding="utf-8") as f:
+        opener = gzip.open if str(path).endswith(".gz") else open
+        with opener(path, "rt", encoding="utf-8") as f:
             words = [w.strip() for w in f]
     else:
         try:
