@@ -327,3 +327,94 @@ def test_unknown_figure_text_mode_is_rejected_before_any_model_loads():
         Config(figure_text="sometimes")
     with pytest.raises(ValueError, match="unsupported figure_text"):
         config_from_kwargs(figure_text="sometimes")
+
+
+# ---------------------------------------------------------------- detector tiers
+def test_det_model_names_resolve_to_registered_weights():
+    import pytest
+    from aksonocr_lite.models import MODEL_FILES
+    from aksonocr_lite.pipeline import DET_MODELS, Config, config_from_kwargs
+
+    assert DET_MODELS["medium"] == "det.onnx"                       # the default keeps the 1.0.0 detector
+    assert set(DET_MODELS) == {"medium", "small", "tiny"}
+    assert all(name in MODEL_FILES for name in DET_MODELS.values())
+    assert Config().det_model == "medium"
+    assert config_from_kwargs(det_model="small").det_model == "small"
+    with pytest.raises(ValueError, match="unsupported det_model"):
+        Config(det_model="large")
+
+
+def test_table_crops_are_detected_by_the_table_detector_not_the_page_one():
+    """A smaller page detector does not box a lone '-' in a cell, so the crop pass must not use it."""
+    from aksonocr_lite.pipeline import Config, Converter
+
+    class FakeDet:
+        def __init__(self):
+            self.calls = []
+
+        def __call__(self, img, unclip_ratio=None):
+            self.calls.append((img.shape[:2], unclip_ratio))
+            return []
+
+    conv = object.__new__(Converter)                                # no weights: only the routing is under test
+    conv.cfg = Config(rotate=False, tables=False, audit=False)
+    conv.layout = lambda img: [Block("table", 0.99, [100.0, 200.0, 500.0, 420.0], 1), Block("text", 0.99, [100.0, 40.0, 500.0, 120.0], 0)]
+    conv.det, conv.table_det = FakeDet(), FakeDet()
+    conv.verifier = conv.page_ori = conv.tatr = conv.dewarper = None
+    conv._last_table_carry = None
+    page = conv.page(np.full((600, 640, 3), 255, np.uint8))
+
+    assert conv.det.calls == [((600, 640), conv.cfg.det_unclip_ratio)]              # one full-page pass
+    assert conv.table_det.calls == [((220, 400), conv.cfg.table_det_unclip_ratio)]  # one pass over the table crop
+    assert page.lines == []
+
+
+# ---------------------------------------------------------------- 180-degree line re-read
+def test_line_flip_defaults_to_auto_and_rejects_strings_that_would_mean_always():
+    import pytest
+    from aksonocr_lite.pipeline import Config
+
+    assert Config().line_flip == "auto"
+    assert Config(line_flip=True).line_flip is True and Config(line_flip=False).line_flip is False
+    for typo in ("Auto", "on", "off", "true"):                      # truthy strings the recognizer would read as True
+        with pytest.raises(ValueError, match="unsupported line_flip"):
+            Config(line_flip=typo)
+
+
+def test_auto_flip_rereads_only_the_lines_the_upright_pass_was_unsure_of():
+    from aksonocr_lite.rec import Recognizer
+
+    class _Rec(Recognizer):
+        def __init__(self, flip):
+            self.flip, self.flip_margin = flip, 0.05
+            self.flip_auto_cconf, self.flip_auto_min = 0.92, 0.72
+            self.analyzer = None
+            self.batches = []
+
+        def _run(self, crops, want_audit=False):
+            self.batches.append([int(c[0, 0, 0]) for c in crops])
+            # crop tag 1 reads confidently upright; tag 2 reads poorly upright and well upside down; tag 3 is empty
+            # either way. A flipped crop carries its tag in the opposite corner.
+            out = []
+            for c in crops:
+                upright, tag = (True, int(c[0, 0, 0])) if c[0, 0, 0] else (False, int(c[-1, -1, 0]))
+                text, conf = {(1, True): ("ก", 0.99), (1, False): ("x", 0.30), (2, True): ("x", 0.40), (2, False): ("ข", 0.98),
+                              (3, True): ("", 0.0), (3, False): ("", 0.0)}[(tag, upright)]
+                out.append((text, conf, conf, None))
+            return out
+
+    def crop(tag):
+        c = np.zeros((4, 8, 3), np.uint8)
+        c[0, 0] = tag
+        return c
+
+    auto = _Rec("auto")
+    got = auto.recognize_detailed([crop(1), crop(2), crop(3)], collect_audit=False)
+    assert [(t, f) for t, _, _, _, f in got] == [("ก", False), ("ข", True), ("", False)]
+    assert auto.batches[0] == [1, 2, 3] and len(auto.batches[1]) == 2          # second pass: the two unsure crops only
+
+    always = _Rec(True)
+    assert [(t, f) for t, _, _, _, f in always.recognize_detailed([crop(1), crop(2), crop(3)], collect_audit=False)] == \
+           [(t, f) for t, _, _, _, f in got]                                    # same answers, six readings instead of five
+    assert len(always.batches[0]) == 6
+

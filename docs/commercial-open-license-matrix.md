@@ -12,6 +12,7 @@
 | **AksonOCR-Lite** (code + `rec.onnx`) | `Remtir/AksonOCR-Lite` | **Apache-2.0** | Yes | Baseline pipeline, grapheme-cluster vocabulary (`2,455` classes), CTC decoding & LM rescoring architecture |
 | **PP-DocLayoutV3** (`layout.onnx`) | `PaddlePaddle/PP-DocLayoutV3_onnx` | **Apache-2.0** | Yes | Document layout detection (25 classes) + baseline reading order |
 | **PP-OCRv6_medium_det** (`det.onnx`) | `PaddlePaddle/PP-OCRv6_medium_det_onnx` | **Apache-2.0** | Yes | Text-line DB detection |
+| **PP-OCRv6_small_det / tiny_det** (`det_small.onnx`, `det_tiny.onnx`) | `PaddlePaddle/PP-OCRv6_small_det_onnx`, `PaddlePaddle/PP-OCRv6_tiny_det_onnx` | **Apache-2.0** | Yes | Optional faster full-page detection (`--det-model`); table and chart crops keep the medium detector |
 | **PP-LCNet Orientation** (`doc_ori`, `textline_ori`) | `PaddlePaddle/PP-LCNet_x1_0_*_onnx` | **Apache-2.0** | Yes | Page 0/90/180/270° and line 0/180° orientation |
 | **MonkeyOCRv2 Dewarp** (`dewarp_mask`, `dewarp_grid`) | `Yuliang-Liu/MonkeyOCRv2` | **Apache-2.0** | Yes | Photographed/curled page flattening |
 | **OpenThai2.2-OCR-Text** (`20261127`) | `iapp/OpenThai2.2-OCR-Text-20261127` | **Apache-2.0** | Yes | Fast CPU secondary recognizer (`rec.onnx` + `rec2.onnx` + `judge9.onnx`) for **Dual-Engine Cross-Verification** |
