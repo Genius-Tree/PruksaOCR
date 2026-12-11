@@ -37,8 +37,8 @@ def main(argv=None):
     ap.add_argument("--figure-text", choices=["keep", "confident", "drop"], default="keep",
                     help="text found inside pictures: keep it (default), keep it only when it reads like print, "
                          "or drop it (photos of packaging and signage otherwise add noise)")
-    ap.add_argument("--line-flip", choices=["on", "off", "auto"], default="on",
-                    help="180-deg line re-read: on (always), auto (uncertain lines only), off")
+    ap.add_argument("--line-flip", choices=["on", "off", "auto"], default="auto",
+                    help="180-deg line re-read: auto (uncertain lines only, default), on (always), off")
     ap.add_argument("--audit", action="store_true",
                     help="enable 5-layer zero-halu audit engine (numeric margins, blank drops, ink loss, table math)")
     ap.add_argument("--audit-threshold", type=float, default=0.25, help="risk_score cutoff for flagging lines")

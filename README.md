@@ -149,7 +149,7 @@ for page in conv.convert("financial_report.pdf"):
 Keyword arguments are the fields of `aksonocr_lite.Config`. Most CLI flags share the field's name; the ones that
 do not are `--cell-recovery` → `table_cell_recovery` (`cell_recovery=True` is accepted as well), `--no-table-cell-det` →
 `table_cell_det=False`, `--no-rotate` → `rotate=False`, `--no-tables` → `tables=False` and
-`--line-flip on|off|auto` → `line_flip=True|False|"auto"`.
+`--line-flip on|off|auto` → `line_flip=True|False|"auto"` (`auto` is the default: a line is read upside down as well only when its upright reading is unsure).
 A name `load()` does not know raises `TypeError` naming the closest field.
 
 ---

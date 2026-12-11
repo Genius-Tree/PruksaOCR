@@ -72,7 +72,9 @@ class Config:
     table_det_unclip_ratio: float = 1.2
     layout_model: str = "v4"             # v4 (PP-DocLayoutV4 quad + D2RO reading order, 1.5x faster) | v3 (PP-DocLayoutV3)
     layout_threshold: float = 0.1
-    line_flip: bool | str = True         # True: always read 180 deg too; False: upright only; "auto": only uncertain lines
+    line_flip: bool | str = "auto"       # "auto": read a line 180 deg too only when its upright reading is unsure;
+                                         # True: always read both ways (1.0.0, twice the recognition work);
+                                         # False: upright only
     rec_budget: int = 3_000_000          # recognizer batch size in pixels
     rec_model_path: str | None = None    # optional local drop-in ONNX weights (e.g. thermal-tuned rec.onnx)
     timings: bool = True
@@ -116,6 +118,9 @@ class Config:
     def __post_init__(self) -> None:
         if self.figure_text not in ("keep", "confident", "drop"):
             raise ValueError(f"unsupported figure_text: {self.figure_text!r} (expected 'keep', 'confident' or 'drop')")
+        if not (isinstance(self.line_flip, bool) or self.line_flip == "auto"):
+            # any other string is truthy and would silently mean "always"
+            raise ValueError(f"unsupported line_flip: {self.line_flip!r} (expected True, False or 'auto')")
         if self.det_model not in DET_MODELS:
             raise ValueError(f"unsupported det_model: {self.det_model!r} (expected 'medium', 'small' or 'tiny')")
 
