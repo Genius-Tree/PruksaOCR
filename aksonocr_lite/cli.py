@@ -38,6 +38,12 @@ def main(argv=None):
     ap.add_argument("--figure-text", choices=["keep", "confident", "drop"], default="keep",
                     help="text found inside pictures: keep it (default), keep it only when it reads like print, "
                          "or drop it (photos of packaging and signage otherwise add noise)")
+    ap.add_argument("--no-lm", action="store_true",
+                    help="plain greedy decode: do not re-read uncertain Thai clusters and document English words "
+                         "against the language model and word list")
+    ap.add_argument("--lm-path", default=None,
+                    help="your own character n-gram model instead of the bundled one "
+                         "(build: python -m aksonocr_lite.lm build corpus.txt model.json.gz)")
     ap.add_argument("--line-flip", choices=["on", "off", "auto"], default="on",
                     help="180-deg line re-read: on (always), auto (uncertain lines only), off")
     ap.add_argument("--audit", action="store_true",
@@ -60,7 +66,7 @@ def main(argv=None):
         rotate=not a.no_rotate, tables=not a.no_tables,
         table_model=a.table_model, table_cell_det=not a.no_table_cell_det, table_cell_recovery=a.cell_recovery,
         layout_model=a.layout_model, reading_order=a.reading_order, figure_text=a.figure_text, line_flip=flip_val,
-        order_guard=not a.no_order_guard, line_image=not a.no_line_image,
+        order_guard=not a.no_order_guard, line_image=not a.no_line_image, lm=not a.no_lm, lm_path=a.lm_path,
         audit=a.audit or (verifier_val is not None), audit_threshold=a.audit_threshold,
         verifier=verifier_val, verifier_dir=a.verifier_dir, numeric_rescue=a.numeric_rescue,
     )

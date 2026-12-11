@@ -72,6 +72,10 @@ class Config:
                                          # rows: snowball-proof horizontal row-major (best for row-aligned tables/forms).
                                          # xycut: recursive XY-Cut (handles multi-column pages + full-width headers).
                                          # auto: single-pass PP-DocLayoutV4 decision (table-dominant -> rows+cell_recovery, else layout).
+    line_fallback: bool = True           # when the layout model leaves at least half of a page's text lines outside
+                                         # every region it found (receipts and slips photographed in the hand), its
+                                         # regions do not describe the page: the lines are read as one block, row
+                                         # by row. Pages with a table keep the layout model's regions.
     order_guard: bool = True             # reading_order="layout" only: when the layout model's order reads most
                                          # stacked block pairs bottom block first, the prediction has failed and
                                          # that page falls back to `rows` order (see layout_order_inverted)
@@ -90,10 +94,14 @@ class Config:
                                          # found at most one line) is also read whole, and the more confident of the
                                          # two readings is kept. The recognizer is sensitive to how a line is
                                          # cropped, and on a line crop the detector's box is a second, worse crop.
-    lm_path: str | None = None          # character n-gram model (see lm.py). None: plain greedy decode (1.0.0).
-                                         # With a model, uncertain Thai clusters are re-read against it; digits,
-                                         # Latin and punctuation are never changed.
-    lexicon_path: str | None = None      # word list, one per line, for the rescoring guard (default: PyThaiNLP's)
+    lm: bool = True                      # re-read uncertain Thai clusters against a character n-gram model and a
+                                         # word list (see lm.py). Digits and punctuation are never changed, and
+                                         # with `audit` every line the model changed is reported (`lm_rescored`).
+                                         # False: plain greedy decode (1.0.0).
+    lm_path: str | None = None           # your own model (`python -m aksonocr_lite.lm build`). None: the bundled one
+    lm_latin: bool = True                # also settle uncertain letters of common document English words
+                                         # (VAT, Name, Total): I/l, U/V, m/n look alike to the recognizer
+    lexicon_path: str | None = None      # word list, one per line, for the rescoring guard (None: the bundled one)
     lm_alpha: float = 0.2                # weight of the language model against the recognizer's own probability
     lm_gate: float = 0.98                # clusters the recognizer is at least this sure of are left alone
     lm_margin: float = 2.0               # score gain required to swap one dictionary word for another
@@ -158,11 +166,13 @@ class Converter:
         )
         if c.audit or c.verifier:
             self.rec.analyzer = CTCAnalyzer(self.rec.chars, risk_threshold=c.audit_threshold)
-        if c.lm_path:
-            from .lm import CharLM, Rescorer, load_words
-            self.rec.rescorer = Rescorer(CharLM.load(c.lm_path), load_words(c.lexicon_path), self.rec.chars,
-                                         alpha=c.lm_alpha, gate=c.lm_gate, margin=c.lm_margin,
-                                         min_thai=c.lm_min_thai)
+        if c.lm:
+            from .lm import BUNDLED_LM, Rescorer, default_latin_document_words, load_lm, load_words
+            if c.lm_path or BUNDLED_LM.is_file():   # an install stripped of its data files decodes greedily
+                self.rec.rescorer = Rescorer(load_lm(c.lm_path), load_words(c.lexicon_path), self.rec.chars,
+                                             alpha=c.lm_alpha, gate=c.lm_gate, margin=c.lm_margin,
+                                             min_thai=c.lm_min_thai,
+                                             latin_words=default_latin_document_words() if c.lm_latin else None)
         if c.verifier == "openthai22":
             self.verifier = OpenThai22Verifier(local_dir=c.verifier_dir)
             self._verifier_label = "OpenThai2.2"
@@ -397,6 +407,8 @@ class Converter:
         if not rest and free:
             rest = [dict(label="text", score=1.0, bbox=[0.0, 0.0, float(w), float(h)], order=0.0)]
             blocks.append(rest[0])
+        elif self.cfg.line_fallback and not tables and layout_misses_lines(lines, free, rest):
+            blocks, rest, free = read_as_page_lines(lines, free, blocks, rest)
         orphan_blocks = assign_lines(lines, free, rest, create_orphan_blocks=True)
         if orphan_blocks:
             rest.extend(orphan_blocks)
@@ -420,7 +432,7 @@ class Converter:
             idx = sort_block_lines(b.get("_lines", []), lines, split_columns=(b["label"] not in TABLE_LABELS))
             b["_lines"] = idx
             # A muted picture keeps its lines (boxes stay in `line_ids`) but contributes no text
-            text = "" if b.get("_mute_text") else "\n".join(lines[i]["text"] for i in idx if lines[i]["text"])
+            text = "" if b.get("_mute_text") else block_text(idx, lines, join_rows=b["label"] not in TABLE_LABELS)
             md_part = block_markdown(b, text, len(idx), self.cfg.keep_short_captions)
             if md_part:
                 md.append(md_part)
@@ -459,9 +471,10 @@ class Converter:
                             block_id=bid,
                         ))
                 else:
-                    # Preserve transparent low-severity audit trail for opt-in numeric_rescued cells
+                    # Keep the low-severity trail of text that is not the recognizer's first reading: opt-in
+                    # numeric_rescued cells and lines the language model re-read
                     for sp in a.spans:
-                        if sp.kind == "numeric_rescued":
+                        if sp.kind in ("numeric_rescued", "lm_rescored"):
                             audit_issues.append(sp)
             if cell_audit_spans:
                 audit_issues.extend(cell_audit_spans)
@@ -980,6 +993,72 @@ def assign_lines(lines, idxs, regions, create_orphan_blocks: bool = False) -> li
         y1 = max(lines[i]["bbox"][3] for i in g)
         new_blocks.append(dict(label="text", score=0.95, bbox=[x0, y0, x1, y1], order=None, _lines=list(g)))
     return new_blocks
+
+
+LINE_FALLBACK_MIN_LINES = 6       # fewer lines than this say too little about the layout model's coverage
+LINE_FALLBACK_MAX_COVERED = 0.5   # share of the text lines the layout regions may hold and still count as a miss
+
+
+def layout_misses_lines(lines: list[dict], idxs: list[int], regions: list[dict]) -> bool:
+    """True when the layout model's regions hold at most half of the page's text lines.
+
+    On a receipt or slip photographed in the hand the layout model often boxes the header and the last line and
+    nothing in between. Lines outside every region are then snapped one by one to whichever region is nearest,
+    which sends the cells of one printed row (quantity, item, price) to different blocks."""
+    if len(idxs) < LINE_FALLBACK_MIN_LINES:
+        return False
+    covered = sum(1 for i in idxs if any(_inside(_center(lines[i]["bbox"]), r["bbox"]) for r in regions))
+    return covered <= LINE_FALLBACK_MAX_COVERED * len(idxs)
+
+
+def read_as_page_lines(lines: list[dict], idxs: list[int], blocks: list[dict], regions: list[dict]):
+    """Replace the layout model's text regions by one text block holding every line that is not inside a picture.
+
+    Pictures keep their own lines (so `figure_text` still applies to them). Returns (blocks, regions, idxs still to
+    assign): the new block already carries its lines, and only the lines inside pictures are left to assign."""
+    figures = [r for r in regions if r["label"] in FIGURE_LABELS]
+    in_figure = {i for i in idxs if any(_inside(_center(lines[i]["bbox"]), f["bbox"]) for f in figures)}
+    own = [i for i in idxs if i not in in_figure]
+    if not own:
+        return blocks, regions, idxs
+    dropped = [r for r in regions if r["label"] not in FIGURE_LABELS]
+    orders = [r["order"] for r in dropped if r.get("order") is not None]
+    boxes = [lines[i]["bbox"] for i in own]
+    page = dict(label="text", score=0.95, order=min(orders) if orders else 0.0, _lines=own,
+                bbox=[min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)])
+    kept = [b for b in blocks if not any(b is d for d in dropped)]
+    return kept + [page], figures + [page], sorted(in_figure)
+
+
+def _continues_row(a: list[float], b: list[float]) -> bool:
+    """Line box `b` carries on the visual row of line box `a`: it starts to the right of `a` without lying over it,
+    and the two overlap vertically by at least 45% of the shorter one (the row test of `sort_block_lines`)."""
+    ha, hb = a[3] - a[1], b[3] - b[1]
+    if ha <= 0 or hb <= 0 or b[0] < a[0]:
+        return False
+    if min(a[2], b[2]) - max(a[0], b[0]) > 0.3 * min(a[2] - a[0], b[2] - b[0]):
+        return False
+    return min(a[3], b[3]) - max(a[1], b[1]) >= 0.45 * min(ha, hb)
+
+
+def block_text(idxs: list[int], lines: list[dict], join_rows: bool = True) -> str:
+    """A block's text from its lines in reading order: one output line per visual row.
+
+    The detector splits a printed row wherever it has a wide gap: a receipt's quantity, item and price, a form's
+    label and value. With `join_rows`, consecutive lines that sit side by side on one row are joined by a space,
+    so the row comes out as it is printed ("1 กล้วยหอมทอง 9.00N") instead of as three lines."""
+    out: list[str] = []
+    prev: int | None = None
+    for i in idxs:
+        t = lines[i]["text"]
+        if not t or not t.strip():
+            continue
+        if join_rows and prev is not None and _continues_row(lines[prev]["bbox"], lines[i]["bbox"]):
+            out[-1] += " " + t
+        else:
+            out.append(t)
+        prev = i
+    return "\n".join(out)
 
 
 def promote_text_rich_figures(blocks, lines, page_area, mode: str = "keep", min_conf: float = 0.90):

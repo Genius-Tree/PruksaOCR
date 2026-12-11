@@ -119,11 +119,15 @@ class Recognizer:
                 for t, k in enumerate(part):
                     T = max(1, int(math.ceil(xs[k].shape[2] / W * p.shape[1])))  # skip timesteps over the padding
                     text, pconf, cconf = self._decode(ids[t, :T], pr[t, :T])
+                    greedy = None
                     if self.rescorer is not None and text:
                         better = self.rescorer(p[t, :T])
-                        if better:
-                            text = better
+                        if better and better != text:
+                            greedy, text = text, better
                     raw_audit = self.analyzer.analyze(p[t, :T], text) if want_audit else None
+                    if raw_audit is not None and greedy is not None:
+                        # the language model overrode the recognizer's first reading: keep that reading on record
+                        raw_audit["lm_rescored"] = {"from": greedy, "to": text, "conf": round(float(cconf), 4)}
                     out[k] = (text, pconf, cconf, raw_audit)
         return out
 

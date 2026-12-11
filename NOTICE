@@ -34,3 +34,11 @@ It includes or downloads the following third-party components:
      (https://github.com/Yuliang-Liu/MonkeyOCRv2). Apache License 2.0.
    - rec.onnx: AksonOCR-Lite Thai recognizer, fine-tuned from PaddlePaddle
      PP-OCRv6_tiny_rec (Apache License 2.0). Released under Apache License 2.0.
+
+4. Data files shipped in aksonocr_lite/data/ (used by the language-model rescoring in aksonocr_lite/lm.py):
+   - thai_words.txt.gz: the Thai word list of PyThaiNLP (`pythainlp.corpus.thai_words()`, words_th.txt),
+     created by the PyThaiNLP project and released under CC0-1.0.
+     https://github.com/PyThaiNLP/pythainlp
+   - thai_lm.json.gz: character 6-gram counts computed from that word list and from Thai legislation text
+     (acts and ministerial notifications). Official texts of this kind are not subject to copyright under the Thai Copyright
+     Act B.E. 2537, section 7; compare the PyThaiNLP ThaiLaw corpus (pythainlp/thailaw-v1.0, CC0-1.0).
