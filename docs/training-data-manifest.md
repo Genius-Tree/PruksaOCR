@@ -77,13 +77,34 @@ the gazette and the budget documents. That is the benchmark authors' reading, re
 
 | Source | Licence | Volume | Why it matters | What blocks it |
 |---|---|---|---|---|
-| **Thai Wikisource** proofread pages (`th.wikisource.org`, namespaces Page 250 / Index 252) | Text CC-BY-SA-4.0; scans on Wikimedia Commons, per-file licence **unverified** | **20,987** proofread pages (level 3) and **2,172** validated pages (level 4); the first 30 indexes listed carry print years from B.E. 2436 to 2550, most of them before 2520 | The only open source of **old printed Thai books with human-checked transcriptions**. Old books are the benchmark set where PruksaOCR trails most (CER 0.2151 against about 0.144 for the best system). | ShareAlike on the labels. The benchmark's `old_books` set is 61 of these validated pages from 32 books: exclude those books entirely (§5). |
+| **Thai Wikisource** proofread pages (`th.wikisource.org`, namespaces Page 250 / Index 252) | Text CC-BY-SA-4.0; scans on Wikimedia Commons, per-file licence **unverified** | **20,987** proofread pages (level 3) and **2,172** validated pages (level 4); the first 30 indexes listed carry print years from B.E. 2436 to 2550, most of them before 2520 | The only open source of **old printed Thai books with human-checked transcriptions**. Old books are the benchmark set where PruksaOCR trails most (CER 0.2151 against about 0.144 for the best system). | ShareAlike on the labels. **Decided: evaluation only** (below). The benchmark's `old_books` set is 61 of these validated pages from 32 books. |
 | [`botnick/Netra-Thai-Accounting-Synth`](https://huggingface.co/datasets/botnick/Netra-Thai-Accounting-Synth) | CC-BY-SA-4.0 | 40.2K synthetic accounting pages in 8 configurations (about 10 GB), exact Markdown and KIE labels | Large, exact, in-domain for receipts and invoices. | ShareAlike. The matrix already says: prefer it for evaluation. |
 | `fwgpiyawudk/Thai_Insurance_Docs_OCR`, `fwgpiyawudk/Thai_Name-Addr_OCR`, `fwgpiyawudk/thai_handwriting_trio` | Gated, no licence stated | Unknown | Previously fetched for local experiments. | No licence. Do not train on them. (`Thai_e-Government_Procurement_OCR` no longer exists.) |
 | `Inoriqq/deepseek-ocr2-thai-data-clean`, `finema-lab/thai-ocr-corrected-test-progress`, `thanaphatt1/thai-formal-document-tst`, `notewee/thai-road-ocr` | No licence stated | Small | Turned up in search. | No licence. |
 
 Not useful for this purpose: `pepder/thai-ocr-text-images` (CC-BY-4.0, 13 rows) and `iapp/thai_handwriting_dataset`
 (Apache-2.0, handwriting rather than print).
+
+---
+
+### Decision on Thai Wikisource (2026-12-11)
+
+**Evaluation only.** Its proofread pages are not used as training labels. The transcription text is CC-BY-SA-4.0,
+BY-SA is not compatible with Apache-2.0 (only the Free Art License 1.3 and GPLv3 are listed as compatible), and
+whether trained weights count as an adaptation of their training text is unsettled. Keeping it out of training
+leaves every released weight file under Apache-2.0 / MIT with nothing to argue about.
+
+What that means in practice:
+
+- Wikisource pages from books **outside** the benchmark become a development set for old print, scored per book
+  (`eval/wikisource_oldbooks.py`). The benchmark's 61 pages stay the final test.
+- Old-print training data is synthetic: lines rendered from `pythainlp/thai-oldbooks` (CC0) in period-looking type,
+  with the scan degradations the generator already has.
+- If the development set shows synthetic data is not enough, the fallback is a separate old-print weight file
+  released under CC-BY-SA, never mixed into the default weights. That is a later decision.
+
+Open point a lawyer could settle: Thai Wikisource only accepts works already in the public domain, so the book text
+itself carries no copyright. Whether a faithful transcription adds any is what the ShareAlike question turns on.
 
 ---
 
