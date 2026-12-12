@@ -123,6 +123,13 @@ def test_order_guard_tolerates_one_misplaced_block():
     assert not layout_order_inverted(blocks)
 
 
+def test_order_guard_fires_on_a_heading_read_after_the_columns_under_it():
+    # the benchmark case: a title across the top, read after the two columns it heads (and a note between them)
+    page = [block(498, 227, 570, 277, order=0), block(275, 295, 542, 912, order=1), block(550, 300, 812, 917, order=2),
+            block(262, 117, 816, 191, order=3), block(794, 1015, 928, 1033, order=4, label="footer")]
+    assert layout_order_inverted(page)
+
+
 def test_order_guard_ignores_blocks_without_text_and_unordered_blocks():
     # two empty figures read "bottom first" say nothing about the text order
     blocks = [block(90, 100, 750, 300, 0), block(90, 400, 750, 600, 1),

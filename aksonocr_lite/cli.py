@@ -35,6 +35,9 @@ def main(argv=None):
                          "(by default such a page falls back to rows order)")
     ap.add_argument("--no-line-image", action="store_true",
                     help="do not re-read an input that is itself one text line as a whole")
+    ap.add_argument("--no-line-fallback", action="store_true",
+                    help="always read a page through the layout model's regions, even when they hold at most half "
+                         "of its text lines (by default such a page is read as lines, row by row)")
     ap.add_argument("--figure-text", choices=["keep", "confident", "drop"], default="keep",
                     help="text found inside pictures: keep it (default), keep it only when it reads like print, "
                          "or drop it (photos of packaging and signage otherwise add noise)")
@@ -43,7 +46,7 @@ def main(argv=None):
                          "against the language model and word list")
     ap.add_argument("--lm-path", default=None,
                     help="your own character n-gram model instead of the bundled one "
-                         "(build: python -m aksonocr_lite.lm build corpus.txt model.json.gz)")
+                         "(build: python -m aksonocr_lite.lm build corpus.txt model.npz)")
     ap.add_argument("--line-flip", choices=["on", "off", "auto"], default="on",
                     help="180-deg line re-read: on (always), auto (uncertain lines only), off")
     ap.add_argument("--audit", action="store_true",
@@ -56,6 +59,8 @@ def main(argv=None):
                     help="opt-in conservative AksonNum-H64 rescue on syntax-error / low-margin numeric cells (audited)")
     ap.add_argument("--quiet", "-q", action="store_true")
     a = ap.parse_args(argv)
+    if a.no_lm and a.lm_path:
+        ap.error("--lm-path has no effect together with --no-lm")
 
     from . import load
 
@@ -66,7 +71,8 @@ def main(argv=None):
         rotate=not a.no_rotate, tables=not a.no_tables,
         table_model=a.table_model, table_cell_det=not a.no_table_cell_det, table_cell_recovery=a.cell_recovery,
         layout_model=a.layout_model, reading_order=a.reading_order, figure_text=a.figure_text, line_flip=flip_val,
-        order_guard=not a.no_order_guard, line_image=not a.no_line_image, lm=not a.no_lm, lm_path=a.lm_path,
+        order_guard=not a.no_order_guard, line_image=not a.no_line_image, line_fallback=not a.no_line_fallback,
+        lm=not a.no_lm, lm_path=a.lm_path,
         audit=a.audit or (verifier_val is not None), audit_threshold=a.audit_threshold,
         verifier=verifier_val, verifier_dir=a.verifier_dir, numeric_rescue=a.numeric_rescue,
     )

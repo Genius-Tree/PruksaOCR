@@ -1,6 +1,7 @@
 """Page pipeline: (dewarp) -> page rotation -> layout + text lines -> tables -> reading-order merge -> (audit) -> Markdown."""
 from __future__ import annotations
 
+import math
 import re
 import statistics
 import time
@@ -76,6 +77,7 @@ class Config:
                                          # every region it found (receipts and slips photographed in the hand), its
                                          # regions do not describe the page: the lines are read as one block, row
                                          # by row. Pages with a table keep the layout model's regions.
+                                         # (`--no-line-fallback`)
     order_guard: bool = True             # reading_order="layout" only: when the layout model's order reads most
                                          # stacked block pairs bottom block first, the prediction has failed and
                                          # that page falls back to `rows` order (see layout_order_inverted)
@@ -404,10 +406,12 @@ class Converter:
                             b["html"] = grid_to_html(b["_cells"], cl, prune_empty_cols=prune)
                 tick("verify")
 
+        set_row_boxes(lines)   # the line list is final: on a tilted page, rows are grouped in the level frame
         if not rest and free:
             rest = [dict(label="text", score=1.0, bbox=[0.0, 0.0, float(w), float(h)], order=0.0)]
             blocks.append(rest[0])
-        elif self.cfg.line_fallback and not tables and layout_misses_lines(lines, free, rest):
+        elif (self.cfg.line_fallback and not any(b["label"] in TABLE_LABELS for b in blocks)
+              and layout_misses_lines(lines, free, rest)):
             blocks, rest, free = read_as_page_lines(lines, free, blocks, rest)
         orphan_blocks = assign_lines(lines, free, rest, create_orphan_blocks=True)
         if orphan_blocks:
@@ -815,6 +819,70 @@ _NO_ORPHAN_ABSORB_LABELS = frozenset({"header", "footer", "header_image", "foote
 _DIGIT_RE = re.compile(r"[0-9๐-๙]")
 
 
+ROW_TILT_MIN_DEG = 1.5      # below this, axis-aligned boxes still line up row by row, and the direction read
+                            # from the quads is no better than its own noise (at 0.6 degrees it moved lines
+                            # between rows on two benchmark scans)
+ROW_TILT_MAX_DEG = 30.0     # beyond this a quad's top edge is no longer certain: leave the boxes alone
+ROW_TILT_MIN_ASPECT = 4.0   # only a line this many times longer than tall gives a usable direction
+ROW_TILT_MIN_LINES = 3      # ... and at least this many of them
+
+
+def text_tilt(lines: list[dict]) -> float:
+    """Angle of the page's text lines in radians (positive: a line runs downhill to the right), from the detector's
+    quads: the length-weighted median direction of the long lines. 0.0 when the page is level to within
+    `ROW_TILT_MIN_DEG`, tilted beyond `ROW_TILT_MAX_DEG`, or has too few long lines to say."""
+    samples: list[tuple[float, float]] = []
+    for l in lines:
+        q = l.get("poly")
+        if not q or len(q) != 4:
+            continue
+        (ax, ay), (bx, by), (cx, cy), (dx, dy) = q                 # top-left, top-right, bottom-right, bottom-left
+        ux, uy = (bx - ax) + (cx - dx), (by - ay) + (cy - dy)      # sum of the two long edges
+        length = math.hypot(ux, uy) / 2.0
+        height = (math.hypot(dx - ax, dy - ay) + math.hypot(cx - bx, cy - by)) / 2.0
+        if ux <= 0 or height <= 0 or length < ROW_TILT_MIN_ASPECT * height:
+            continue
+        samples.append((math.atan2(uy, ux), length))
+    if len(samples) < ROW_TILT_MIN_LINES:
+        return 0.0
+    samples.sort()
+    half, acc, ang = sum(w for _, w in samples) / 2.0, 0.0, 0.0
+    for ang, w in samples:
+        acc += w
+        if acc >= half:
+            break
+    return ang if math.radians(ROW_TILT_MIN_DEG) <= abs(ang) <= math.radians(ROW_TILT_MAX_DEG) else 0.0
+
+
+def set_row_boxes(lines: list[dict]) -> float:
+    """On a tilted page (a phone photo held a few degrees off), give every line a `_rbox`: its box in the frame
+    where the text lines are level. Returns the tilt in radians (0.0: nothing set).
+
+    Which lines share a printed row is decided from vertical overlap, and on a tilted page the axis-aligned boxes
+    of one row's left and right ends no longer overlap: from about 3 degrees a receipt's price lines up with the
+    item of the next row. The row sorters and `block_text` read `_rbox` when it is there (see `_rb`)."""
+    theta = text_tilt(lines)
+    for l in lines:
+        l.pop("_rbox", None)
+    if not theta:
+        return 0.0
+    c, s = math.cos(theta), math.sin(theta)
+    for l in lines:
+        q = l.get("poly")
+        if not q or len(q) != 4:
+            x0, y0, x1, y1 = l["bbox"]
+            q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+        xs = [x * c + y * s for x, y in q]
+        ys = [-x * s + y * c for x, y in q]
+        l["_rbox"] = [min(xs), min(ys), max(xs), max(ys)]
+    return theta
+
+
+def _rb(line: dict) -> list[float]:
+    """The box that row and column grouping compares: the deskewed one on a tilted page, else the plain bbox."""
+    return line.get("_rbox") or line["bbox"]
+
+
 def _is_paired_key_value_cols(left: list[int], right: list[int], lines: list[dict]) -> bool:
     """Return True when two side-by-side line columns look like a label/amount table or key-value list
     (e.g. Thai budget line items + baht amounts, bank slips) that MUST be read row-by-row rather than
@@ -832,11 +900,11 @@ def _is_paired_key_value_cols(left: list[int], right: list[int], lines: list[dic
     if abs(len(left) - len(right)) <= 1:
         aligned = 0
         for i in smaller:
-            yi0, yi1 = lines[i]["bbox"][1], lines[i]["bbox"][3]
+            yi0, yi1 = _rb(lines[i])[1], _rb(lines[i])[3]
             hi = max(1.0, yi1 - yi0)
             if any(
-                (min(yi1, lines[j]["bbox"][3]) - max(yi0, lines[j]["bbox"][1]))
-                >= 0.45 * min(hi, max(1.0, lines[j]["bbox"][3] - lines[j]["bbox"][1]))
+                (min(yi1, _rb(lines[j])[3]) - max(yi0, _rb(lines[j])[1]))
+                >= 0.45 * min(hi, max(1.0, _rb(lines[j])[3] - _rb(lines[j])[1]))
                 for j in larger
             ):
                 aligned += 1
@@ -848,13 +916,13 @@ def _is_paired_key_value_cols(left: list[int], right: list[int], lines: list[dic
 def _sort_lines_rows_only(idxs: list[int], lines: list[dict]) -> list[int]:
     if len(idxs) <= 1:
         return list(idxs)
-    hs = [max(1.0, lines[i]["bbox"][3] - lines[i]["bbox"][1]) for i in idxs]
+    hs = [max(1.0, _rb(lines[i])[3] - _rb(lines[i])[1]) for i in idxs]
     med_h = statistics.median(hs)
     # Sort by vertical centre (width-invariant on slightly tilted phone photos) then x0
-    ordered = sorted(idxs, key=lambda i: (0.5 * (lines[i]["bbox"][1] + lines[i]["bbox"][3]), lines[i]["bbox"][0]))
+    ordered = sorted(idxs, key=lambda i: (0.5 * (_rb(lines[i])[1] + _rb(lines[i])[3]), _rb(lines[i])[0]))
     rows: list[list[int]] = []
     for i in ordered:
-        b = lines[i]["bbox"]
+        b = _rb(lines[i])
         x0, y0, x1, y1 = b[0], b[1], b[2], b[3]
         yc = 0.5 * (y0 + y1)
         bh, bw = max(1.0, y1 - y0), max(1.0, x1 - x0)
@@ -862,13 +930,13 @@ def _sort_lines_rows_only(idxs: list[int], lines: list[dict]) -> list[int]:
         for r in reversed(rows):
             # Horizontally overlapping lines are vertically stacked (critical on tilted photos!), never same row
             if any(
-                max(0.0, min(x1, lines[k]["bbox"][2]) - max(x0, lines[k]["bbox"][0]))
-                >= 0.30 * min(bw, max(1.0, lines[k]["bbox"][2] - lines[k]["bbox"][0]))
+                max(0.0, min(x1, _rb(lines[k])[2]) - max(x0, _rb(lines[k])[0]))
+                >= 0.30 * min(bw, max(1.0, _rb(lines[k])[2] - _rb(lines[k])[0]))
                 for k in r
             ):
                 continue
-            ry0 = sum(lines[k]["bbox"][1] for k in r) / len(r)
-            ry1 = sum(lines[k]["bbox"][3] for k in r) / len(r)
+            ry0 = sum(_rb(lines[k])[1] for k in r) / len(r)
+            ry1 = sum(_rb(lines[k])[3] for k in r) / len(r)
             ryc = 0.5 * (ry0 + ry1)
             ov = min(y1, ry1) - max(y0, ry0)
             min_h = max(1.0, min(bh, ry1 - ry0))
@@ -880,8 +948,8 @@ def _sort_lines_rows_only(idxs: list[int], lines: list[dict]) -> list[int]:
                 break
         if not placed:
             rows.append([i])
-    rows.sort(key=lambda r: sum(0.5 * (lines[k]["bbox"][1] + lines[k]["bbox"][3]) for k in r) / len(r))
-    return [i for r in rows for i in sorted(r, key=lambda k: lines[k]["bbox"][0])]
+    rows.sort(key=lambda r: sum(0.5 * (_rb(lines[k])[1] + _rb(lines[k])[3]) for k in r) / len(r))
+    return [i for r in rows for i in sorted(r, key=lambda k: _rb(lines[k])[0])]
 
 
 def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = False) -> list[int]:
@@ -893,7 +961,7 @@ def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = F
     if len(idxs) <= 1:
         return list(idxs)
     if split_columns and len(idxs) >= 8:
-        hs = [max(1.0, lines[i]["bbox"][3] - lines[i]["bbox"][1]) for i in idxs]
+        hs = [max(1.0, _rb(lines[i])[3] - _rb(lines[i])[1]) for i in idxs]
         med_h = statistics.median(hs)
         gap_thr = max(24.0, 1.5 * med_h)
 
@@ -901,16 +969,16 @@ def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = F
             if len(sub) < 6:
                 return _sort_lines_rows_only(sub, lines)
             # Check clean vertical whitespace gutters across the entire subset
-            by_x = sorted(sub, key=lambda i: (lines[i]["bbox"][0], lines[i]["bbox"][2]))
+            by_x = sorted(sub, key=lambda i: (_rb(lines[i])[0], _rb(lines[i])[2]))
             cols: list[list[int]] = [[by_x[0]]]
-            cur_x1 = lines[by_x[0]]["bbox"][2]
+            cur_x1 = _rb(lines[by_x[0]])[2]
             for i in by_x[1:]:
-                if lines[i]["bbox"][0] - cur_x1 >= gap_thr:
+                if _rb(lines[i])[0] - cur_x1 >= gap_thr:
                     cols.append([i])
-                    cur_x1 = lines[i]["bbox"][2]
+                    cur_x1 = _rb(lines[i])[2]
                 else:
                     cols[-1].append(i)
-                    cur_x1 = max(cur_x1, lines[i]["bbox"][2])
+                    cur_x1 = max(cur_x1, _rb(lines[i])[2])
             if len(cols) >= 2 and all(len(c) >= 3 for c in cols):
                 # Reject row-paired label/amount or key-value tables
                 if not any(_is_paired_key_value_cols(cols[k], cols[k + 1], lines) for k in range(len(cols) - 1)):
@@ -1053,7 +1121,7 @@ def block_text(idxs: list[int], lines: list[dict], join_rows: bool = True) -> st
         t = lines[i]["text"]
         if not t or not t.strip():
             continue
-        if join_rows and prev is not None and _continues_row(lines[prev]["bbox"], lines[i]["bbox"]):
+        if join_rows and prev is not None and _continues_row(_rb(lines[prev]), _rb(lines[i])):
             out[-1] += " " + t
         else:
             out.append(t)
@@ -1102,6 +1170,10 @@ def layout_order_inverted(blocks: list[dict]) -> bool:
     top down. A predicted order that breaks this for a pair may be placing a sidebar or a caption; one that breaks
     it for most pairs has failed, and D2RO does fail this way on some pages (a letter read from the signature up
     to the letterhead). Blocks that carry no text have no say.
+
+    One block alone can make up that share: a heading across the top that is read after everything under it is
+    inverted against each block below. That still counts, on purpose: on the benchmark page where it happens
+    (a title over two columns, read last) the rows order is the right one.
     """
     seq = [b for b in sorted(blocks, key=lambda b: b["order"] if b.get("order") is not None else 1e9)
            if b.get("_lines") or b.get("html")]

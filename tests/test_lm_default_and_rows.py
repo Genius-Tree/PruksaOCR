@@ -22,13 +22,13 @@ def line(x0, y0, x1, y1, text="ข้อความ"):
 def test_bundled_model_and_word_list_load_without_pythainlp(monkeypatch):
     monkeypatch.setitem(sys.modules, "pythainlp", None)        # `import pythainlp` now raises ImportError
     monkeypatch.setitem(sys.modules, "pythainlp.corpus", None)
-    lm_mod.load_words.cache_clear()
+    lm_mod._load_words.cache_clear()
     words = lm_mod.load_words()
     assert len(words) > 50_000 and "ใบเสร็จ" in words and "ยอด" in words
     assert all(len(w) >= 2 and " " not in w for w in list(words)[:500])
     model = lm_mod.load_lm()
-    assert model.n == 6 and len(model.c) > 100_000
-    assert lm_mod.load_lm() is model                           # parsed once
+    assert model.n == 6 and len(model) > 100_000 and model.packed
+    assert lm_mod.load_lm() is model                           # read once
 
 
 def test_bundled_model_prefers_the_real_word():
@@ -174,3 +174,144 @@ def test_read_as_page_lines_is_a_no_op_when_every_line_is_inside_a_picture():
     photo = dict(label="image", score=0.9, bbox=[600, 20, 900, 300], order=0.0)
     idxs = list(range(6))
     assert read_as_page_lines(lines, idxs, [photo], [photo]) == ([photo], [photo], idxs)
+
+
+# ---------------------------------------------------------------- packed model: same numbers, a fraction of the memory
+def _small_model():
+    m = lm_mod.CharLM(4)
+    for w in ["ยอดสุทธิ", "ใบเสร็จรับเงิน", "กล้วยหอมทอง", "abc abd"]:
+        m.train(w)
+    return m
+
+
+PROBE = [("^^^", "ย"), ("ยอด", "ส"), ("xyz", "ก"), ("ใบเ", "ส"), ("", "a"), ("ab", "z"), ("กล้", "ว"), ("ยอ", "?")]
+
+
+def test_packed_model_gives_the_same_probabilities_through_both_file_formats(tmp_path):
+    m = _small_model()
+    want = [m.p(h, c) for h, c in PROBE]
+    as_json, as_npz = str(tmp_path / "m.json.gz"), str(tmp_path / "m.npz")
+    m.save(as_json)
+    m.save(as_npz)
+    from_json, from_npz = lm_mod.CharLM.load(as_json), lm_mod.CharLM.load(as_npz)
+    assert from_json.packed and from_npz.packed and len(from_json) == len(from_npz) == len(m)
+    assert [from_json.p(h, c) for h, c in PROBE] == want == [from_npz.p(h, c) for h, c in PROBE]
+    assert from_npz.logp(from_npz.start, "ยอดสุทธิ") == m.logp(m.start, "ยอดสุทธิ")
+    # a packed model writes back the n-grams it was read from, and packing in place changes nothing either
+    again = str(tmp_path / "again.json.gz")
+    from_npz.save(again)
+    assert lm_mod.CharLM.load(again)._grams() == m._grams()
+    assert [m.pack().p(h, c) for h, c in PROBE] == want
+
+
+def test_packed_model_is_read_only():
+    import pytest
+
+    with pytest.raises(RuntimeError):
+        _small_model().pack().train("ข้อความ")
+
+
+def test_load_lm_reads_a_rebuilt_file_again(tmp_path):
+    path = str(tmp_path / "m.npz")
+    _small_model().save(path)
+    first = lm_mod.load_lm(path)
+    assert lm_mod.load_lm(path) is first
+    other = lm_mod.CharLM(4)
+    other.train("ข้อความอื่นที่ยาวกว่าเดิมมาก")
+    other.save(path)
+    second = lm_mod.load_lm(path)
+    assert second is not first and len(second) != len(first)
+
+
+# ---------------------------------------------------------------- rec: only the kept reading is rescored and audited
+class _PairSession:
+    """One batch of two crops, a line and its 180-degree turn: 'ต' wins both, at the given probabilities."""
+
+    def __init__(self, tops):
+        self.tops = tops
+
+    def run(self, _out, feed):
+        n = next(iter(feed.values())).shape[0]
+        p = np.zeros((n, 1, 3), np.float32)
+        for i in range(n):
+            p[i, 0, 1], p[i, 0, 2] = self.tops[i], 1.0 - self.tops[i]
+        return [p]
+
+
+def test_language_model_and_audit_run_only_on_the_reading_that_is_kept():
+    for tops, flipped in (((0.6, 0.9), True), ((0.9, 0.6), False)):
+        calls, seen = [], []
+        rec = _recognizer(lambda p: calls.append(round(float(p[0, 1]), 2)), _analyzer(seen))
+        rec.sess, rec.flip, rec.flip_margin = _PairSession(tops), True, 0.05
+        ((text, _pconf, cconf, raw, was_flipped),) = rec.recognize_detailed([CROP])
+        assert (text, was_flipped, round(cconf, 2)) == ("ต", flipped, 0.9) and raw == {"risk_score": 0.0}
+        assert calls == [0.9] and seen == ["ต"]                # the discarded reading cost neither call
+
+
+# ---------------------------------------------------------------- Latin rescoring
+def _post(chars, frames):
+    """One frame per entry with a blank frame between entries; each entry maps cluster -> probability."""
+    p = np.zeros((2 * len(frames) - 1, len(chars)), np.float32)
+    p[1::2, 0] = 0.99
+    for t, f in enumerate(frames):
+        for c, v in f.items():
+            p[2 * t, chars.index(c)] = v
+    return p
+
+
+def _latin_rescorer(chars):
+    model = lm_mod.CharLM()
+    model.train("ทั้งสิ้น " * 30)
+    return lm_mod.Rescorer(model, frozenset({"ทั้งสิ้น"}), chars, latin_words=lm_mod.default_latin_document_words())
+
+
+def test_latin_fix_lands_on_the_uncertain_word_after_thai_rescoring_changed_the_line_length():
+    chars = ["", "ทั้", "ง", "สิ", "สิ้", "น", " ", "N", "a", "n", "m", "e"]
+    sure = lambda s: [{c: 0.99} for c in s]
+    frames = ([{"ทั้": 0.99}, {"ง": 0.99}, {"สิ": 0.6, "สิ้": 0.4}, {"น": 0.99}, {" ": 0.99}]
+              + sure("Nane") + [{" ": 0.99}] + sure("Na") + [{"n": 0.9, "m": 0.08}, {"e": 0.99}])
+    # สิ -> สิ้ makes the line one character longer; the second "Nane" is the one with a letter in doubt
+    assert _latin_rescorer(chars)(_post(chars, frames)) == "ทั้งสิ้น Nane Name"
+
+
+def test_weekday_and_everyday_words_are_not_repaired_into_a_neighbour():
+    chars = ["", " ", "T", "h", "u", "e", "D", "o", "c"]
+    r = _latin_rescorer(chars)
+    thu = [{"T": 0.99}, {"h": 0.99}, {"u": 0.9, "e": 0.08}]          # "The" is one doubtful letter away
+    doc = [{"D": 0.99}, {"o": 0.9, "e": 0.08}, {"c": 0.99}]          # and so is "Dec"
+    assert r(_post(chars, thu)) is None and r(_post(chars, doc)) is None
+    assert r(_post(chars, [{"T": 0.99}, {"h": 0.99}, {"c": 0.9, "e": 0.08}])) == "The"   # "Thc" is no word: repaired
+
+
+# ---------------------------------------------------------------- numeric audit on a line the model re-read
+def test_numeric_audit_is_the_same_on_a_line_the_language_model_re_read():
+    from aksonocr_lite.audit import CTCAnalyzer, _carry_figures, _same_figures
+
+    chars = ["", "ต", "ด", "1", "2", "3", "4", "5", "6", "9", ",", "."]
+    an = CTCAnalyzer(chars)
+    doubt = {"ต": 0.6, "ด": 0.4}
+    # 92,42 is not a number and '.' is the runner-up of the ',': the 1-click fix is proposed either way
+    p = _post(chars, [doubt, {"9": 0.99}, {"2": 0.99}, {",": 0.7, ".": 0.3}, {"4": 0.99}, {"2": 0.99}])
+    assert an.analyze(p, "ต92,42")["suggested_fix"] == "ต92.42"
+    assert an.analyze(p, "ด92,42")["suggested_fix"] == "ด92.42"       # the model's reading keeps its letters
+    # in 1,234.56 the '.' cannot be a ',' (1,234,56 is not a number): its doubt is settled either way
+    p = _post(chars, [doubt, {"1": 0.99}, {",": 0.99}, {"2": 0.99}, {"3": 0.99}, {"4": 0.99},
+                      {".": 0.7, ",": 0.3}, {"5": 0.99}, {"6": 0.99}])
+    plain, reread = an.analyze(p, "ต1,234.56"), an.analyze(p, "ด1,234.56")
+    for key in ("min_dotcomma_margin", "needs_review", "risk_score", "reasons"):
+        assert plain[key] == reread[key], key
+    assert plain["needs_review"] is False and plain["min_dotcomma_margin"] > 0.9
+    assert _same_figures("ยอตสุทธิ 1,234.56", "ยอดสุทธิ 1,234.56") and not _same_figures("ยอด 1,234.56", "ยอด 1,234,56")
+    assert _carry_figures("ยอตสุทธิ 92.42 บาท", "ยอดสุทธิ 92,42 บาท") == "ยอดสุทธิ 92.42 บาท"
+    assert _carry_figures("ยอต 12 และ 3", "ยอด 12") is None          # not the same figures: no fix
+
+
+# ---------------------------------------------------------------- CLI
+def test_cli_rejects_a_model_path_together_with_no_lm(capsys):
+    import pytest
+
+    from aksonocr_lite.cli import main
+
+    with pytest.raises(SystemExit) as e:
+        main(["page.png", "--no-lm", "--lm-path", "model.npz"])
+    assert e.value.code == 2 and "--lm-path" in capsys.readouterr().err
