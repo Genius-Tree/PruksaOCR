@@ -1,6 +1,7 @@
 """Page pipeline: (dewarp) -> page rotation -> layout + text lines -> tables -> reading-order merge -> (audit) -> Markdown."""
 from __future__ import annotations
 
+import math
 import re
 import statistics
 import time
@@ -83,6 +84,14 @@ class Config:
                                          # rows: snowball-proof horizontal row-major (best for row-aligned tables/forms).
                                          # xycut: recursive XY-Cut (handles multi-column pages + full-width headers).
                                          # auto: single-pass PP-DocLayoutV4 decision (table-dominant -> rows+cell_recovery, else layout).
+    line_fallback: bool = True           # when the layout model leaves at least half of a page's text lines outside
+                                         # every region it found (receipts and slips photographed in the hand), its
+                                         # regions do not describe the page: the lines are read as one block, row
+                                         # by row. Pages with a table keep the layout model's regions.
+                                         # (`--no-line-fallback`)
+    order_guard: bool = True             # reading_order="layout" only: when the layout model's order reads most
+                                         # stacked block pairs bottom block first, the prediction has failed and
+                                         # that page falls back to `rows` order (see layout_order_inverted)
     row_overlap: float = 0.3             # y-overlap (fraction of the shorter block) to count as the same row
     keep_short_captions: bool = False    # emit a figure's text even when it is a single short line. Off keeps
                                          # 1.0.0 behaviour, which discards it silently.
@@ -94,10 +103,18 @@ class Config:
                                          #   >= figure_text_min_conf); otherwise the picture is just <figure>.
                                          # drop: pictures never contribute text; captions outside them still do.
     figure_text_min_conf: float = 0.90   # per-line char_confidence a picture's text must reach under "confident"
-    lm_path: str | None = None           # character n-gram model (see lm.py). None: plain greedy decode (1.0.0).
-                                         # With a model, uncertain Thai clusters are re-read against it; digits,
-                                         # Latin and punctuation are never changed.
-    lexicon_path: str | None = None      # word list, one per line, for the rescoring guard (default: PyThaiNLP's)
+    line_image: bool = True              # an input that is itself one text line (a small strip in which the detector
+                                         # found at most one line) is also read whole, and the more confident of the
+                                         # two readings is kept. The recognizer is sensitive to how a line is
+                                         # cropped, and on a line crop the detector's box is a second, worse crop.
+    lm: bool = True                      # re-read uncertain Thai clusters against a character n-gram model and a
+                                         # word list (see lm.py). Digits and punctuation are never changed, and
+                                         # with `audit` every line the model changed is reported (`lm_rescored`).
+                                         # False: plain greedy decode (1.0.0).
+    lm_path: str | None = None           # your own model (`python -m aksonocr_lite.lm build`). None: the bundled one
+    lm_latin: bool = True                # also settle uncertain letters of common document English words
+                                         # (VAT, Name, Total): I/l, U/V, m/n look alike to the recognizer
+    lexicon_path: str | None = None      # word list, one per line, for the rescoring guard (None: the bundled one)
     lm_alpha: float = 0.2                # weight of the language model against the recognizer's own probability
     lm_gate: float = 0.98                # clusters the recognizer is at least this sure of are left alone
     lm_margin: float = 2.0               # score gain required to swap one dictionary word for another
@@ -171,11 +188,13 @@ class Converter:
         )
         if c.audit or c.verifier:
             self.rec.analyzer = CTCAnalyzer(self.rec.chars, risk_threshold=c.audit_threshold)
-        if c.lm_path:
-            from .lm import CharLM, Rescorer, load_words
-            self.rec.rescorer = Rescorer(CharLM.load(c.lm_path), load_words(c.lexicon_path), self.rec.chars,
-                                         alpha=c.lm_alpha, gate=c.lm_gate, margin=c.lm_margin,
-                                         min_thai=c.lm_min_thai)
+        if c.lm:
+            from .lm import BUNDLED_LM, Rescorer, default_latin_document_words, load_lm, load_words
+            if c.lm_path or BUNDLED_LM.is_file():   # an install stripped of its data files decodes greedily
+                self.rec.rescorer = Rescorer(load_lm(c.lm_path), load_words(c.lexicon_path), self.rec.chars,
+                                             alpha=c.lm_alpha, gate=c.lm_gate, margin=c.lm_margin,
+                                             min_thai=c.lm_min_thai,
+                                             latin_words=default_latin_document_words() if c.lm_latin else None)
         if c.verifier == "openthai22":
             self.verifier = OpenThai22Verifier(local_dir=c.verifier_dir)
             self._verifier_label = "OpenThai2.2"
@@ -323,6 +342,9 @@ class Converter:
                 h, w = img.shape[:2]
                 blocks, lines, empty_drops = _run_layout_det_rec(img)
         lines = filter_bad_lines(lines, page_wh=(w, h))
+        if self.cfg.line_image and is_line_image(w, h, lines, empty_drops):
+            lines, empty_drops = self._read_line_image(img, lines, empty_drops, keep_crops=keep_crops)
+            tick("line_image")
 
         # Phase 4B: Chart-vs-Table disambiguation guard — demote mislabelled bar/pie charts before table parsing
         for b in blocks:
@@ -404,9 +426,13 @@ class Converter:
                             b["html"] = grid_to_html(b["_cells"], cl, prune_empty_cols=prune)
                 tick("verify")
 
+        set_row_boxes(lines)   # the line list is final: on a tilted page, rows are grouped in the level frame
         if not rest and free:
             rest = [dict(label="text", score=1.0, bbox=[0.0, 0.0, float(w), float(h)], order=0.0)]
             blocks.append(rest[0])
+        elif (self.cfg.line_fallback and not any(b["label"] in TABLE_LABELS for b in blocks)
+              and layout_misses_lines(lines, free, rest)):
+            blocks, rest, free = read_as_page_lines(lines, free, blocks, rest)
         orphan_blocks = assign_lines(lines, free, rest, create_orphan_blocks=True)
         if orphan_blocks:
             rest.extend(orphan_blocks)
@@ -417,6 +443,8 @@ class Converter:
             b["_lines"] = sort_block_lines(b["_lines"], lines, split_columns=(b["label"] not in TABLE_LABELS))
 
         out_blocks, md = [], []
+        if effective_order == "layout" and self.cfg.order_guard and layout_order_inverted(blocks):
+            effective_order = "rows"
         if effective_order == "rows":
             seq = row_major(blocks, self.cfg.row_overlap)
         elif effective_order == "xycut":
@@ -428,7 +456,7 @@ class Converter:
             idx = sort_block_lines(b.get("_lines", []), lines, split_columns=(b["label"] not in TABLE_LABELS))
             b["_lines"] = idx
             # A muted picture keeps its lines (boxes stay in `line_ids`) but contributes no text
-            text = "" if b.get("_mute_text") else "\n".join(lines[i]["text"] for i in idx if lines[i]["text"])
+            text = "" if b.get("_mute_text") else block_text(idx, lines, join_rows=b["label"] not in TABLE_LABELS)
             md_part = block_markdown(b, text, len(idx), self.cfg.keep_short_captions)
             if md_part:
                 md.append(md_part)
@@ -467,9 +495,10 @@ class Converter:
                             block_id=bid,
                         ))
                 else:
-                    # Preserve transparent low-severity audit trail for opt-in numeric_rescued cells
+                    # Keep the low-severity trail of text that is not the recognizer's first reading: opt-in
+                    # numeric_rescued cells and lines the language model re-read
                     for sp in a.spans:
-                        if sp.kind == "numeric_rescued":
+                        if sp.kind in ("numeric_rescued", "lm_rescored"):
                             audit_issues.append(sp)
             if cell_audit_spans:
                 audit_issues.extend(cell_audit_spans)
@@ -634,6 +663,26 @@ class Converter:
             out.append(entry)
         return out
 
+    def _read_line_image(self, img, lines, empty_drops, keep_crops: bool = False):
+        """Read a line image (see `is_line_image`) whole and keep the better of that and the detector's crop.
+
+        The whole picture replaces the detector's line when the detector's line came back blank or was not found
+        at all (and the whole-picture reading is itself credible), or when the recognizer is more confident of the
+        whole picture than of the detector's crop. Either way the text stays one recognizer reading of pixels in
+        this image; nothing is merged or invented. Returns (lines, empty_drops)."""
+        h, w = img.shape[:2]
+        quad = np.array([[0, 0], [w, 0], [w, h], [0, h]], dtype=np.float32)
+        whole = self._recognize_quads(img, [quad], keep_crops=keep_crops)
+        if not whole or not whole[0]["text"].strip():
+            return lines, empty_drops
+        cand = whole[0]
+        current = lines[0] if lines else None
+        if current is None or not (current.get("text") or "").strip():
+            take = cand["char_confidence"] >= LINE_IMAGE_MIN_CONF
+        else:
+            take = cand["char_confidence"] > current["char_confidence"]
+        return ([cand], []) if take else (lines, empty_drops)
+
     def _lines(self, img, unclip_ratio, keep_crops: bool = False, empty_drops: list[dict] | None = None, det=None):
         quads = (det or self.det)(img, unclip_ratio=unclip_ratio)
         return self._recognize_quads(img, quads, keep_crops=keep_crops, empty_drops=empty_drops)
@@ -790,6 +839,70 @@ _NO_ORPHAN_ABSORB_LABELS = frozenset({"header", "footer", "header_image", "foote
 _DIGIT_RE = re.compile(r"[0-9๐-๙]")
 
 
+ROW_TILT_MIN_DEG = 1.5      # below this, axis-aligned boxes still line up row by row, and the direction read
+                            # from the quads is no better than its own noise (at 0.6 degrees it moved lines
+                            # between rows on two benchmark scans)
+ROW_TILT_MAX_DEG = 30.0     # beyond this a quad's top edge is no longer certain: leave the boxes alone
+ROW_TILT_MIN_ASPECT = 4.0   # only a line this many times longer than tall gives a usable direction
+ROW_TILT_MIN_LINES = 3      # ... and at least this many of them
+
+
+def text_tilt(lines: list[dict]) -> float:
+    """Angle of the page's text lines in radians (positive: a line runs downhill to the right), from the detector's
+    quads: the length-weighted median direction of the long lines. 0.0 when the page is level to within
+    `ROW_TILT_MIN_DEG`, tilted beyond `ROW_TILT_MAX_DEG`, or has too few long lines to say."""
+    samples: list[tuple[float, float]] = []
+    for l in lines:
+        q = l.get("poly")
+        if not q or len(q) != 4:
+            continue
+        (ax, ay), (bx, by), (cx, cy), (dx, dy) = q                 # top-left, top-right, bottom-right, bottom-left
+        ux, uy = (bx - ax) + (cx - dx), (by - ay) + (cy - dy)      # sum of the two long edges
+        length = math.hypot(ux, uy) / 2.0
+        height = (math.hypot(dx - ax, dy - ay) + math.hypot(cx - bx, cy - by)) / 2.0
+        if ux <= 0 or height <= 0 or length < ROW_TILT_MIN_ASPECT * height:
+            continue
+        samples.append((math.atan2(uy, ux), length))
+    if len(samples) < ROW_TILT_MIN_LINES:
+        return 0.0
+    samples.sort()
+    half, acc, ang = sum(w for _, w in samples) / 2.0, 0.0, 0.0
+    for ang, w in samples:
+        acc += w
+        if acc >= half:
+            break
+    return ang if math.radians(ROW_TILT_MIN_DEG) <= abs(ang) <= math.radians(ROW_TILT_MAX_DEG) else 0.0
+
+
+def set_row_boxes(lines: list[dict]) -> float:
+    """On a tilted page (a phone photo held a few degrees off), give every line a `_rbox`: its box in the frame
+    where the text lines are level. Returns the tilt in radians (0.0: nothing set).
+
+    Which lines share a printed row is decided from vertical overlap, and on a tilted page the axis-aligned boxes
+    of one row's left and right ends no longer overlap: from about 3 degrees a receipt's price lines up with the
+    item of the next row. The row sorters and `block_text` read `_rbox` when it is there (see `_rb`)."""
+    theta = text_tilt(lines)
+    for l in lines:
+        l.pop("_rbox", None)
+    if not theta:
+        return 0.0
+    c, s = math.cos(theta), math.sin(theta)
+    for l in lines:
+        q = l.get("poly")
+        if not q or len(q) != 4:
+            x0, y0, x1, y1 = l["bbox"]
+            q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+        xs = [x * c + y * s for x, y in q]
+        ys = [-x * s + y * c for x, y in q]
+        l["_rbox"] = [min(xs), min(ys), max(xs), max(ys)]
+    return theta
+
+
+def _rb(line: dict) -> list[float]:
+    """The box that row and column grouping compares: the deskewed one on a tilted page, else the plain bbox."""
+    return line.get("_rbox") or line["bbox"]
+
+
 def _is_paired_key_value_cols(left: list[int], right: list[int], lines: list[dict]) -> bool:
     """Return True when two side-by-side line columns look like a label/amount table or key-value list
     (e.g. Thai budget line items + baht amounts, bank slips) that MUST be read row-by-row rather than
@@ -807,11 +920,11 @@ def _is_paired_key_value_cols(left: list[int], right: list[int], lines: list[dic
     if abs(len(left) - len(right)) <= 1:
         aligned = 0
         for i in smaller:
-            yi0, yi1 = lines[i]["bbox"][1], lines[i]["bbox"][3]
+            yi0, yi1 = _rb(lines[i])[1], _rb(lines[i])[3]
             hi = max(1.0, yi1 - yi0)
             if any(
-                (min(yi1, lines[j]["bbox"][3]) - max(yi0, lines[j]["bbox"][1]))
-                >= 0.45 * min(hi, max(1.0, lines[j]["bbox"][3] - lines[j]["bbox"][1]))
+                (min(yi1, _rb(lines[j])[3]) - max(yi0, _rb(lines[j])[1]))
+                >= 0.45 * min(hi, max(1.0, _rb(lines[j])[3] - _rb(lines[j])[1]))
                 for j in larger
             ):
                 aligned += 1
@@ -823,13 +936,13 @@ def _is_paired_key_value_cols(left: list[int], right: list[int], lines: list[dic
 def _sort_lines_rows_only(idxs: list[int], lines: list[dict]) -> list[int]:
     if len(idxs) <= 1:
         return list(idxs)
-    hs = [max(1.0, lines[i]["bbox"][3] - lines[i]["bbox"][1]) for i in idxs]
+    hs = [max(1.0, _rb(lines[i])[3] - _rb(lines[i])[1]) for i in idxs]
     med_h = statistics.median(hs)
     # Sort by vertical centre (width-invariant on slightly tilted phone photos) then x0
-    ordered = sorted(idxs, key=lambda i: (0.5 * (lines[i]["bbox"][1] + lines[i]["bbox"][3]), lines[i]["bbox"][0]))
+    ordered = sorted(idxs, key=lambda i: (0.5 * (_rb(lines[i])[1] + _rb(lines[i])[3]), _rb(lines[i])[0]))
     rows: list[list[int]] = []
     for i in ordered:
-        b = lines[i]["bbox"]
+        b = _rb(lines[i])
         x0, y0, x1, y1 = b[0], b[1], b[2], b[3]
         yc = 0.5 * (y0 + y1)
         bh, bw = max(1.0, y1 - y0), max(1.0, x1 - x0)
@@ -837,13 +950,13 @@ def _sort_lines_rows_only(idxs: list[int], lines: list[dict]) -> list[int]:
         for r in reversed(rows):
             # Horizontally overlapping lines are vertically stacked (critical on tilted photos!), never same row
             if any(
-                max(0.0, min(x1, lines[k]["bbox"][2]) - max(x0, lines[k]["bbox"][0]))
-                >= 0.30 * min(bw, max(1.0, lines[k]["bbox"][2] - lines[k]["bbox"][0]))
+                max(0.0, min(x1, _rb(lines[k])[2]) - max(x0, _rb(lines[k])[0]))
+                >= 0.30 * min(bw, max(1.0, _rb(lines[k])[2] - _rb(lines[k])[0]))
                 for k in r
             ):
                 continue
-            ry0 = sum(lines[k]["bbox"][1] for k in r) / len(r)
-            ry1 = sum(lines[k]["bbox"][3] for k in r) / len(r)
+            ry0 = sum(_rb(lines[k])[1] for k in r) / len(r)
+            ry1 = sum(_rb(lines[k])[3] for k in r) / len(r)
             ryc = 0.5 * (ry0 + ry1)
             ov = min(y1, ry1) - max(y0, ry0)
             min_h = max(1.0, min(bh, ry1 - ry0))
@@ -855,8 +968,8 @@ def _sort_lines_rows_only(idxs: list[int], lines: list[dict]) -> list[int]:
                 break
         if not placed:
             rows.append([i])
-    rows.sort(key=lambda r: sum(0.5 * (lines[k]["bbox"][1] + lines[k]["bbox"][3]) for k in r) / len(r))
-    return [i for r in rows for i in sorted(r, key=lambda k: lines[k]["bbox"][0])]
+    rows.sort(key=lambda r: sum(0.5 * (_rb(lines[k])[1] + _rb(lines[k])[3]) for k in r) / len(r))
+    return [i for r in rows for i in sorted(r, key=lambda k: _rb(lines[k])[0])]
 
 
 def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = False) -> list[int]:
@@ -868,7 +981,7 @@ def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = F
     if len(idxs) <= 1:
         return list(idxs)
     if split_columns and len(idxs) >= 8:
-        hs = [max(1.0, lines[i]["bbox"][3] - lines[i]["bbox"][1]) for i in idxs]
+        hs = [max(1.0, _rb(lines[i])[3] - _rb(lines[i])[1]) for i in idxs]
         med_h = statistics.median(hs)
         gap_thr = max(24.0, 1.5 * med_h)
 
@@ -876,16 +989,16 @@ def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = F
             if len(sub) < 6:
                 return _sort_lines_rows_only(sub, lines)
             # Check clean vertical whitespace gutters across the entire subset
-            by_x = sorted(sub, key=lambda i: (lines[i]["bbox"][0], lines[i]["bbox"][2]))
+            by_x = sorted(sub, key=lambda i: (_rb(lines[i])[0], _rb(lines[i])[2]))
             cols: list[list[int]] = [[by_x[0]]]
-            cur_x1 = lines[by_x[0]]["bbox"][2]
+            cur_x1 = _rb(lines[by_x[0]])[2]
             for i in by_x[1:]:
-                if lines[i]["bbox"][0] - cur_x1 >= gap_thr:
+                if _rb(lines[i])[0] - cur_x1 >= gap_thr:
                     cols.append([i])
-                    cur_x1 = lines[i]["bbox"][2]
+                    cur_x1 = _rb(lines[i])[2]
                 else:
                     cols[-1].append(i)
-                    cur_x1 = max(cur_x1, lines[i]["bbox"][2])
+                    cur_x1 = max(cur_x1, _rb(lines[i])[2])
             if len(cols) >= 2 and all(len(c) >= 3 for c in cols):
                 # Reject row-paired label/amount or key-value tables
                 if not any(_is_paired_key_value_cols(cols[k], cols[k + 1], lines) for k in range(len(cols) - 1)):
@@ -970,6 +1083,72 @@ def assign_lines(lines, idxs, regions, create_orphan_blocks: bool = False) -> li
     return new_blocks
 
 
+LINE_FALLBACK_MIN_LINES = 6       # fewer lines than this say too little about the layout model's coverage
+LINE_FALLBACK_MAX_COVERED = 0.5   # share of the text lines the layout regions may hold and still count as a miss
+
+
+def layout_misses_lines(lines: list[dict], idxs: list[int], regions: list[dict]) -> bool:
+    """True when the layout model's regions hold at most half of the page's text lines.
+
+    On a receipt or slip photographed in the hand the layout model often boxes the header and the last line and
+    nothing in between. Lines outside every region are then snapped one by one to whichever region is nearest,
+    which sends the cells of one printed row (quantity, item, price) to different blocks."""
+    if len(idxs) < LINE_FALLBACK_MIN_LINES:
+        return False
+    covered = sum(1 for i in idxs if any(_inside(_center(lines[i]["bbox"]), r["bbox"]) for r in regions))
+    return covered <= LINE_FALLBACK_MAX_COVERED * len(idxs)
+
+
+def read_as_page_lines(lines: list[dict], idxs: list[int], blocks: list[dict], regions: list[dict]):
+    """Replace the layout model's text regions by one text block holding every line that is not inside a picture.
+
+    Pictures keep their own lines (so `figure_text` still applies to them). Returns (blocks, regions, idxs still to
+    assign): the new block already carries its lines, and only the lines inside pictures are left to assign."""
+    figures = [r for r in regions if r["label"] in FIGURE_LABELS]
+    in_figure = {i for i in idxs if any(_inside(_center(lines[i]["bbox"]), f["bbox"]) for f in figures)}
+    own = [i for i in idxs if i not in in_figure]
+    if not own:
+        return blocks, regions, idxs
+    dropped = [r for r in regions if r["label"] not in FIGURE_LABELS]
+    orders = [r["order"] for r in dropped if r.get("order") is not None]
+    boxes = [lines[i]["bbox"] for i in own]
+    page = dict(label="text", score=0.95, order=min(orders) if orders else 0.0, _lines=own,
+                bbox=[min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)])
+    kept = [b for b in blocks if not any(b is d for d in dropped)]
+    return kept + [page], figures + [page], sorted(in_figure)
+
+
+def _continues_row(a: list[float], b: list[float]) -> bool:
+    """Line box `b` carries on the visual row of line box `a`: it starts to the right of `a` without lying over it,
+    and the two overlap vertically by at least 45% of the shorter one (the row test of `sort_block_lines`)."""
+    ha, hb = a[3] - a[1], b[3] - b[1]
+    if ha <= 0 or hb <= 0 or b[0] < a[0]:
+        return False
+    if min(a[2], b[2]) - max(a[0], b[0]) > 0.3 * min(a[2] - a[0], b[2] - b[0]):
+        return False
+    return min(a[3], b[3]) - max(a[1], b[1]) >= 0.45 * min(ha, hb)
+
+
+def block_text(idxs: list[int], lines: list[dict], join_rows: bool = True) -> str:
+    """A block's text from its lines in reading order: one output line per visual row.
+
+    The detector splits a printed row wherever it has a wide gap: a receipt's quantity, item and price, a form's
+    label and value. With `join_rows`, consecutive lines that sit side by side on one row are joined by a space,
+    so the row comes out as it is printed ("1 กล้วยหอมทอง 9.00N") instead of as three lines."""
+    out: list[str] = []
+    prev: int | None = None
+    for i in idxs:
+        t = lines[i]["text"]
+        if not t or not t.strip():
+            continue
+        if join_rows and prev is not None and _continues_row(_rb(lines[prev]), _rb(lines[i])):
+            out[-1] += " " + t
+        else:
+            out.append(t)
+        prev = i
+    return "\n".join(out)
+
+
 def promote_text_rich_figures(blocks, lines, page_area, mode: str = "keep", min_conf: float = 0.90):
     """Slides and screenshots are often labelled `image`: keep their text by relabelling text-rich ones.
 
@@ -997,6 +1176,40 @@ def row_major(blocks, min_overlap=0.3):
     each row left to right. Horizontally overlapping (vertically stacked) blocks never share a row, and
     tall decorative sidebars/images (>3.5x height ratio) never swallow body text into one giant row."""
     return _row_major_generic(blocks, get_bbox=lambda b: b["bbox"], min_overlap=min_overlap)
+
+
+ORDER_GUARD_MIN_RATIO = 0.5   # share of stacked block pairs read bottom block first that marks an order as failed
+ORDER_GUARD_MIN_PAIRS = 2     # ... and the least number of such pairs (one alone can be a sidebar or a caption)
+
+
+def layout_order_inverted(blocks: list[dict]) -> bool:
+    """True when the layout model's reading order runs against the page: of the block pairs that sit one above
+    the other in the same column, at least half are read lower block first.
+
+    Whatever the layout (one column, several, a title across the top), two blocks stacked in one column are read
+    top down. A predicted order that breaks this for a pair may be placing a sidebar or a caption; one that breaks
+    it for most pairs has failed, and D2RO does fail this way on some pages (a letter read from the signature up
+    to the letterhead). Blocks that carry no text have no say.
+
+    One block alone can make up that share: a heading across the top that is read after everything under it is
+    inverted against each block below. That still counts, on purpose: on the benchmark page where it happens
+    (a title over two columns, read last) the rows order is the right one.
+    """
+    seq = [b for b in sorted(blocks, key=lambda b: b["order"] if b.get("order") is not None else 1e9)
+           if b.get("_lines") or b.get("html")]
+    pairs = inverted = 0
+    for i, first in enumerate(seq):
+        a = first["bbox"]
+        for later in seq[i + 1:]:
+            b = later["bbox"]
+            if min(a[2], b[2]) - max(a[0], b[0]) < 0.5 * min(a[2] - a[0], b[2] - b[0]):
+                continue  # side by side, not stacked: either order can be right
+            if a[3] <= b[1] + 2:
+                pairs += 1
+            elif b[3] <= a[1] + 2:
+                pairs += 1
+                inverted += 1
+    return inverted >= ORDER_GUARD_MIN_PAIRS and inverted >= ORDER_GUARD_MIN_RATIO * pairs
 
 
 def _projection_split(blocks: list[dict], axis: int, min_gap: float) -> list[list[dict]] | None:
@@ -1109,6 +1322,29 @@ def format_html_tables(md):
     if "<table" in md.lower():
         md = _TABLE_TAG_RE.sub(lambda m: m.group(1).strip() + "\n", md)
     return "\n".join(l for l in md.splitlines() if l.strip())
+
+
+# -------------------------------------------------------------------- line images
+LINE_IMAGE_MAX_H = 256        # px. A taller input is a page or a photo, not a crop of one line
+LINE_IMAGE_MIN_ASPECT = 1.5   # width / height. Squarer inputs are icons, stamps or single glyphs
+LINE_IMAGE_MIN_COVER = 0.6    # the one detected line must span this share of the width to be "the" line
+LINE_IMAGE_MIN_CONF = 0.80    # char_confidence the whole-picture reading needs when there is nothing to beat
+
+
+def is_line_image(w: int, h: int, lines: list[dict], empty_drops: list[dict] | None = None) -> bool:
+    """True when the input picture is itself one line of text: a small landscape strip in which the detector
+    found nothing, or a single line that spans it. Two or more detected lines, or one short line inside a wider
+    picture, mean the picture has structure of its own and is left to the normal pipeline."""
+    if h <= 0 or h > LINE_IMAGE_MAX_H or w < LINE_IMAGE_MIN_ASPECT * h:
+        return False
+    found = list(lines) + list(empty_drops or [])
+    if len(found) > 1:
+        return False
+    if found:
+        b = found[0]["bbox"]
+        if (b[2] - b[0]) < LINE_IMAGE_MIN_COVER * w:
+            return False
+    return True
 
 
 # -------------------------------------------------------------------- small-crop padding & detection filter

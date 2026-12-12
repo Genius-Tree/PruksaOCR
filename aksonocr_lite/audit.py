@@ -189,6 +189,28 @@ def check_numeric_syntax(text: str) -> list[tuple[str, str, str]]:
 
 
 # ------------------------------------------------------------------ Layer 1 & 2: CTC Analyzer
+def _same_figures(a: str, b: str) -> bool:
+    """Both strings carry the same figures (digit runs with their '.' and ','), in the same order."""
+    return _DIGIT_SPAN_RE.findall(a) == _DIGIT_SPAN_RE.findall(b)
+
+
+def _carry_figures(edited: str, target: str) -> str | None:
+    """Rewrite `target` with the figures of `edited`, one for one. None unless both have as many figures and
+    the result is free of numeric syntax anomalies."""
+    src = _DIGIT_SPAN_RE.findall(edited)
+    spans = list(_DIGIT_SPAN_RE.finditer(target))
+    if len(src) != len(spans):
+        return None
+    out, pos = [], 0
+    for m, fig in zip(spans, src):
+        out.append(target[pos:m.start()])
+        out.append(fig)
+        pos = m.end()
+    out.append(target[pos:])
+    res = "".join(out)
+    return None if check_numeric_syntax(res) else res
+
+
 class CTCAnalyzer:
     """Fast per-line CTC posterior analyzer producing LineAudit with localized suspicious spans."""
 
@@ -254,8 +276,14 @@ class CTCAnalyzer:
                 continue
             t += 1
 
-        if "".join(s[0] for s in seq) != text:
-            return None  # e.g. LM rescored Thai text; skip lattice-indexed edit
+        greedy = "".join(s[0] for s in seq)
+        if greedy != text and not _same_figures(greedy, text):
+            return None  # the emitted text is not this path with other letters: no lattice-indexed edit
+
+        def _emit(cand: str) -> str | None:
+            """`cand` edits the greedy path; the same edit on the emitted text (which the language model may
+            have re-read: other letters, the same figures)."""
+            return cand if greedy == text else _carry_figures(cand, text)
 
         # Candidate 1: swap '.' <-> ',' at CTC-supported positions (handles 687.105.61, 47,400.453.83, 92,42, 78.238)
         swappable: list[tuple[int, str, float]] = []
@@ -284,14 +312,14 @@ class CTCAnalyzer:
                         if best_cand is None or sc > best_cand[0]:
                             best_cand = (sc, cand)
         if best_cand is not None:
-            return best_cand[1]
+            return _emit(best_cand[1])
 
         # Candidate 2: insert dropped '.' from blank-frame runner-up (e.g. 571,98256 -> 571,982.56)
         if any(code == "bad_comma_group" for code, _, _ in syntax_findings):
             for ins_pos, v_dot in sorted(blank_dots, key=lambda x: -x[1]):
                 cand = "".join(s[0] for s in seq[:ins_pos]) + "." + "".join(s[0] for s in seq[ins_pos:])
                 if not check_numeric_syntax(cand):
-                    return cand
+                    return _emit(cand)
         return None
 
     def _dotcomma_margin_given_syntax(self, row: np.ndarray, c: int, text: str, off: int) -> float | None:
@@ -362,8 +390,9 @@ class CTCAnalyzer:
         max_blank_dc = 0.0
         raw_spans: list[dict] = []
 
-        # Character offset of every emitted cluster in `text`, for the '.' / ',' syntax check. Unknown when
-        # the language model rewrote the line, in which case that check is skipped.
+        # Character offset of every emitted cluster in the greedy path, for the '.' / ',' syntax check. The
+        # language model may have re-read letters of `text`, never its figures, so the check runs on the greedy
+        # path whenever both carry the same figures.
         offs: list[int] = []
         greedy: list[str] = []
         cur_off = 0
@@ -376,7 +405,8 @@ class CTCAnalyzer:
                 cur_off += len(ch_g)
                 greedy.append(ch_g)
             prev_id = cid
-        aligned = "".join(greedy) == text
+        greedy_text = "".join(greedy)
+        aligned = greedy_text == text or _same_figures(greedy_text, text)
         n_emitted = 0
 
         t = 0
@@ -456,7 +486,7 @@ class CTCAnalyzer:
                 # A '.' / ',' whose only rival would make the figure malformed is not in doubt
                 dc_settle_thresh = max(self.dotcomma_margin_flag, 1.0 - self.risk_threshold)
                 if aligned and self.is_dotcomma[c] and m_peak <= dc_settle_thresh:
-                    settled = self._dotcomma_margin_given_syntax(p[tb], c, text, offs[n_emitted])
+                    settled = self._dotcomma_margin_given_syntax(p[tb], c, greedy_text, offs[n_emitted])
                     if settled is not None and settled > m_peak:
                         alt_i = self.comma_idx if c == self.dot_idx else self.dot_idx
                         q_first = min(1.0, q_first / max(1.0 - float(p[t, alt_i]), 1e-6))
@@ -612,6 +642,19 @@ def materialize_line_audit(
             message=sp.get("message", ""),
             candidates=sp.get("candidates", []),
             suggested_fix=sp.get("suggested_fix"),
+            line_id=line_id,
+        ))
+    lm = raw.get("lm_rescored")
+    if lm:
+        # Not an error by itself: a record that this line's text is the language model's choice among the
+        # recognizer's candidates, with the recognizer's own first reading as the alternative.
+        spans.append(AuditSpan(
+            kind="lm_rescored",
+            severity="low",
+            bbox=project_x_span_to_quad(poly, 0.0, 1.0, flipped_180=flipped_180),
+            text=lm["to"],
+            message=f"language model re-read '{lm['from']}' as '{lm['to']}'",
+            candidates=[[lm["from"], float(lm.get("conf", 0.0))]],
             line_id=line_id,
         ))
     needs_rev = bool(raw["needs_review"] or (raw["has_numeric"] and raw["risk_score"] >= risk_threshold) or ((not raw["has_numeric"]) and raw["risk_score"] >= max(risk_threshold, 0.38)))

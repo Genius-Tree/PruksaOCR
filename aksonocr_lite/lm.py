@@ -12,8 +12,11 @@ candidate makes a word. This module re-reads only the uncertain positions of a l
 * a line with fewer than `min_thai` Thai characters is not rescored at all: a two- or three-letter table cell
   or abbreviation gives the model no context, so it would only swap in whichever short string is more frequent.
 
-Off by default. Enable with `Config(lm_path=...)`; build a model from your own text with
-`python -m aksonocr_lite.lm build corpus.txt model.json.gz`.
+On by default (`Config.lm`) with the model and word list in `aksonocr_lite/data/`: character 6-gram counts of
+Thai legislation text (public domain) plus PyThaiNLP's word list (CC0-1.0), and that word list itself. `Config(lm_path=...)` swaps in a model
+built from your own text with `python -m aksonocr_lite.lm build corpus.txt model.npz`; `Config(lm=False)` is
+the plain greedy decode. With `Config.audit` every line the model changed is reported as `lm_rescored`, with the
+recognizer's own reading beside it.
 """
 from __future__ import annotations
 
@@ -23,10 +26,17 @@ import math
 import re
 import sys
 import unicodedata
+from array import array
+from bisect import bisect_left
 from collections import Counter
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
+
+_DATA = Path(__file__).with_name("data")
+BUNDLED_LM = _DATA / "thai_lm.npz"                # CharLM of Thai legislation text (public domain) + the word list
+BUNDLED_WORDS = _DATA / "thai_words.txt.gz"       # PyThaiNLP `thai_words()` (CC0-1.0), one word per line
 
 _THAI = re.compile(r"[ก-ฺเ-๎]")
 _THAI_RUN = re.compile(r"[ก-ฺเ-๎]+")
@@ -72,6 +82,12 @@ def default_latin_document_words() -> frozenset[str]:
         "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
         "january", "february", "march", "april", "june", "july", "august", "september", "october",
         "november", "december",
+        "mon", "tue", "wed", "thu", "fri", "sat", "sun",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+        # Everyday document words one letter away from a word above. Without them a correct reading with one
+        # uncertain letter is "repaired" into its neighbour (Thu -> The, Doc -> Dec, Data -> Date, Day -> May).
+        "doc", "docs", "data", "day", "days", "form", "mode", "male", "female", "sex", "age",
+        "new", "now", "out", "has", "had", "ten", "sec", "min", "max",
         # Common English stopwords / connectors that appear on bilingual docs
         "the", "and", "for", "with", "that", "this", "from", "have", "are", "was", "were", "not",
         "but", "can", "all", "any", "per", "via", "inc", "ltd", "corp", "co", "tel", "fax", "ext",
@@ -83,7 +99,15 @@ def _is_thai(cluster: str) -> bool:
 
 
 class CharLM:
-    """Interpolated Witten-Bell character n-gram. Whitespace is not modelled (Thai spacing is not lexical)."""
+    """Interpolated Witten-Bell character n-gram. Whitespace is not modelled (Thai spacing is not lexical).
+
+    A model has two forms. While it is trained, the counts live in Counters (`c`, `h`, `t`). A model read from a
+    file is *packed*: every n-gram is one integer (its characters as digits in base `len(chars) + 1`, first
+    character most significant) in a sorted array searched by bisection, and the totals of each history are
+    derived from those. The packed form returns the same probabilities bit for bit; the bundled model then loads
+    in tens of milliseconds and takes ~30 MB, where a million tuple-keyed Counter entries take over a second and
+    ~400 MB. A packed model is read-only.
+    """
 
     def __init__(self, n: int = 6):
         self.n = n
@@ -91,12 +115,23 @@ class CharLM:
         self.h: Counter = Counter()   # history -> count
         self.t: Counter = Counter()   # history -> distinct continuations
         self.vocab: set[str] = set()
+        self._ids: dict[str, int] | None = None   # packed form: character -> digit (1-based; 0 is "no such char")
 
     @property
     def start(self) -> str:
         return "^" * (self.n - 1)
 
+    @property
+    def packed(self) -> bool:
+        return self._ids is not None
+
+    def __len__(self) -> int:
+        """Number of n-grams (all orders)."""
+        return len(self._gk) if self.packed else len(self.c)
+
     def train(self, text: str) -> None:
+        if self.packed:
+            raise RuntimeError("a model loaded from a file is read-only: train a new CharLM instead")
         text = "".join(unicodedata.normalize("NFC", text).replace("\u0e4d\u0e32", "\u0e33").split())
         text = self.start + text
         for i in range(self.n - 1, len(text)):
@@ -111,6 +146,8 @@ class CharLM:
 
     def p(self, hist: str, ch: str) -> float:
         hist = hist[-(self.n - 1):]
+        if self._ids is not None:
+            return self._p_packed(hist, ch)
         pr = 1.0 / (len(self.vocab) + 50)
         for k in range(len(hist) + 1):
             hh = hist[len(hist) - k:] if k else ""
@@ -119,6 +156,30 @@ class CharLM:
                 break
             distinct = self.t[hh]
             pr = (self.c.get((hh, ch), 0) + distinct * pr) / (total + distinct)
+        return pr
+
+    def _p_packed(self, hist: str, ch: str) -> float:
+        """`p` on the packed arrays: the same interpolation, from the empty history up to the longest one seen."""
+        ids, base = self._ids, self._base
+        gk, gc, hk, ht, hd = self._gk, self._gc, self._hk, self._ht, self._hd
+        ng, nh = len(gk), len(hk)
+        pr = self._p0
+        ci = ids.get(ch, 0)               # 0 never occurs in a key: an unseen character simply has count 0
+        key, mult, n_hist = 0, 1, len(hist)
+        for k in range(n_hist + 1):
+            if k:
+                hi = ids.get(hist[n_hist - k])
+                if hi is None:
+                    break                 # a history with a character the model never saw
+                key += hi * mult
+                mult *= base
+            i = bisect_left(hk, key)
+            if i == nh or hk[i] != key:
+                break
+            distinct = hd[i]
+            g = key * base + ci
+            j = bisect_left(gk, g)
+            pr = ((gc[j] if j < ng and gk[j] == g else 0) + distinct * pr) / (ht[i] + distinct)
         return pr
 
     def logp(self, hist: str, text: str) -> tuple[float, str]:
@@ -130,13 +191,90 @@ class CharLM:
             hist = (hist + ch)[-(self.n - 1):]
         return lp, hist
 
+    # ------------------------------------------------------------ packed form
+    def _set_packed(self, chars: str, n_vocab: int, gk: np.ndarray, gc: np.ndarray) -> "CharLM":
+        """Install the packed tables. `gk`: sorted int64 n-gram keys, `gc`: their counts."""
+        base = len(chars) + 1
+        if base ** self.n >= 2 ** 63:
+            raise ValueError(f"{len(chars)} distinct characters at n={self.n} do not fit a 64-bit n-gram key")
+        gk = np.ascontiguousarray(gk, dtype=np.int64)
+        gc = np.ascontiguousarray(gc, dtype=np.int64)
+        if len(gk):
+            hk, first = np.unique(gk // base, return_index=True)       # an n-gram's history is its key without
+            ht = np.add.reduceat(gc, first)                            # the last digit; gk is sorted, so are these
+            hd = np.diff(np.append(first, len(gk)))
+        else:
+            hk = ht = hd = np.zeros(0, dtype=np.int64)
+        self._base, self._chars, self._p0 = base, chars, 1.0 / (n_vocab + 50)
+        self._n_vocab = int(n_vocab)
+        self._gk, self._gc = array("q", gk.tobytes()), array("q", gc.tobytes())
+        self._hk = array("q", np.ascontiguousarray(hk, dtype=np.int64).tobytes())
+        self._ht = array("q", np.ascontiguousarray(ht, dtype=np.int64).tobytes())
+        self._hd = array("q", np.ascontiguousarray(hd, dtype=np.int64).tobytes())
+        self._ids = {ch: i + 1 for i, ch in enumerate(chars)}
+        self.c, self.h, self.t, self.vocab = Counter(), Counter(), Counter(), set()
+        return self
+
+    def _tables(self) -> tuple[str, int, np.ndarray, np.ndarray]:
+        """(characters, vocabulary size, sorted n-gram keys, counts) of this model, whichever form it is in."""
+        if self.packed:
+            return (self._chars, self._n_vocab, np.frombuffer(self._gk, dtype=np.int64),
+                    np.frombuffer(self._gc, dtype=np.int64))
+        chars = "".join(sorted({ch for (h, c) in self.c for ch in h + c}))
+        base = len(chars) + 1
+        if base ** self.n >= 2 ** 63:
+            raise ValueError(f"{len(chars)} distinct characters at n={self.n} do not fit a 64-bit n-gram key")
+        ids = {ch: i + 1 for i, ch in enumerate(chars)}
+        keys = np.empty(len(self.c), dtype=np.int64)
+        for j, (h, c) in enumerate(self.c):
+            k = 0
+            for ch in h:
+                k = k * base + ids[ch]
+            keys[j] = k * base + ids[c]
+        counts = np.fromiter(self.c.values(), dtype=np.int64, count=len(self.c))
+        order = np.argsort(keys, kind="stable")
+        return chars, len(self.vocab), keys[order], counts[order]
+
+    def pack(self) -> "CharLM":
+        """Switch a trained model to the packed, read-only form (same probabilities, a fraction of the memory)."""
+        if not self.packed:
+            self._set_packed(*self._tables())
+        return self
+
+    def _grams(self) -> dict[str, int]:
+        """n-gram string -> count, for the JSON form."""
+        if not self.packed:
+            return {h + ch: v for (h, ch), v in self.c.items()}
+        chars, base, out = self._chars, self._base, {}
+        for key, v in zip(self._gk, self._gc):
+            g = []
+            while key:
+                key, d = divmod(key, base)
+                g.append(chars[d - 1])
+            out["".join(reversed(g))] = v
+        return out
+
     def save(self, path: str) -> None:
-        grams = {h + ch: v for (h, ch), v in self.c.items()}
+        """`*.npz`: the packed tables (loads in milliseconds). Anything else: gzipped JSON of n-gram -> count."""
+        if str(path).endswith(".npz"):
+            chars, n_vocab, gk, gc = self._tables()
+            small = gc.astype(np.uint32) if (len(gc) == 0 or int(gc.max()) < 2 ** 32) else gc
+            with open(path, "wb") as f:
+                np.savez_compressed(f, n=np.int64(self.n), chars=np.array(chars), vocab=np.int64(n_vocab),
+                                    gk=gk, gc=small)
+            return
         with gzip.open(path, "wt", encoding="utf-8") as f:
-            json.dump({"n": self.n, "grams": grams}, f, ensure_ascii=False)
+            json.dump({"n": self.n, "grams": self._grams()}, f, ensure_ascii=False)
 
     @classmethod
     def load(cls, path: str) -> "CharLM":
+        """Read a model written by `save` (either format, told apart by content) into the packed form."""
+        with open(path, "rb") as f:
+            magic = f.read(2)
+        if magic == b"PK":
+            with np.load(path, allow_pickle=False) as z:
+                lm = cls(int(z["n"]))
+                return lm._set_packed(str(z["chars"]), int(z["vocab"]), z["gk"], z["gc"])
         with gzip.open(path, "rt", encoding="utf-8") as f:
             d = json.load(f)
         lm = cls(d["n"])
@@ -146,13 +284,34 @@ class CharLM:
             lm.h[h] += v
             lm.t[h] += 1
             lm.vocab.add(ch)
-        return lm
+        del d
+        try:
+            return lm.pack()
+        except ValueError:      # too many distinct characters for a 64-bit key: keep the Counters
+            return lm
 
 
-def load_words(path: str | None = None) -> frozenset[str]:
-    """One word per line; without a path, PyThaiNLP's word list if that package is installed."""
+def _file_key(path) -> tuple[str, int, int]:
+    """Cache key of a file: a model rebuilt at the same path is read again."""
+    st = Path(path).stat()
+    return str(path), st.st_mtime_ns, st.st_size
+
+
+@lru_cache(maxsize=4)
+def _load_lm(path: str, _mtime_ns: int, _size: int) -> CharLM:
+    return CharLM.load(path)
+
+
+def load_lm(path: str | None = None) -> CharLM:
+    """The model at `path`, or the bundled one. Cached per file (path, mtime, size)."""
+    return _load_lm(*_file_key(path or BUNDLED_LM))
+
+
+@lru_cache(maxsize=4)
+def _load_words(path: str | None, _mtime_ns: int = 0, _size: int = 0) -> frozenset[str]:
     if path:
-        with open(path, encoding="utf-8") as f:
+        opener = gzip.open if path.endswith(".gz") else open
+        with opener(path, "rt", encoding="utf-8") as f:
             words = [w.strip() for w in f]
     else:
         try:
@@ -161,6 +320,14 @@ def load_words(path: str | None = None) -> frozenset[str]:
             raise RuntimeError("rescoring needs a Thai word list: pass lexicon_path=... or `pip install pythainlp`") from e
         words = thai_words()
     return frozenset(w for w in words if len(w) >= 2 and " " not in w)
+
+
+def load_words(path: str | None = None) -> frozenset[str]:
+    """One word per line (plain text or .gz). Without a path: the bundled list, or PyThaiNLP's if this install
+    carries no data files and that package is present. Cached per file (path, mtime, size)."""
+    if path is None and BUNDLED_WORDS.is_file():
+        path = BUNDLED_WORDS
+    return _load_words(*_file_key(path)) if path else _load_words(None)
 
 
 class Rescorer:
@@ -303,6 +470,8 @@ class Rescorer:
         if not self.latin_words:
             return None
         ids, pr = p.argmax(-1), p.max(-1)
+        if not (self.ascii_alpha[ids] & (pr < self.latin_gate)).any():
+            return base_text      # no ASCII letter in doubt on any frame: nothing here can change
         chars, T = self.chars, len(ids)
         tokens: list[tuple[str, float, list[tuple[str, float]]]] = []
         t, prev = 0, 0
@@ -338,9 +507,20 @@ class Rescorer:
             return None
         greedy_chars = [tk[0] for tk in tokens]
         greedy_str = "".join(greedy_chars)
-        # If Thai rescoring already changed Thai clusters, only patch exact unchanged ASCII spans
-        out_chars = list(base_text) if base_text is not None else list(greedy_chars)
-        use_index_map = (base_text is None or len(base_text) == len(greedy_chars))
+        # Where each token's letter goes in the output. Without Thai rescoring the output is the token list.
+        # With it, the output is `base_text`: the Thai rescoring re-reads and inserts Thai clusters only, so the
+        # ASCII letters are the same ones in the same order, and the k-th letter token is the k-th letter there.
+        if base_text is None:
+            out_chars = list(greedy_chars)
+            slot = range(len(tokens))
+        else:
+            out_chars = list(base_text)
+            letter_tokens = [k for k, tk in enumerate(tokens) if _ASCII_LETTER.match(tk[0])]
+            letter_slots = [i for i, ch in enumerate(out_chars) if _ASCII_LETTER.match(ch)]
+            if len(letter_tokens) != len(letter_slots) or any(
+                    out_chars[i] != tokens[k][0] for k, i in zip(letter_tokens, letter_slots)):
+                return base_text   # not the same letters: leave the Thai-rescored line as it is
+            slot = dict(zip(letter_tokens, letter_slots))
         changed = False
 
         n = len(tokens)
@@ -389,16 +569,9 @@ class Rescorer:
 
                     _search(0, 0, 0.0, list(word))
                     if best_word is not None and best_word != word:
-                        if use_index_map:
-                            for offset, ch_new in enumerate(best_word):
-                                out_chars[i + offset] = ch_new
-                            changed = True
-                        elif base_text is not None:
-                            # Safe whole-word replace in Thai-rescored string
-                            new_base = re.sub(rf"(?<![A-Za-z0-9]){re.escape(word)}(?![A-Za-z0-9])", best_word, "".join(out_chars), count=1)
-                            if new_base != "".join(out_chars):
-                                out_chars = list(new_base)
-                                changed = True
+                        for offset, ch_new in enumerate(best_word):
+                            out_chars[slot[i + offset]] = ch_new
+                        changed = True
             i = j
 
         if not changed:
@@ -419,14 +592,14 @@ class Rescorer:
 
 def _main(argv: list[str]) -> int:
     if len(argv) != 4 or argv[1] != "build":
-        print("usage: python -m aksonocr_lite.lm build corpus.txt model.json.gz", file=sys.stderr)
+        print("usage: python -m aksonocr_lite.lm build corpus.txt model.npz   (or model.json.gz)", file=sys.stderr)
         return 2
     lm = CharLM()
     with open(argv[2], encoding="utf-8") as f:
         for block in re.split(r"\n\s*\n|\f", f.read()):  # a paragraph is one stream: line breaks fall mid-word in Thai
             lm.train(block)
     lm.save(argv[3])
-    print(f"{lm.h['']} characters, {len(lm.c)} n-grams -> {argv[3]}")
+    print(f"{lm.h['']} characters, {len(lm)} n-grams -> {argv[3]}")
     return 0
 
 

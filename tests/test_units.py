@@ -391,7 +391,7 @@ def test_auto_flip_rereads_only_the_lines_the_upright_pass_was_unsure_of():
             self.analyzer = None
             self.batches = []
 
-        def _run(self, crops, want_audit=False):
+        def _run(self, crops, want_audit=False, pairs=0):
             self.batches.append([int(c[0, 0, 0]) for c in crops])
             # crop tag 1 reads confidently upright; tag 2 reads poorly upright and well upside down; tag 3 is empty
             # either way. A flipped crop carries its tag in the opposite corner.

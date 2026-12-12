@@ -86,21 +86,31 @@ class Recognizer:
             flipped_res = self._run(flipped_crops, want_audit)
             for i, b in zip(need_flip, flipped_res):
                 a = upright[i]
-                use_b = b[0] and (not a[0] or math.log(max(b[2], 1e-12)) > math.log(max(a[2], 1e-12)) + self.flip_margin)
-                if use_b:
+                if self._prefer_flipped(a[0], a[2], b[0], b[2]):
                     out[i] = (*b, True)
             return out
 
         # Full 180° double-pass (flip=True, original 1.0.0 behavior)
-        res = self._run(list(crops) + [cv2.rotate(c, cv2.ROTATE_180) for c in crops], want_audit)
         n, out = len(crops), []
+        res = self._run(list(crops) + [cv2.rotate(c, cv2.ROTATE_180) for c in crops], want_audit, pairs=n)
         for a, b in zip(res[:n], res[n:]):
-            # compare on char_confidence: comparable across the two readings' different lengths
-            use_b = b[0] and (not a[0] or math.log(max(b[2], 1e-12)) > math.log(max(a[2], 1e-12)) + self.flip_margin)
-            out.append((*b, True) if use_b else (*a, False))
+            out.append((*b, True) if self._prefer_flipped(a[0], a[2], b[0], b[2]) else (*a, False))
         return out
 
-    def _run(self, crops, want_audit: bool = False):
+    def _prefer_flipped(self, text, cconf, flipped_text, flipped_cconf) -> bool:
+        """Of a line's upright and 180-degree readings, keep the rotated one? Decided on the greedy decode alone
+        (whether there is text, and char_confidence, which is comparable across readings of different length);
+        the language model changes neither."""
+        return bool(flipped_text) and (
+            not text or math.log(max(flipped_cconf, 1e-12)) > math.log(max(cconf, 1e-12)) + self.flip_margin)
+
+    def _run(self, crops, want_audit: bool = False, pairs: int = 0):
+        """-> [(text, product_confidence, char_confidence, raw_audit or None)] per crop.
+
+        `pairs` > 0: crops[i] and crops[i + pairs] are the two readings of one line, of which the caller keeps
+        one (`_prefer_flipped`). The language model and the audit analysis then run on the kept reading only:
+        the other one, usually an upside-down line with every cluster in doubt, is the costly case for both and
+        is thrown away. The discarded reading comes back as its plain greedy decode without an audit."""
         xs = [_prep(c) for c in crops]
         groups = defaultdict(list)
         for i, x in enumerate(xs):
@@ -116,14 +126,29 @@ class Recognizer:
                     batch[t, :, :, : xs[k].shape[2]] = xs[k]
                 p = self.sess.run(None, {self.input: batch})[0]
                 ids, pr = p.argmax(-1), p.max(-1)
+                dec = {}
                 for t, k in enumerate(part):
                     T = max(1, int(math.ceil(xs[k].shape[2] / W * p.shape[1])))  # skip timesteps over the padding
-                    text, pconf, cconf = self._decode(ids[t, :T], pr[t, :T])
+                    dec[k] = (t, T, *self._decode(ids[t, :T], pr[t, :T]))
+                discard = set()
+                for k in part if pairs else ():
+                    if k < pairs and k + pairs in dec:   # both readings of this line are in this batch
+                        a, b = dec[k], dec[k + pairs]
+                        discard.add(k if self._prefer_flipped(a[2], a[4], b[2], b[4]) else k + pairs)
+                for k in part:
+                    t, T, text, pconf, cconf = dec[k]
+                    if k in discard:
+                        out[k] = (text, pconf, cconf, None)
+                        continue
+                    greedy = None
                     if self.rescorer is not None and text:
                         better = self.rescorer(p[t, :T])
-                        if better:
-                            text = better
+                        if better and better != text:
+                            greedy, text = text, better
                     raw_audit = self.analyzer.analyze(p[t, :T], text) if want_audit else None
+                    if raw_audit is not None and greedy is not None:
+                        # the language model overrode the recognizer's first reading: keep that reading on record
+                        raw_audit["lm_rescored"] = {"from": greedy, "to": text, "conf": round(float(cconf), 4)}
                     out[k] = (text, pconf, cconf, raw_audit)
         return out
 
