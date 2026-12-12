@@ -27,6 +27,10 @@ def main(argv=None):
                     help="disable RT-DETR-L cell box fusion for slanext/slanet_det modes")
     ap.add_argument("--cell-recovery", action="store_true",
                     help="crop and re-read empty table cells containing dark ink (recovers missed '-' / short numbers)")
+    ap.add_argument("--det-model", choices=["medium", "small", "tiny"], default="medium",
+                    help="text detector for the full-page pass: medium (default), or a smaller tier that is about a "
+                         "third faster per page and about one benchmark point less accurate. Table and chart regions "
+                         "are always re-detected with medium")
     ap.add_argument("--layout-model", choices=["v3", "v4"], default="v4",
                     help="layout backend: v4 (PP-DocLayoutV4 quad + D2RO reading order, default) or v3 (PP-DocLayoutV3)")
     ap.add_argument("--reading-order", choices=["layout", "rows", "xycut"], default="layout")
@@ -47,8 +51,8 @@ def main(argv=None):
     ap.add_argument("--lm-path", default=None,
                     help="your own character n-gram model instead of the bundled one "
                          "(build: python -m aksonocr_lite.lm build corpus.txt model.npz)")
-    ap.add_argument("--line-flip", choices=["on", "off", "auto"], default="on",
-                    help="180-deg line re-read: on (always), auto (uncertain lines only), off")
+    ap.add_argument("--line-flip", choices=["on", "off", "auto"], default="auto",
+                    help="180-deg line re-read: auto (uncertain lines only, default), on (always), off")
     ap.add_argument("--audit", action="store_true",
                     help="enable 5-layer zero-halu audit engine (numeric margins, blank drops, ink loss, table math)")
     ap.add_argument("--audit-threshold", type=float, default=0.25, help="risk_score cutoff for flagging lines")
@@ -70,6 +74,7 @@ def main(argv=None):
         device=a.device, dpi=a.dpi, dewarp=a.dewarp, mobile_preprocess=a.mobile_preprocess,
         rotate=not a.no_rotate, tables=not a.no_tables,
         table_model=a.table_model, table_cell_det=not a.no_table_cell_det, table_cell_recovery=a.cell_recovery,
+        det_model=a.det_model,
         layout_model=a.layout_model, reading_order=a.reading_order, figure_text=a.figure_text, line_flip=flip_val,
         order_guard=not a.no_order_guard, line_image=not a.no_line_image, line_fallback=not a.no_line_fallback,
         lm=not a.no_lm, lm_path=a.lm_path,

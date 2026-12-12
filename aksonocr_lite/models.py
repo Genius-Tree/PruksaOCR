@@ -22,6 +22,10 @@ ort.set_default_logger_severity(3)  # silence per-node fallback warnings from th
 MODEL_FILES = {
     "layout.onnx": ("Remtir/AksonOCR-Lite", "layout.onnx"),
     "det.onnx": ("Remtir/AksonOCR-Lite", "det.onnx"),
+    # Smaller tiers of the same detector family (official PaddlePaddle ONNX exports, Apache-2.0), fetched only
+    # when Config.det_model asks for them. Same pre/post-processing as det.onnx (PP-OCRv6_medium_det).
+    "det_small.onnx": ("PaddlePaddle/PP-OCRv6_small_det_onnx", "inference.onnx"),
+    "det_tiny.onnx": ("PaddlePaddle/PP-OCRv6_tiny_det_onnx", "inference.onnx"),
     "doc_ori.onnx": ("Remtir/AksonOCR-Lite", "doc_ori.onnx"),
     "textline_ori.onnx": ("Remtir/AksonOCR-Lite", "textline_ori.onnx"),
     "rec.onnx": ("Remtir/AksonOCR-Lite", "rec.onnx"),

@@ -85,6 +85,7 @@ With `--reading-order rows`, PruksaOCR leads the entire 37-model leaderboard on 
 - **Reading-Order Guard:** D²RO occasionally returns an order that runs against the page (a letter read from the signature up to the letterhead). When at least half of the block pairs stacked in one column are read lower block first, that page falls back to `rows` order (`--no-order-guard` keeps the model's order).
 - **Line Images:** an input that is itself one text line (a small strip in which the detector finds at most one line) is also read whole, and the more confident of the two readings is kept; the detector's box on a line crop is a second, usually worse, crop (`--no-line-image` turns this off).
 - **Self-Verifying Orientation & Tilted Photos:** Skips full-page rotation on tiny snippets, auto-corrects `180°` upside-down pages when `>= 70%` of substantial lines flip, sorts tilted phone-photo lines via vertical centers + horizontal non-overlap (`CE8213EE`: `43.1% → 95.8%`), and splits multi-column diagram blocks while preserving row-paired item/amount tables.
+- **Detector Tiers (`--det-model`):** Text detection over the full page is the slowest stage. `small` and `tiny` (PP-OCRv6, `9.9 MB` and `1.8 MB` against `62 MB`) run that pass in about 30% and 20% of the time, for roughly one point of accuracy on OpenThaiOCR-Bench-v1 (`87.4%` → `86.3%` / `86.2%`, at `0.94` → `0.68` / `0.65 s/page`). `small` loses nearly all of it on old books (CER `0.215` → `0.265`) and is level or better on clean print; `tiny` holds up on old books (`0.224`) and loses on the other sets. Neither boxes a lone `-` in a table cell, so table and chart crops are still re-detected with the medium model. `medium` stays the default.
 
 ### 2. Verifiable 5-Layer Zero-Halu Audit Engine (`--audit`)
 Instead of silently guessing when OCR is uncertain, `--audit` pinpoints the exact pixel `bbox`, severity (`high` / `medium` / `low`), reason, and safe `suggested_fix` so humans or downstream validators only review ~8–10% of flagged lines:
@@ -154,7 +155,7 @@ do not are `--cell-recovery` → `table_cell_recovery` (`cell_recovery=True` is 
 `table_cell_det=False`, `--no-rotate` → `rotate=False`, `--no-tables` → `tables=False`,
 `--no-order-guard` → `order_guard=False`, `--no-line-image` → `line_image=False`,
 `--no-line-fallback` → `line_fallback=False`, `--no-lm` → `lm=False` and
-`--line-flip on|off|auto` → `line_flip=True|False|"auto"`.
+`--line-flip on|off|auto` → `line_flip=True|False|"auto"` (`auto` is the default: a line is read upside down as well only when its upright reading is unsure).
 A name `load()` does not know raises `TypeError` naming the closest field.
 
 ---
@@ -178,7 +179,7 @@ PruksaOCR stands on the shoulders of generous open-source work from the Thai and
 | Upstream Project / Author | Role in PruksaOCR | License |
 |---|---|---|
 | **[AksonOCR-Lite](https://github.com/Remtir/AksonOCR-Lite)** by **Teetouch Jaknamon** | Core upstream codebase, ONNX Runtime pipeline architecture, and Thai grapheme-cluster CTC recognizer (`rec.onnx`) | Apache-2.0 |
-| **[PaddlePaddle / PaddleOCR / PaddleX](https://github.com/PaddlePaddle/PaddleOCR)** | `PP-DocLayoutV4` (D²RO), `PP-DocLayoutV3`, `PP-OCRv6_medium_det`, `PP-LCNet` page/line orientation, `PP-TableMagic` (`SLANeXt`, `SLANet_plus`, `RT-DETR-L` cell det), and PaddleX post-processing | Apache-2.0 |
+| **[PaddlePaddle / PaddleOCR / PaddleX](https://github.com/PaddlePaddle/PaddleOCR)** | `PP-DocLayoutV4` (D²RO), `PP-DocLayoutV3`, `PP-OCRv6_medium_det` (plus the optional `small` / `tiny` detector tiers), `PP-LCNet` page/line orientation, `PP-TableMagic` (`SLANeXt`, `SLANet_plus`, `RT-DETR-L` cell det), and PaddleX post-processing | Apache-2.0 |
 | **[Microsoft Table Transformer (TATR)](https://huggingface.co/microsoft/table-transformer-structure-recognition-v1.1-all)** | Table structure recognition (`tatr.onnx`) | MIT |
 | **[MonkeyOCRv2](https://github.com/Yuliang-Liu/MonkeyOCRv2)** | Optional curved/photographed page dewarping (`dewarp_mask.onnx`, `dewarp_grid.onnx`) | Apache-2.0 |
 | **[iApp Technology](https://huggingface.co/iapp)** | [`OpenThaiOCR-Bench-v1`](https://huggingface.co/datasets/iapp/OpenThaiOCR-Bench-v1) public Thai OCR leaderboard benchmark (`CC-BY-SA-4.0`, read-only evaluation) and optional `OpenThai2.2-OCR-Text` verifier (`Apache-2.0`) | CC-BY-SA-4.0 / Apache-2.0 |

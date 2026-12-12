@@ -20,8 +20,9 @@ STD = np.array([0.229, 0.224, 0.225], np.float32)
 class TextDetector:
     def __init__(self, device: str = "auto", limit_side_len: int = 1280, limit_type: str = "max",
                  thresh: float = 0.3, box_thresh: float = 0.3, unclip_ratio: float = 2.0,
-                 max_candidates: int = 3000, max_side_limit: int = 4000, drop_mark_fragments: bool = True):
-        self.sess = session("det.onnx", device)
+                 max_candidates: int = 3000, max_side_limit: int = 4000, drop_mark_fragments: bool = True,
+                 model: str = "det.onnx"):
+        self.sess = session(model, device)
         self.input = self.sess.get_inputs()[0].name
         self.limit_side_len, self.limit_type, self.max_side_limit = limit_side_len, limit_type, max_side_limit
         self.thresh, self.box_thresh, self.unclip_ratio = thresh, box_thresh, unclip_ratio
