@@ -152,6 +152,24 @@ def shared_text(reference: str, output: str, n: int = 4) -> float:
 
 UNRELATED_BELOW = 0.2   # the pages seen so far fall at 0.05 or less (translations) or at 0.4 and above (real pages)
 
+# Spellings that old print uses and today's does not: (as printed, today's form or None).
+OLD_SPELLINGS = (("เปน", "เป็น"), ("ฃ", None))
+
+
+def old_spelling_kept(pages: list[dict], runs: dict[str, dict[str, str]], forms=OLD_SPELLINGS) -> dict:
+    """On the pages whose reference prints an old spelling: how often the reference and each run write the old form
+    and how often today's. A reader that turns เปน into เป็น produces text that looks right and is not what the page
+    says, and CER hardly notices, because the same reader may fix more characters elsewhere than it rewrites here."""
+    out = {}
+    for old, modern in forms:
+        sel = [p for p in pages if old in norm(p["reference"])]
+        texts = {"reference": [norm(p["reference"]) for p in sel]}
+        texts.update({name: [norm(preds.get(p["id"], "")) for p in sel] for name, preds in runs.items()})
+        out[old] = {"modern": modern, "pages": len(sel),
+                    "counts": {name: {"old": sum(t.count(old) for t in ts), "modern": sum(t.count(modern) for t in ts) if modern else None}
+                               for name, ts in texts.items()}}
+    return out
+
 
 def score_runs(pages: list[dict], runs: dict[str, dict[str, str]], ref: str | None = None, n_boot: int = 2000, seed: int = 7) -> dict:
     """Per-book and overall CER for each run. The headline is the mean over books, so one long book cannot carry
@@ -189,6 +207,7 @@ def score_runs(pages: list[dict], runs: dict[str, dict[str, str]], ref: str | No
                 "books_better": sum(d < -1e-9 for d in diffs), "books_worse": sum(d > 1e-9 for d in diffs),
             }
     report["by_book"] = {b: {name: book_means[name][b] for name in runs} | {"pages": len(ids_of[b])} for b in books}
+    report["old_spelling"] = old_spelling_kept(pages, runs)
     return report
 
 
@@ -363,6 +382,15 @@ def score(a) -> int:
             line += (f"   vs {v['ref']} {v['delta']:+.4f} [{v['ci95'][0]:+.4f}, {v['ci95'][1]:+.4f}]"
                      f"  books better {v['books_better']} / worse {v['books_worse']}")
         print(line)
+    for form, r in rep["old_spelling"].items():
+        if not r["pages"]:
+            continue
+        ref_n = r["counts"]["reference"]["old"]
+        print(f"  old spelling {form}: printed {ref_n} times on {r['pages']} pages; written as printed"
+              + (f" / as {r['modern']}" if r["modern"] else "") + ":")
+        for name in rep["runs"]:
+            c = r["counts"][name]
+            print(f"    {name:22} {c['old']:5}" + (f" / {c['modern']}" if r["modern"] else ""))
     if a.json:
         json.dump(rep, open(a.json, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     return 0

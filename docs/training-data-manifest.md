@@ -137,6 +137,14 @@ against the same list before it is used again.
   old print can only be approached with synthetic lines rendered from `pythainlp/thai-oldbooks` in period-looking
   type. The synthetic-data study above (on VLMs) found that this closes most of the median gap but leaves a tail of
   severe errors that only real pages removed.
+- **Old spelling in the language model.** The bundled character model is built from today's word list and from
+  legislation text, so it has never seen the spelling old print uses. On the old-books development set it lowers CER
+  (0.1154 → 0.1067) and at the same time rewrites what the page says: `เปน` is printed 551 times on 96 pages, the
+  recognizer alone writes it as printed 457 times, and with the model on 224 times, with `เป็น` in 285 places.
+  `eval/wikisource_oldbooks.py score` prints this count. `pythainlp/thai-oldbooks` (CC0, section 3.2) is the text to
+  add to the model so that both spellings have support.
+- **`ฃ` in the recognizer's training lines.** Printed 38 times on 8 pages of the same set and read 3 times, with or
+  without the model. Synthetic old-print lines have to contain it.
 - **Dense numeric tables from real scans.** Budget PDFs would supply them; nobody has collected the set.
 - **Hard lines.** Consensus mining keeps a line only when three small recognizers agree, so it keeps the easy ones.
   A fourth, stronger reader (an Apache-2.0 VLM such as Typhoon OCR, allowed as a teacher by the matrix) is the way to

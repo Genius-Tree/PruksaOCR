@@ -2,7 +2,8 @@
 import json
 
 from eval.wikisource_oldbooks import (
-    choose_pages, html_to_text, join_for_batch_render, norm, page_cer, page_thumb_url, score_runs, shared_text,
+    choose_pages, html_to_text, join_for_batch_render, norm, old_spelling_kept, page_cer, page_thumb_url, score_runs,
+    shared_text,
     split_batch_text, split_page_wikitext, thai_ratio,
 )
 
@@ -107,4 +108,21 @@ def test_a_translation_set_beside_a_foreign_scan_is_left_out_but_a_badly_read_pa
     assert rep["pages"] == 2 and rep["books"] == 2
     assert rep["by_book"]["กฎหมาย"]["run"] == 1.0                       # a lost page still counts in full
     assert 0.0 < rep["by_book"]["พงศาวดาร"]["run"] < 0.5
+
+
+def test_a_reader_that_modernises_old_spelling_is_counted_even_when_its_cer_is_better():
+    ref = "ประกาศมาณวันที่ ๑๓ ธันวาคม พระพุทธศักราช ๒๔๖๕ เปนปีที่ ๑๓ ในรัชกาลปัตยุบันนี้ ให้เปนไปตามนั้น"
+    faithful = ref.replace("ธันวาคม", "ธันนาคม").replace("รัชกาล", "รัชถาล")     # two wrong letters, spelling kept
+    modernised = ref.replace("เปน", "เป็น")                                       # every letter "right", twice not what is printed
+    pages = [{"id": "a", "book": "ราชกิจจา", "reference": ref},
+             {"id": "b", "book": "ประกาศ ๒๕๖๓", "reference": "ประกาศนี้ให้เป็นไปตามกฎหมาย"}]   # modern page: not counted
+    runs = {"greedy": {"a": faithful, "b": "ประกาศนี้ให้เป็นไปตามกฎหมาย"}, "lm": {"a": modernised, "b": "ประกาศนี้ให้เป็นไปตามกฎหมาย"}}
+    kept = old_spelling_kept(pages, runs)["เปน"]
+    assert kept["pages"] == 1
+    assert kept["counts"]["reference"] == {"old": 2, "modern": 0}
+    assert kept["counts"]["greedy"] == {"old": 2, "modern": 0}
+    assert kept["counts"]["lm"] == {"old": 0, "modern": 2}
+    rep = score_runs(pages, runs)
+    assert rep["old_spelling"]["เปน"] == kept
+    assert rep["old_spelling"]["ฃ"]["pages"] == 0
 
