@@ -173,3 +173,117 @@ def test_vlm_call_error_never_leaks_private_lan_url():
         assert "8089" not in str(exc)
     else:
         raise AssertionError("Expected RuntimeError when VLM server unreachable")
+
+
+def _cpu_line(text: str, bbox: list[float], char_conf: float = 0.99) -> schema.Line:
+    x1, y1, x2, y2 = bbox
+    return schema.Line(text=text, confidence=char_conf, char_confidence=char_conf, bbox=list(bbox),
+                       poly=[[x1, y1], [x2, y1], [x2, y2], [x1, y2]])
+
+
+def _cpu_page(lines: list[schema.Line], audit_issues: list[schema.AuditSpan] | None = None) -> schema.Page:
+    return schema.Page(index=0, width=1000, height=800, rotation=0, dewarped=False, markdown="", blocks=[],
+                       timings={}, lines=lines, audit_issues=audit_issues or [])
+
+
+def _vlm_page(fake_json: str, cpu_ref: schema.Page) -> schema.Page:
+    conv = VLMConverter(VLMConfig(rotate=False, audit=True, audit_glare=False, audit_slip_qr=False))
+    conv._call_vlm = lambda _img, prompt="": fake_json  # type: ignore[method-assign]
+    return conv.convert_image(np.full((800, 1000, 3), 250, dtype=np.uint8), cpu_ref_page=cpu_ref)
+
+
+def test_vlm_cpu_cross_check_flags_numbers_the_vlm_dropped():
+    """A VLM that leaves out an amount column must not come back with a clean audit: every number the CPU
+    read with confidence and the VLM output lacks is reported where the CPU saw it."""
+    fake_vlm_json = (
+        '[{"bbox": [100, 860, 280, 910], "category": "text", "text": "รวมทั้งสิ้น Total"},'
+        ' {"bbox": [130, 960, 490, 990], "category": "text", "text": "เลขที่ : A12-3456789012"}]'
+    )
+    cpu_ref = _cpu_page([
+        _cpu_line("410.00", [760.0, 510.0, 810.0, 535.0]),
+        _cpu_line("590.00", [870.0, 510.0, 920.0, 535.0]),
+        _cpu_line("เลขที่ : A12-3456789012", [130.0, 765.0, 490.0, 795.0]),
+    ])
+    page = _vlm_page(fake_vlm_json, cpu_ref)
+    omitted = [sp for sp in page.audit_issues if sp.kind == "vlm_omitted_numeric"]
+    assert sorted(sp.text for sp in omitted) == ["410.00", "590.00"]
+    assert all(sp.severity == "high" and sp.line_id is None for sp in omitted)
+    assert sorted(sp.bbox for sp in omitted) == [[760.0, 510.0, 810.0, 535.0], [870.0, 510.0, 920.0, 535.0]]
+    assert page.audit_summary["high_severity_issues"] == 2
+    assert page.audit_summary["issues_by_kind"]["vlm_omitted_numeric"] == 2
+
+
+def test_vlm_omitted_numeric_ignores_how_a_number_is_written():
+    """Thousands separators, Thai digits, grouping by spaces or hyphens and cells merged onto one line are
+    the same numbers; none of them is an omission."""
+    fake_vlm_json = (
+        '[{"bbox": [50, 50, 950, 100], "category": "text", "text": "ยอด 1234.50 บาท ปี 2567"},'
+        ' {"bbox": [50, 150, 950, 200], "category": "text", "text": "เลขประจำตัว 1-2345-67890-12-1"},'
+        ' {"bbox": [50, 250, 950, 300], "category": "text", "text": "410.00 590.00"},'
+        ' {"bbox": [50, 350, 950, 600], "category": "table", "text": '
+        '"<table><tr><td>ก</td><td>1,500.00</td></tr><tr><td>ข</td><td>2,500.00</td></tr></table>"}]'
+    )
+    cpu_ref = _cpu_page([
+        _cpu_line("ยอด 1,234.50 บาท ปี ๒๕๖๗", [50.0, 40.0, 950.0, 80.0]),
+        _cpu_line("เลขประจำตัว 1 2345 67890 12 1", [50.0, 120.0, 950.0, 160.0]),
+        _cpu_line("410.00", [60.0, 200.0, 200.0, 240.0]),
+        _cpu_line("590.00", [700.0, 200.0, 900.0, 240.0]),
+        _cpu_line("1,500.00 2,500.00", [500.0, 300.0, 900.0, 340.0]),
+    ])
+    page = _vlm_page(fake_vlm_json, cpu_ref)
+    assert [sp.text for sp in page.audit_issues if sp.kind == "vlm_omitted_numeric"] == []
+
+
+def test_vlm_omitted_numeric_only_trusts_confident_cpu_numbers():
+    """A CPU line the CPU itself doubted, and numbers of fewer than four digits, are no evidence of an omission."""
+    fake_vlm_json = '[{"bbox": [50, 50, 950, 100], "category": "text", "text": "หน้าแรก"}]'
+    cpu_ref = _cpu_page(
+        [
+            _cpu_line("8,640.00", [50.0, 300.0, 300.0, 340.0], char_conf=0.60),      # low character confidence
+            _cpu_line("7,120.00", [50.0, 400.0, 300.0, 440.0]),                      # flagged high by the CPU audit
+            _cpu_line("- 24 -", [450.0, 700.0, 550.0, 740.0]),                       # a page number
+        ],
+        audit_issues=[schema.AuditSpan(kind="low_num_margin", severity="high", bbox=[50.0, 400.0, 300.0, 440.0],
+                                       text="7", line_id=1)],
+    )
+    page = _vlm_page(fake_vlm_json, cpu_ref)
+    assert [sp.text for sp in page.audit_issues if sp.kind == "vlm_omitted_numeric"] == []
+
+
+def test_vlm_number_kept_in_a_sentence_but_dropped_from_its_cell_is_reported_as_elsewhere():
+    """The total survives in a sentence at the foot of the page while its table cell is gone: the number is not
+    lost, so it is not `vlm_omitted_numeric`, but the reader is told where the CPU saw it."""
+    fake_vlm_json = '[{"bbox": [130, 960, 490, 990], "category": "text", "text": "ชำระแล้ว 1,000.00 บาท"}]'
+    cpu_ref = _cpu_page([
+        _cpu_line("1,000.00", [800.0, 500.0, 860.0, 525.0]),
+        _cpu_line("ชำระแล้ว 1,000.00 บาท", [130.0, 765.0, 490.0, 795.0]),
+    ])
+    page = _vlm_page(fake_vlm_json, cpu_ref)
+    found = [(sp.kind, sp.severity, sp.text, sp.bbox) for sp in page.audit_issues if sp.kind.startswith("vlm_")]
+    assert found == [("vlm_numeric_elsewhere", "medium", "1,000.00", [800.0, 500.0, 860.0, 525.0])]
+    assert page.audit_summary["high_severity_issues"] == 0
+
+
+def test_vlm_number_inside_a_figure_region_is_low_severity():
+    """The VLM leaves figure text out by design; a number the CPU read inside one is noted, not raised as high."""
+    fake_vlm_json = (
+        '[{"bbox": [100, 100, 900, 600], "category": "figure", "text": ""},'
+        ' {"bbox": [100, 700, 900, 760], "category": "text", "text": "ภาพที่ ๔๑ ยอดจำหน่าย"}]'
+    )
+    cpu_ref = _cpu_page([_cpu_line("12,500", [300.0, 200.0, 400.0, 230.0])])   # an axis label inside the chart
+    page = _vlm_page(fake_vlm_json, cpu_ref)
+    found = [(sp.kind, sp.severity, sp.text) for sp in page.audit_issues if sp.kind.startswith("vlm_")]
+    assert found == [("vlm_omitted_numeric", "low", "12,500")]
+
+
+def test_vlm_digit_read_differently_is_caught_by_the_reverse_check():
+    """A wrong digit inside a long paragraph: the CPU's number is nowhere in the VLM output."""
+    fake_vlm_json = ('[{"bbox": [50, 100, 950, 200], "category": "text", '
+                     '"text": "กลุ่มแรกร้อยละ ๖๔.๒๐ เห็นด้วย\\nกลุ่มที่สองร้อยละ ๓๕.๘๐ ไม่เห็นด้วย"}]')
+    cpu_ref = _cpu_page([
+        _cpu_line("กลุ่มแรกร้อยละ ๖๔.๒๐ เห็นด้วย", [50.0, 80.0, 950.0, 118.0]),
+        _cpu_line("กลุ่มที่สองร้อยละ ๔๕.๘๐ ไม่เห็นด้วย", [50.0, 122.0, 950.0, 160.0]),
+    ])
+    page = _vlm_page(fake_vlm_json, cpu_ref)
+    omitted = [(sp.severity, sp.text) for sp in page.audit_issues if sp.kind == "vlm_omitted_numeric"]
+    assert omitted == [("high", "๔๕.๘๐")]
