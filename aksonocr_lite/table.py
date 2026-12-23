@@ -62,11 +62,81 @@ class TableStructure:
         h, w = crop_bgr.shape[:2]
         p = self.pad
         canvas = cv2.copyMakeBorder(crop_bgr, p, p, p, p, cv2.BORDER_CONSTANT, value=(255, 255, 255))
-        cells, score = grid_cells(self.detect(canvas))
+        cells, score = grid_cells(fit_rows_to_rules(self.detect(canvas), canvas))
         for c in cells:
             x0, y0, x1, y1 = c["bbox"]
             c["bbox"] = [max(0.0, x0 - p), max(0.0, y0 - p), min(float(w), x1 - p), min(float(h), y1 - p)]
         return cells, score
+
+
+def horizontal_rules(crop_bgr: np.ndarray, min_width: float = 0.6, work_max_side: int = 1600) -> list[float]:
+    """y of every drawn horizontal line that crosses at least `min_width` of the crop."""
+    H0, W0 = crop_bgr.shape[:2]
+    s = min(1.0, work_max_side / max(H0, W0, 1))
+    gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY) if crop_bgr.ndim == 3 else crop_bgr
+    if s < 1.0:
+        gray = cv2.resize(gray, (max(1, round(W0 * s)), max(1, round(H0 * s))), interpolation=cv2.INTER_AREA)
+    H, W = gray.shape
+    bg = cv2.blur(gray, (31, 31))
+    ink = (bg.astype(np.int16) - gray.astype(np.int16) > 18).astype(np.uint8)
+    # a slightly tilted line is several runs on neighbouring rows: thicken first, then keep the long runs
+    ink = cv2.dilate(ink, np.ones((3, 1), np.uint8))
+    runs = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((1, max(25, W // 12)), np.uint8))
+    n, lab, st, mid = cv2.connectedComponentsWithStats(runs, connectivity=8)
+    thin = [(float(mid[k][1]), int(st[k][0]), int(st[k][0] + st[k][2])) for k in range(1, n) if st[k][3] <= max(12, H // 60)]
+    out: list[float] = []
+    for y in _cluster_coords(np.array([t[0] for t in thin]), tol=max(4, H // 150)):
+        cover = np.zeros(W, bool)
+        for ty, x0, x1 in thin:
+            if abs(ty - y) <= max(5, H // 120):
+                cover[x0:x1] = True
+        if cover.mean() >= min_width:
+            out.append(y / s)
+    return out
+
+
+def fit_rows_to_rules(objs: list[dict], canvas_bgr: np.ndarray) -> list[dict]:
+    """Make the predicted rows agree with the lines drawn across the table.
+
+    On small ruled tables TATR now and then finds the header row alone, or one row for header and body, and
+    "งบประมาณ (บาท)" and "๕,๓๕๑,๑๕๔,๒๐๐" end up in the same cell. A drawn line is never inside a row, so a row is cut
+    there; and print between two drawn lines that no row covers is a row that was missed. Rows are never joined, so a
+    table with vertical lines alone keeps its predicted rows."""
+    rows = _dedupe([o for o in objs if o["label"] == "table row"], 1)
+    if not rows:
+        return objs
+    rules = horizontal_rules(canvas_bgr)
+    if not rules:
+        return objs
+    gray = cv2.cvtColor(canvas_bgr, cv2.COLOR_BGR2GRAY) if canvas_bgr.ndim == 3 else canvas_bgr
+    heights = sorted(o["bbox"][3] - o["bbox"][1] for o in rows)
+    slack = max(6.0, 0.22 * heights[len(heights) // 2])
+    out = [o for o in objs if o["label"] != "table row"]
+    for o in rows:
+        x0, y0, x1, y1 = o["bbox"]
+        edges = [y0] + [y for y in rules if y0 + slack < y < y1 - slack] + [y1]
+        parts = [(a, b) for a, b in zip(edges, edges[1:])]
+        if len(parts) > 1 and all(_has_print(gray, x0, a, x1, b) for a, b in parts):
+            out += [{**o, "bbox": [x0, a, x1, b]} for a, b in parts]
+        else:
+            out.append(o)
+    x0, x1 = min(o["bbox"][0] for o in rows), max(o["bbox"][2] for o in rows)
+    have = [(o["bbox"][1], o["bbox"][3]) for o in out if o["label"] == "table row"]
+    for a, b in zip(rules, rules[1:] + [float(gray.shape[0])]):
+        if b - a > 2 * slack and sum(max(0.0, min(b, d) - max(a, c)) for c, d in have) < 0.2 * (b - a) and _has_print(gray, x0, a, x1, b):
+            out.append({"label": "table row", "score": 0.5, "bbox": [x0, a, x1, b]})
+    return out
+
+
+def _has_print(gray: np.ndarray, x0: float, y0: float, x1: float, y1: float) -> bool:
+    """Whether the band holds letters: dark marks on several of its pixel rows once the lines at its edges are left out."""
+    m = max(4, int(0.12 * (y1 - y0)))
+    band = gray[max(0, int(y0) + m):max(0, int(y1) - m), max(0, int(x0)):int(x1)]
+    if band.shape[0] < 5 or band.shape[1] < 20:
+        return False
+    paper = float(np.median(band))
+    runs = (np.diff((band < paper - 40).astype(np.int8), axis=1) == 1).sum(axis=1)  # vertical lines give one or two per column
+    return int((runs >= 6).sum()) >= 5
 
 
 # ------------------------------------------------------------------ Backend 2: OpenCV Wired-Line Pixel-Exact Grid

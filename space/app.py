@@ -42,7 +42,7 @@ from aksonocr_lite.highlight import (
 from aksonocr_lite.inputs import load_pages
 from aksonocr_lite.lm import CharLM, Rescorer, default_latin_document_words, load_words
 from aksonocr_lite.models import session as ort_session
-from aksonocr_lite.orient import rotate
+from aksonocr_lite.orient import upright
 from aksonocr_lite.pipeline import _sort_lines_rows_only
 from aksonocr_lite.router import (
     DocumentClassification,
@@ -325,12 +325,16 @@ def _render_status_and_audit_html(
     else:
         eng_tag = "VLM" if is_vlm else "CPU"
     t_parts = [f"Total {total_s:.2f}s {eng_tag}"]
-    for key in ("route", "cpu", "mobile", "rotate", "orient", "layout", "det", "ocr", "vlm", "tables", "verify", "audit"):
+    for key in ("route", "cpu", "mobile", "rotate", "orient", "dewarp", "layout", "det", "ocr", "vlm", "tables", "verify", "audit"):
         if key in timings:
             t_parts.append(f"{key} {timings[key]*1000:.0f}ms")
     if page.rotation:
         t_parts.append(f"หมุน {page.rotation}°")
-    if page.dewarped:
+    if page.deskew:
+        t_parts.append(f"ปรับเอียง {abs(page.deskew):.0f}°")
+    if page.flattened:
+        t_parts.append("คลี่ภาพถ่ายให้แบน")
+    if page.rectified:
         t_parts.append("Mobile Rectified")
 
     timing_line = " • ".join(t_parts)
@@ -606,16 +610,18 @@ def run_ocr(
             conv._verifier_label = ""
         return conv.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
 
+    flat_bgr: np.ndarray | None = None      # the picture the CPU pass read, where that pass flattened a photo
+
     def _build_disp_bgr(page_obj, *, apply_lab_flatten: bool) -> np.ndarray:
+        if page_obj.flattened:
+            return flat_bgr
         disp = img_bgr
         if preset["mobile_preprocess"]:
             from aksonocr_lite.mobile import flatten_illumination_lab, rectify_card_or_doc
             disp, _ = rectify_card_or_doc(disp)
             if apply_lab_flatten:
                 disp, _ = flatten_illumination_lab(disp)
-        if page_obj.rotation:
-            disp = rotate(disp, page_obj.rotation)
-        return disp
+        return upright(disp, page_obj)
 
     def _run_vlm_once(cpu_ref_page=None):
         vlm_conv = get_vlm_converter()
@@ -625,12 +631,14 @@ def run_ocr(
         vlm_conv.cfg.audit_table_math = bool(enable_audit)
         vlm_conv.cfg.audit_glare = bool(enable_audit)
         vlm_conv.cfg.audit_slip_qr = bool(enable_audit)
-        return vlm_conv.convert_image(img_bgr, page_num=max(1, int(pdf_page_num)), cpu_ref_page=cpu_ref_page)
+        return vlm_conv.convert_image(img_bgr, page_num=max(1, int(pdf_page_num)), cpu_ref_page=cpu_ref_page,
+                                      cpu_ref_image=flat_bgr)
 
     with _LOCK:
         if want_hybrid:
             # Stage 1: Fast Thermal/Stock CPU pass with Zero-Halu Audit telemetry
             cpu_page = _run_cpu_once(prefer_thermal=True, force_audit=True)
+            flat_bgr = get_converter().picture(img_bgr, cpu_page) if cpu_page.flattened else None
             cpu_total_s = sum(float(v) for v in (cpu_page.timings or {}).values())
             esc = should_escalate_to_vlm(cpu_page)
             if esc.escalate:
@@ -681,6 +689,7 @@ def run_ocr(
                 c_cpu.tatr = None
                 c_cpu.page_ori = _BASE_PAGE_ORI if enable_rotate else None
                 cpu_ref = c_cpu.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
+                flat_bgr = c_cpu.picture(img_bgr, cpu_ref) if cpu_ref.flattened else None
             try:
                 page = _run_vlm_once(cpu_ref_page=cpu_ref)
             except Exception as exc:  # noqa: BLE001
@@ -695,6 +704,7 @@ def run_ocr(
                 prefer_thermal=(rec_model_choice in (REC_MODEL_THERMAL, REC_MODEL_HYBRID)),
                 force_audit=False,
             )
+            flat_bgr = get_converter().picture(img_bgr, page) if page.flattened else None
             actual_is_vlm = False
             disp_bgr = _build_disp_bgr(page, apply_lab_flatten=True)
 

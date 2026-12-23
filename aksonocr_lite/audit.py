@@ -657,6 +657,17 @@ def materialize_line_audit(
             candidates=[[lm["from"], float(lm.get("conf", 0.0))]],
             line_id=line_id,
         ))
+    sec = raw.get("second_reader")
+    if sec:
+        spans.append(AuditSpan(
+            kind="second_reader",
+            severity="low",
+            bbox=project_x_span_to_quad(poly, 0.0, 1.0, flipped_180=flipped_180),
+            text=sec["to"],
+            message=f"second recognizer's reading of this line was kept: read '{sec['from']}' as '{sec['to']}'",
+            candidates=[[sec["from"], float(sec.get("conf", 0.0))]],
+            line_id=line_id,
+        ))
     needs_rev = bool(raw["needs_review"] or (raw["has_numeric"] and raw["risk_score"] >= risk_threshold) or ((not raw["has_numeric"]) and raw["risk_score"] >= max(risk_threshold, 0.38)))
     return LineAudit(
         risk_score=raw["risk_score"],

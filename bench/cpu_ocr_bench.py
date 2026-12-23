@@ -7,7 +7,7 @@ Systems (each run with its package defaults, as its card shows):
   indra           datalab-to/indra-ocr (`indra_ocr.load(threads=1)`; .convert(path) -> page.markdown)
   openthai-text   iapp/OpenThai2.0-OCR-Text (runtime/line_engine.LineOCR(threads=1).read(path)["text"]); plain text
   openthai-text-v2.1  the same from its `v2.1` branch (OpenThai2.1 OCR Text: new runtime + rec2.onnx re-reads)
-  aksonocr-lite   this repo, default settings (page rotation on, no dewarp); `--lines-rec` also writes
+  aksonocr-lite   this repo with page rotation on and dewarp=False; `--lines-rec` also writes
                   lines_rec.jsonl = the recognizer alone on each line crop
   aksonocr-lite-dewarp  the same with dewarp on (MonkeyOCRv2 page flattening before rotation). Identical to
                   `load(dewarp=True)`: one process first runs the dewarp nets on the GPU over every input and saves
@@ -44,7 +44,7 @@ def _init(system, lines_rec):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
         import cv2
         import aksonocr_lite
-        conv = aksonocr_lite.load(device="cpu")  # -dewarp: workers read the pre-pass's dewarped pages
+        conv = aksonocr_lite.load(device="cpu", dewarp=False)  # -dewarp: workers read the pre-pass's dewarped pages
         _S["f"] = lambda p: next(conv.convert(p)).markdown
         if lines_rec:
             rec = conv.rec

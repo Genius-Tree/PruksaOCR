@@ -46,6 +46,8 @@ _KIND_LABELS_TH: dict[str, str] = {
     "ink_loss": "พบหมึกที่อาจอ่านตกหล่น",
     "dual_disagree": "เอนจินตรวจซ้ำอ่านไม่ตรงกัน",
     "lm_rescored": "โมเดลภาษาเลือกคำอ่านต่างจากตัวอ่านหลัก",
+    "stray_mark": "เครื่องหมายหลุดจากบรรทัด",
+    "second_reader": "ใช้คำอ่านของตัวอ่านที่สองซึ่งมั่นใจกว่า",
     "vlm_cpu_numeric_mismatch": "ตัวเลข VLM ต่างจาก CPU OCR",
     "slip_qr_mismatch": "ข้อมูลไม่ตรงกับ Thai QR",
     "slip_qr_ref_mismatch": "รหัสอ้างอิงไม่ตรงกับ BOT QR",

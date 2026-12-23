@@ -262,6 +262,9 @@ def test_classify_post_multicolumn_and_general_and_mobile_card():
     assert classify_document_post(mc_page).doc_type == "multicolumn_doc"
 
     card_page = _make_page(dewarped=True, lines=[_ln("Acme Corp Business Card", [40, 40, 400, 80])])
+    card_page.flattened = True                                      # any photographed page, not a card cut out of its photo
+    assert classify_document_post(card_page).doc_type == "general_doc"
+    card_page.rectified = True                                      # a card, and flattened as well
     assert classify_document_post(card_page).doc_type == "mobile_card"
 
     gen_page = _make_page(lines=[_ln("บันทึกข้อความ ส่วนราชการ", [60, 60, 500, 100])])

@@ -1,4 +1,4 @@
-"""AksonOCR-Lite speed on real benchmark pages (default settings: page rotation on, no dewarp).
+"""AksonOCR-Lite speed on real benchmark pages (page rotation on, dewarp=False).
 
     python bench/speed_bench.py --out bench/SPEED.json
 
@@ -66,7 +66,7 @@ def make(system, threads, device="cpu", backend="openvino"):
         return lambda p: (ocr.read(p)["text"], None)
     os.environ["AKSONOCR_THREADS"] = str(threads)
     import aksonocr_lite
-    conv = aksonocr_lite.load(device=device)
+    conv = aksonocr_lite.load(device=device, dewarp=False)
 
     def f(p):
         page = next(conv.convert(p))
@@ -145,7 +145,7 @@ def main():
         out.write_text(json.dumps(res, indent=1, ensure_ascii=False))
         return
     res.update({"cpu": cpu_name(), "logical_cpus": os.cpu_count(),
-                "settings": "default (page rotation on, no dewarp, tables on)"})
+                "settings": "page rotation on, no dewarp, tables on"})
     tgt = res if a.set == "mix" else res.setdefault("sets", {}).setdefault(a.set, {})
     tgt["pages"] = len(ps)
     if "latency" in a.modes:
