@@ -1,6 +1,6 @@
 # Phase 6 Report: Thai Accuracy (Page Rules, a Second Recognizer Trained on Real Lines, Real Photos)
 
-Date: 2026-12-22; real photos and receipts added, and flattening of photos turned on by default, 2026-12-23. All error rates are character error rates (CER, lower is better), computed per page with the benchmark's own `ocrbench_score.py` and averaged. Ranges in brackets are 95% paired bootstrap intervals over pages.
+Date: 2026-12-22; real photos and receipts added, and flattening of photos turned on by default, 2026-12-23; tax letters after prices, 2026-12-24. All error rates are character error rates (CER, lower is better), computed per page with the benchmark's own `ocrbench_score.py` and averaged. Ranges in brackets are 95% paired bootstrap intervals over pages.
 
 ## 1. Result
 
@@ -12,7 +12,7 @@ Date: 2026-12-22; real photos and receipts added, and flattening of photos turne
 
 **Real phone photos** (120 photos of 40 Thai pages from MDPBench): block error 11.18 → **6.03** by default, 5.82 with the second recognizer as well. Section 3 has the details.
 
-**Real receipts** (51 held back): no gain over `main` that is beyond chance by default; with the second recognizer, amounts exactly as printed go from 68.6% to **74.4%**.
+**Real receipts** (51 held back): amounts exactly as printed go from 68.6% to **91.9%** by default, and to **93.5%** with the second recognizer. Nearly all of the gain comes from reading the tax letter after a price as a letter (section 3).
 
 - Benchmark accuracy goes from 88.33% to **89.56%** (page rules alone: 89.37%): **7th of 37** on the published board and first among the models that can run locally.
 - 60 of the 180 old-book pages were looked at while the rules were written. On the 120 that were not: 9.98 → 8.56 → **8.14**.
@@ -127,17 +127,46 @@ Intervals are bootstrapped by document. Some pages of the two halves may come fr
 
 ### Receipts
 
-109 pictures of real receipts, from one supermarket and one convenience-store chain, with typed labels ([receipt_th_combined_3](https://huggingface.co/datasets/suthawadee/receipt_th_combined_3), no licence stated: used for local testing only, never for training, and not in this repository). Errors were looked at on 58 of them. The other 51 (754 amounts, 533 items) were scored once, at the end; 7 more were left out because the same receipt is among the 58:
+109 pictures of real receipts, from one supermarket and one convenience-store chain, with typed labels ([receipt_th_combined_3](https://huggingface.co/datasets/suthawadee/receipt_th_combined_3), no licence stated: used for local testing only, never for training, and not in this repository). Errors were looked at on 58 of them. The other 51 (754 amounts, 533 items) were scored at the end of the first round, and again after each version of the tax-letter rule, whose limits were set on the 58 only; 7 more were left out because the same receipt is among the 58:
 
 | 51 held-back receipts | Amounts right | Amounts exactly as printed | Item and amount on one row | Item-name CER | Tax, phone and receipt numbers |
 |---|---:|---:|---:|---:|---:|
-| Code on `main` | 93.5% | 68.6% | 73.9% | 5.68 | 95.3% |
-| Now, default | 93.6% | 68.3% | 76.0% | 5.20 | 96.1% |
-| Now, default and second recognizer | 94.3% | **74.4%** | 76.9% | 5.46 | 98.4% |
+| Code before this work | 93.5% | 68.6% | 73.9% | 5.68 | 95.3% |
+| Default, without the tax-letter rule | 93.6% | 68.3% | 76.0% | 5.20 | 96.1% |
+| Default, now | 93.8% | **91.9%** | 76.4% | 5.20 | 96.1% |
+| Second recognizer, without the tax-letter rule | 94.3% | 74.4% | 76.9% | 5.46 | 98.4% |
+| Second recognizer, now | 95.0% | **93.5%** | 77.5% | 5.46 | 98.4% |
 
-- **By default nothing here changes beyond chance:** amounts 0.13 [-0.77, 1.12], item names 0.48 [-0.10, 1.09]. On the 58 open receipts item names gained 0.69 [0.23, 1.20]. 24 of the 51 were flattened.
-- **The second recognizer** adds 5.84 [2.12, 9.95] to the amounts read exactly as printed.
-- *Amounts right* also accepts an amount with a zero too many. The supermarket prints a tax letter right after the price, and `27.00V` is often read as `27.000`. `main` does the same.
+- **The tax-letter rule** adds 23.6 [16.6, 30.5] to the amounts read exactly as printed: 29 receipts have more of them right, none has fewer.
+- **Without it the default changes nothing beyond chance:** amounts 0.13 [-0.77, 1.12], item names 0.48 [-0.10, 1.09]. On the 58 open receipts item names gained 0.69 [0.23, 1.20]. 24 of the 51 were flattened.
+- **The second recognizer** adds 1.59 [0.42, 2.92] to the amounts read exactly as printed.
+- *Amounts right* also accepts an amount with a zero too many (`27.000` for `27.00V`). *Exactly as printed* does not. The labels do not hold the tax letters, so the letter itself is not scored.
+
+### The tax letter after a price
+
+The supermarket prints a V or an N right after the price of an item. In its narrow type the V looks like a 0: on the 58 open receipts 201 prices came out as `27.000`, and 9 as `27.00V`. The letter is now put back where two independent signs agree:
+
+1. **The recognizer's own doubt.** V and U get a small part of the probability under the letter (median 0.12 together). Under an intact last 0 they get none.
+2. **The shape in the picture.** The last character is measured against the 0s printed right before it in the same price. A V is wider at the top and narrower at the foot. A 0 that has lost its top still has the foot of a 0.
+
+| Picture | Recognizer | Result |
+|---|---|---|
+| A V | Sees one | V |
+| A V | Hardly sees one, or sees no more than a trace under a 4, a U or a `บ` | V, up for review |
+| Cannot tell | Clearly sees one | V, up for review |
+| Cannot tell | Sees a trace | Left as read; up for review if the picture could not be measured at all |
+| Not a V | Whatever it sees | Left as read; up for review if it clearly saw one |
+| A V | Sees none | Left as read |
+
+An N read as an H is put right in the same way, by its diagonal. Every line is judged by itself, and nothing goes in without a mark on one sign alone.
+
+- **True numbers.** 5,974 three-decimal numbers (`1.250`), made after the rule was finished, from a pool of some 1,100 fonts and in the till's own type, many of them blurred, worn or damaged on purpose: none was changed. The version before this one changed 29 of 691 damaged numbers beside prices with a V; now it is none.
+- **Other endings.** Of 720 made-up prices in baht (`27.00บ`) none was changed. Of 3,650 other endings 5 that were right became wrong: 4 times a U became a V, once a damaged H became an N, the last without a mark. The amount was right in all five.
+- **Review.** Lines marked for review in the 58 held-back pictures go from 1,276 to 1,064, and in the 58 open ones from 1,229 to 1,037.
+- **Nothing else moved.** All 1,013 pages of the other sets (415 benchmark, 258 government, 180 old-book and 160 MDPBench pages) come out the same to the letter, with and without the second recognizer. On the receipts, item names and tax, phone and receipt numbers are unchanged.
+- **After the reading.** A price with its letter counts as an amount in table sums and when sums are joined to their items. Only V and N do, and H, which is how an N is often misread, so `5.50A` and `2.35B` are left alone. With `--audit`, the line's own audit keeps the first reading as `tax_letter`.
+- **Table sums.** Some receipts are taken for a table, and their columns hold cash, change and discounts too, which do not add up. Once `27.00V` counted as a number, false alarms about sums went from 9 to 18 on the 58 open receipts. A column with tax letters and more than one total must now be shown to add up before it can raise an alarm: 5 are left.
+- **Earlier versions** went by the recognizer alone, first line by line (60 of the 691 damaged numbers changed, 58 without a mark), then with the other prices of the page as support. Three rounds of independent review found what they broke, also in the rule as it stands: the open 4 of a seven-segment display was taken for a V, a verifier could clear the mark of an unsure letter, and print too faint to measure went without one.
 
 ### What was wrong
 
@@ -223,7 +252,9 @@ Training ran on this Mac: 1.2 million line views, then 600,000 more at a lower r
 ## 7. Limits
 
 - **No real photos of bank slips or ID cards were tested,** and the real receipts come from two chains only.
-- A tax letter printed right after a price (`27.00V`) is often read as a zero.
+- About 7% of the tax letters are still missed on the held-back receipts (19 lines, 17 of them marked for review), and a fifth to a third on photos shrunk or blurred as by a messenger.
+- The shape of the V was learned from one supermarket's type. In other narrow types it is often read as `บ` or `ม`, and stays so.
+- With the tax letter put right, a price with a misread digit can lose the mark that its odd third decimal gave it. That happened on 1 of 745 changed lines, on a shrunk photo.
 - A single digit printed close above very large print can still be lost.
 - Two drawn boxes that share a line are read row by row unless each clearly holds a paragraph, so short texts side by side can be mixed, as on `main`.
 - The rules that leave a photo unflattened were set on the same 120 photos and on scenes put together by computer. No real photo of two sheets was tested.
@@ -235,7 +266,7 @@ Training ran on this Mac: 1.2 million line views, then 600,000 more at a lower r
 
 ## 8. Next steps, by expected value
 
-1. Read the tax letter after a price as a letter, and measure on 50 to 100 real photos of bank slips and ID cards with typed-in amounts.
+1. Measure on 50 to 100 real photos of bank slips and ID cards with typed-in amounts.
 2. Add 40,000 to 60,000 real lines with exact labels: proofread Wikisource pages (CC BY-SA) and Royal Gazette text layers (CC-BY-4.0, not 2026).
 3. Let check digits and column sums choose between two readings of an ID number or total.
 4. Reading order for charts and multi-column pages.

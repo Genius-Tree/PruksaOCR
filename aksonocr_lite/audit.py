@@ -62,6 +62,10 @@ _NON_ADDITIVE_ROW_KEYWORDS = ("เฉลี่ย", "average", "mean", "avg")
 _CARRY_KEYWORDS = ("ยอดยกมา", "ยอดยกไป", "(ต่อ)", "ต่อจากหน้า", "brought forward", "carried forward")
 # Footnote markers printed against a figure ('-950.00*', '† 1,200'): the cell is still that number.
 _FOOTNOTE_MARK_RE = re.compile(r"^[*†‡]+\s*|\s*[*†‡]+$")
+# A tax letter printed right after a price ("27.00V", "42.50N"; H is an N misread): the cell is still that number.
+# No other letters: "5.50A", "2.35B" and "900.00M" are not prices.
+AFTER_PRICE = r"(?<=\.[0-9]{2})[VNH]"
+_TAX_LETTER_RE = re.compile(AFTER_PRICE + "$")
 _DASH_CHARS = frozenset({"-", "–", "—"})
 
 
@@ -657,6 +661,18 @@ def materialize_line_audit(
             candidates=[[lm["from"], float(lm.get("conf", 0.0))]],
             line_id=line_id,
         ))
+    tax = raw.get("tax_letter")
+    if tax:
+        spans.append(AuditSpan(
+            kind="tax_letter",
+            severity="low" if tax["sure"] else "medium",
+            bbox=project_x_span_to_quad(poly, 0.0, 1.0, flipped_180=flipped_180),
+            text=tax["to"],
+            message=(f"the character after the price is a tax letter: read '{tax['from']}' as '{tax['to']}'"
+                     + ("" if tax["sure"] else ", but not for certain")),
+            candidates=[[tax["from"], float(tax.get("conf", 0.0))]],
+            line_id=line_id,
+        ))
     sec = raw.get("second_reader")
     if sec:
         spans.append(AuditSpan(
@@ -885,7 +901,7 @@ def parse_accounting_number(cell_text: str) -> float | None:
     """Parse a clean standalone financial number (handles Thai digits, commas, parentheses for negatives).
     Returns None for non-numeric text, percentages, dates, or ambiguous multi-number cells.
     """
-    t = _FOOTNOTE_MARK_RE.sub("", _norm(cell_text).translate(_THAI_TO_ARABIC))
+    t = _TAX_LETTER_RE.sub("", _FOOTNOTE_MARK_RE.sub("", _norm(cell_text).translate(_THAI_TO_ARABIC)))
     if not t or "%" in t or "/" in t:
         return None
     if t in ("-", "–", "—"):
@@ -1057,6 +1073,9 @@ def audit_table_arithmetic(
             for kw in _NON_ADDITIVE_COL_KEYWORDS
         )
     }
+    # A till receipt that the layout took for a table: unit prices, discounts, cash and change stand among its items.
+    # Its columns (tax letters after the prices) must be shown to add up as well, unless the only total is a plain one.
+    receipt_cols = {c for c in range(n_cols) if any(_TAX_LETTER_RE.search(_norm(grid[r][c])) for r in range(n_rows))}
     carry_active = bool(carry_in and carry_in.get("n_cols") == n_cols)
     if carry_active:
         non_additive_cols |= set(carry_in.get("non_additive_cols", ()))
@@ -1145,7 +1164,7 @@ def audit_table_arithmetic(
             usable = [(s, rows) for s, rows, complete, min_terms in hyps if complete and len(rows) >= min_terms]
             if not usable:
                 continue
-            if c in non_additive_cols and c not in proven_cols:
+            if (c in non_additive_cols or c in receipt_cols and len(total_rows) > 1) and c not in proven_cols:
                 continue
 
             # Genuine column sum mismatch!

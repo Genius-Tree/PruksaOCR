@@ -15,6 +15,7 @@ import numpy as np
 
 from . import schema
 from .audit import (
+    AFTER_PRICE,
     CTCAnalyzer,
     OpenThai22Verifier,
     audit_table_arithmetic,
@@ -600,9 +601,10 @@ class Converter:
                         ))
                 else:
                     # Keep the low-severity trail of text that is not the recognizer's first reading: opt-in
-                    # numeric_rescued cells, lines the language model re-read, lines the second recognizer read
+                    # numeric_rescued cells, lines the language model re-read, lines the second recognizer read.
+                    # Tax letters stay in the line's own audit: a receipt has one on every price, nothing to look at.
                     for sp in a.spans:
-                        if sp.kind in READING_RECORDS:
+                        if sp.kind in READING_RECORDS and sp.kind != "tax_letter":
                             audit_issues.append(sp)
             for m in mended:
                 audit_issues.append(schema.AuditSpan(
@@ -1293,7 +1295,7 @@ def assign_lines(lines, idxs, regions, create_orphan_blocks: bool = False) -> li
 
 
 # audit spans that only record where a line's text came from
-READING_RECORDS = ("numeric_rescued", "lm_rescored", "second_reader")
+READING_RECORDS = ("numeric_rescued", "lm_rescored", "tax_letter", "second_reader")
 
 
 def qr_payloads(img: np.ndarray) -> set[str]:
@@ -1310,12 +1312,12 @@ LINE_FALLBACK_MAX_COVERED = 0.5   # share of the text lines the layout regions m
 # "152,165,100 บาท", "1,029.50", "๕,๐๐๐", "15 %": a sum of money or a rate, not a year, a page or a list number
 _AMOUNT_RE = re.compile(
     r"[-–(]?\s*(?:฿|THB)?\s*(?:[0-9๐-๙]{1,3}(?:[,.][0-9๐-๙]{3})+(?:\.[0-9๐-๙]+)?|[0-9๐-๙]+\.[0-9๐-๙]{2}|[0-9๐-๙]+(?=\s*(?:บาท|%|฿)))"
-    r"\s*(?:ล้านบาท|พันบาท|บาท|%|฿|THB)?\s*\)?")
+    rf"(?:{AFTER_PRICE})?" r"\s*(?:ล้านบาท|พันบาท|บาท|%|฿|THB)?\s*\)?")
 _SUMS_HEADING_RE = re.compile(r"(?:จำนวนเงิน|หน่วย)?\s*[::]?\s*\(?\s*(?:ล้าน|พัน)?บาท\s*\)?|จำนวนเงิน")
 
 
-# A line that is a figure and nothing else: "1", "1.00", "250.-", "๑,๒๐๐ บาท"
-_FIGURE_RE = re.compile(r"[-–(฿ ]*[0-9๐-๙][0-9๐-๙,. ]*(?:-|%|บาท|฿)?[) ]*")
+# A line that is a figure and nothing else: "1", "1.00", "27.00V", "250.-", "๑,๒๐๐ บาท"
+_FIGURE_RE = re.compile(r"[-–(฿ ]*[0-9๐-๙][0-9๐-๙,. ]*" rf"(?:{AFTER_PRICE})?" r"(?:-|%|บาท|฿)?[) ]*")
 
 
 def attach_row_amounts(regions: list[dict], lines: list[dict]) -> int:
