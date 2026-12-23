@@ -168,7 +168,7 @@ One older weakness remains: a pure white sheet that fills less than 35% of a pho
 
 Training ran on this Mac: 1.2 million line views, then 600,000 more at a lower rate with 45% real lines.
 
-- **Kept out:** the benchmark, other Thai OCR test sets, the 21 books and the gazette issues the benchmark uses, and private customer text (used only for local evaluation, in aggregate).
+- **Kept out:** the benchmark, other Thai OCR test sets, the 21 books and the gazette issues the benchmark uses, and private documents.
 - **Leaks found and removed:** the same document under several ids, and 15 to 97 short texts per set shared with a test set. Separation is now by content, and old books also by title: no training book is in the benchmark or in the old-book test.
 - **Before commercial release of the weights:** the `intern_soda_krut` and `google_docs` parts of the government set have no clear licence and the first holds personal names. Retrain without them, or clear them first.
 
