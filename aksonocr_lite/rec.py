@@ -17,6 +17,13 @@ from .models import model_path, session
 
 H, MAX_W = 48, 3200
 _DIGIT = re.compile(r"[0-9๐-๙]")
+# A point in front counts in ".50" but not in "พ.ศ.2549" or after a row of dots.
+_NUMBER = re.compile(r"(?:[-–—+(]\s*)?(?:฿\s*)?(?:(?<![^\s\-–—+(฿])[.,])?[0-9๐-๙][0-9๐-๙.,]*(?:\s*[-–—)])?")
+
+
+def _numbers(text: str) -> list[str]:
+    """The numbers of a line with their points, commas, signs and brackets, but without a full stop after them."""
+    return [re.sub("[–—]", "-", re.sub(r"[\s฿]", "", n)).rstrip(".,") for n in _NUMBER.findall(text)]
 
 
 def _prep(img: np.ndarray) -> np.ndarray:
@@ -85,10 +92,17 @@ class Recognizer:
         turned = [cv2.rotate(crops[i], cv2.ROTATE_180) if out[i][4] else crops[i] for i in ask]
         for i, b in zip(ask, self.second.recognize_detailed(turned, collect_audit)):
             a = out[i]
+            # Two readers disagree about a number, and the second is not guessing: have the line checked, whoever wins.
+            doubt = dict(needs_review=True, has_numeric=True) if b[2] >= self.second_min and _numbers(a[0]) != _numbers(b[0]) else {}
             if not self._second_wins(a, b):
+                if doubt and b[0] and a[3] is not None:
+                    a[3].update(doubt, second_reader_differs={"text": b[0], "conf": round(float(b[2]), 4)})
                 continue
             if b[3] is not None:   # keep the first recognizer's reading on record
                 b[3]["second_reader"] = {"from": a[0], "to": b[0], "conf": round(float(a[2]), 4)}
+                if doubt:
+                    b[3].update(doubt)
+                    b[3]["second_reader"]["numbers_differ"] = True
             out[i] = (*b[:4], a[4])
         return out
 
@@ -97,11 +111,12 @@ class Recognizer:
 
         Where both are guessing (handwriting) the surer guess is no better, so `b` must be at least `second_min` sure.
         The language model has a say, weighted by `second_lm`, because a wrong reading is often no word at all (จากัด
-        for จำกัด). It has none about digits: when those differ, the surer reading wins."""
+        for จำกัด). It has none about numbers, their points, commas and signs included: when those differ, the surer
+        reading wins."""
         if not b[0] or b[0] == a[0] or b[2] < self.second_min:
             return False
         lm = self.rescorer.lm if self.rescorer is not None and self.second_lm else None
-        if lm is None or _DIGIT.findall(a[0]) != _DIGIT.findall(b[0]):
+        if lm is None or _numbers(a[0]) != _numbers(b[0]):
             return b[2] > a[2] + self.second_margin
         score = lambda r: math.log(max(r[1], 1e-300)) + self.second_lm * lm.logp(lm.start, r[0])[0]
         return score(b) > score(a) + self.second_margin

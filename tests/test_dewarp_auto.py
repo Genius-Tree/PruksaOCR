@@ -6,7 +6,7 @@ import pytest
 
 from aksonocr_lite import cli, dewarp
 from aksonocr_lite.dewarp import looks_photographed
-from aksonocr_lite.pipeline import Config, Converter
+from aksonocr_lite.pipeline import Config, Converter, qr_payloads
 
 
 def lines(slopes, length=600.0, height=30.0):
@@ -136,6 +136,23 @@ def test_with_rotation_off_a_slanted_sheet_is_left_alone(flattener):
     assert converter(-3.0).page(PHOTO).flattened is True
 
 
+@pytest.mark.parametrize("lean,flattened", [(3.0, True), (12.0, False)])
+def test_a_sheet_that_could_not_be_turned_level_is_left_alone(flattener, lean, flattened):
+    conv = converter(lean)
+    conv.page_ori, conv._follow_lines = lambda img: 0, lambda img, found: (img, 0, 0.0, found)
+    assert conv.page(PHOTO).flattened is flattened
+
+
+def test_a_photo_found_upside_down_is_checked_again_for_lost_text(flattener):
+    conv, asked = converter(3.0), []
+    conv.det = lambda img, unclip_ratio=None: lines([3.0] * 6)
+    conv.page_ori, conv._follow_lines = lambda img: 0, lambda img, found: (img, 0, 0.0, found)
+    conv.rec.recognize_detailed = lambda crops, collect_audit=True: [("ข้อความ", 0.9, 0.9, None, True) for _ in crops]
+    conv._flatten_photo = lambda img, quads: asked.append(len(quads)) or (img, len(asked) == 1)
+    page = conv.page(PHOTO)
+    assert asked == [6, 6] and page.flattened is False and page.rotation == 180
+
+
 def two_sheets(second_seen=True, desk=False):
     """A `Dewarper` whose nets see a sheet on the left of a 1000 x 800 photo, and perhaps a smaller one on its right, or
     take the desk for the sheet. With one sheet the flat picture ends at x = 586."""
@@ -184,8 +201,24 @@ def test_no_line_is_cut():
 def test_a_qr_code_that_could_be_read_must_still_be_readable(flattener, monkeypatch, after, flattened):
     codes = lambda img, **k: [dict(payload=p) for p in (["B", "A"] if img.shape[1] == 1000 else after)]
     monkeypatch.setattr("aksonocr_lite.pipeline.detect_and_decode_qrs", codes)
-    page = converter(3.0).page(PHOTO)
-    assert page.flattened is flattened and flattener.used == 1 and (flattened or len(page.lines) == 6)
+    conv = converter(3.0)
+    page = conv.page(PHOTO)                      # without the audit nobody reads the code
+    assert page.flattened is True and flattener.used == 1
+    conv.cfg.audit, conv.cfg.audit_glare = True, False
+    page = conv.page(PHOTO)
+    assert page.flattened is flattened and flattener.used == 2 and (flattened or len(page.lines) == 6)
+
+
+def test_qr_codes_are_read_at_both_sizes(monkeypatch):
+    """A small code on a large photo is gone at 1600 px; the page's own check still finds it, so the guard must too."""
+    asked = []
+    def codes(img, work_max_side=1600):
+        asked.append(work_max_side)
+        return [dict(payload="small" if work_max_side > 1600 else "large")]
+    monkeypatch.setattr("aksonocr_lite.pipeline.detect_and_decode_qrs", codes)
+    assert qr_payloads(np.zeros((3000, 4000, 3), np.uint8)) == {"small", "large"} and sorted(asked) == [1600, 4000]
+    asked.clear()
+    assert qr_payloads(np.zeros((800, 600, 3), np.uint8)) == {"large"} and asked == [800]
 
 
 def test_a_desk_taken_for_the_page_is_not_flattened():

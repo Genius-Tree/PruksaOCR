@@ -64,7 +64,8 @@ def order_in_frames(idxs: list[int], boxes, frames: list[list[float]], plain, li
 
     `plain(idxs)` orders lines that are not separated by any frame. `figure(i)` tells a line that is only a number:
     columns that are level with each other are the columns of a table, not separate boxes, when one of them holds
-    figures, or when they share the drawn line between them and run from the top of the text to its end."""
+    figures, or when they share the drawn line between them, each is as high as the lines of both, no grid is drawn and
+    the lines are not running text."""
     if not frames or not len(idxs):
         return None
     idxs = list(idxs)
@@ -74,7 +75,7 @@ def order_in_frames(idxs: list[int], boxes, frames: list[list[float]], plain, li
     # one frame around everything, or only single-line cells, leaves the rows as they are
     if not ((count >= 2) & (count < len(idxs))).any():
         return None
-    row = {i: k for k, i in enumerate(idxs)}
+    row, filled = {i: k for k, i in enumerate(idxs)}, fr[count >= 1]
     nested = _shares(fr, fr) >= 0.9          # nested[f, g]: frame f lies in frame g
     np.fill_diagonal(nested, False)
 
@@ -103,8 +104,33 @@ def order_in_frames(idxs: list[int], boxes, frames: list[list[float]], plain, li
         if max(np.mean([figure(i) for i in a]), np.mean([figure(i) for i in b])) >= 0.5:
             return True
         gap = min(it[0][0] for it in right) - max(it[0][2] for it in left)
-        full = all(it[2] is not None and it[0][3] - it[0][1] >= 0.8 * (box[:, 3].max() - box[:, 1].min()) for it in left + right)
-        return full and gap <= 0.4 * line_h and len(few) >= 3
+        span = max(ya[:, 3].max(), yb[:, 3].max()) - min(ya[:, 1].min(), yb[:, 1].min())
+        if gap > 0.4 * line_h or not all(it[2] is not None and it[0][3] - it[0][1] >= 0.8 * span for it in left + right):
+            return False
+        if running_text(left + right):
+            return False
+        # In a full grid, two or three lines that are level in neighbouring cells are most likely text that wraps, and
+        # each cell is read to its end. A low frame over or under four or more is the heading or the total of a table.
+        near = [f[3] - f[1] for it in left + right for f in stacked(it[0])]
+        return not near or (len(few) >= 4 and max(near) < 0.5 * span)
+
+    def running_text(items) -> bool:
+        """A paragraph in each frame: closely set lines, all but the last of them reaching far to the right, and somewhere
+        a last line of less than half the width. The rows of a column of dates or invoice numbers are about as wide."""
+        short, most = False, 0
+        for f, ids, _ in items:
+            own = sorted((boxes(i) for i in ids), key=lambda b: b[1])
+            reach = [(b[2] - f[0]) / (f[2] - f[0]) for b in own]
+            if len(own) < 2 or min(reach[:-1]) < 0.75 or any(b[1] - a[1] > 1.7 * (a[3] - a[1]) for a, b in zip(own, own[1:])):
+                return False
+            short, most = short or reach[-1] < 0.5, max(most, len(own))
+        return short and most >= 3
+
+    def stacked(f) -> np.ndarray:
+        """The frames with text in them that lie right above or below frame `f`."""
+        across = np.minimum(filled[:, 2], f[2]) - np.maximum(filled[:, 0], f[0]) >= 0.7 * np.minimum(filled[:, 2] - filled[:, 0], f[2] - f[0])
+        apart = np.maximum(f[1] - filled[:, 3], filled[:, 1] - f[3])
+        return filled[across & (apart >= -0.3 * line_h) & (apart <= 0.6 * line_h)]
 
     def cut(items) -> list[int]:
         if all(it[2] is None for it in items):

@@ -6,6 +6,7 @@ DB pre/post-processing follows PaddleX's DetResizeForTest / DBPostProcess
 from __future__ import annotations
 
 import math
+import re
 
 import cv2
 import numpy as np
@@ -15,6 +16,7 @@ from .models import session
 
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 STD = np.array([0.229, 0.224, 0.225], np.float32)
+_WORD, _LETTER = re.compile("[A-Za-zก-ฮะ-ฺเ-๎]{3}"), re.compile("[A-Za-zก-ฮ%]")
 
 
 class TextDetector:
@@ -27,6 +29,7 @@ class TextDetector:
         self.limit_side_len, self.limit_type, self.max_side_limit = limit_side_len, limit_type, max_side_limit
         self.thresh, self.box_thresh, self.unclip_ratio = thresh, box_thresh, unclip_ratio
         self.max_candidates, self.drop_marks = max_candidates, drop_mark_fragments
+        self.reader = None      # a Recognizer: asked before a box is taken for a row of marks (`absorb_mark_strips`)
 
     def __call__(self, img_bgr: np.ndarray, unclip_ratio: float | None = None) -> list[np.ndarray]:
         """BGR page -> text-line quads (4x2 float32, clockwise from top-left) in reading-ish order."""
@@ -42,7 +45,7 @@ class TextDetector:
         quads = sorted_boxes([b.astype(np.float32) for b in boxes])
         if self.drop_marks:
             quads = drop_mark_fragments(quads, img_bgr=img_bgr)
-            quads = absorb_mark_strips(quads, img_bgr)
+            quads = absorb_mark_strips(quads, img_bgr, self.reader)
         return quads
 
     def _resize(self, img):
@@ -406,12 +409,24 @@ def _marks_top(img_bgr, axes, strip, why=None) -> float | None:
     return float(top[own].min()) - 0.12 * letter_h
 
 
-def absorb_mark_strips(quads, img_bgr: np.ndarray):
+def _is_writing(reader, crop) -> bool:
+    """Does a box taken for a row of marks read as writing after all: a word, or a number of three digits or more?
+
+    On 1,071 pages rows of marks were read as one or two digits, often with full confidence ("44", "๘"), so those say
+    nothing. Two characters with a letter in them ("A4", "มี", "5%") or three of any kind were never above 0.88."""
+    text, _, conf = reader([crop])[0]
+    n = len("".join(text.split()))
+    return (conf >= 0.9 and (n >= 3 or (n == 2 and bool(_LETTER.search(text))))) or (conf >= 0.7 and bool(_WORD.search(text)))
+
+
+def absorb_mark_strips(quads, img_bgr: np.ndarray, reader=None):
     """Give a row of upper marks (วรรณยุกต์ / สระบน) that was boxed as a line of its own back to the line below it.
 
     `drop_mark_fragments` handles single marks by box size. In old books the marks sit high, so a whole run of them
     ("วันคืนก็ไม่ใคร่มี" -> ั ื ็ ่ ่ ี) gets one long box; the line below then loses its tone marks and the strip is
-    read as stray digits. The ink decides (see `_marks_top`), so real small lines are kept.
+    read as stray digits. The ink decides (see `_marks_top`), so real small lines are kept. So is small print that
+    touches the box of large print (a headline, the total of a receipt), where the ink says little: a mark is no lower
+    than 0.15 of its line, and one that low is alone in its box. `reader`, a Recognizer, has the last word.
     """
     if len(quads) < 2:
         return list(quads)
@@ -435,10 +450,14 @@ def absorb_mark_strips(quads, img_bgr: np.ndarray):
             x0, x1, y0, y1 = float(x.min()), float(x.max()), float(y.min()), float(y.max())
             if y0 < -0.95 * h or not 0.0 <= y1 <= 0.7 * h or min(x1, w) - max(x0, 0.0) < 0.85 * (x1 - x0):
                 continue
+            if axes[i][4] < 0.15 * h or (axes[i][4] < 0.25 * h and axes[i][3] > 2.5 * axes[i][4]):
+                continue
             hits.append((abs(y1 - 0.25 * h) / h, j, (x0, y0, x1, y1)))
         for _, j, strip in sorted(hits)[:2]:
             top = _marks_top(img_bgr, axes[j], strip)
             if top is not None:
+                if reader is not None and _is_writing(reader, crop_quad(img_bgr, q, allow_rot90=False)):
+                    break
                 dropped.add(i)
                 new_top[j] = min(new_top.get(j, 0.0), max(top, strip[1]))
                 break

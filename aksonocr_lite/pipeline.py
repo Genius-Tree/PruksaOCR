@@ -209,6 +209,7 @@ class Converter:
             second_min=c.second_rec_min,
             second_lm=c.second_rec_lm,
         )
+        self.det.reader = self.table_det.reader = self.rec
         if c.second_rec_path:
             self.rec.second = Recognizer(c.small_device, budget=c.rec_budget, flip=False, model_name=c.second_rec_path)
         if c.audit or c.verifier:
@@ -348,12 +349,11 @@ class Converter:
         curved, flatten = img, None              # flatten(picture, its text lines): what flattens this page, if anything
         if self.cfg.dewarp == "auto":
             from .dewarp import looks_photographed
-            lean = None
             if found is None:                    # `rotate` is off, so nothing has turned the sheet level
                 found = self.det(img, unclip_ratio=self.cfg.det_unclip_ratio)
-                lean = text_direction(found)     # one that lies slanted or on its side would come out bent
                 tick("det")
-            if (deskew or looks_photographed(found, img.shape[1])) and abs(lean or 0.0) < self.cfg.level_min_deg:
+            lean = text_direction(found) or 0.0  # a sheet that still lies slanted or on its side would come out bent
+            if (deskew or looks_photographed(found, img.shape[1])) and abs(lean) < self.cfg.level_min_deg:
                 flatten = self._flatten_photo if self._fetch_dewarper() is not None else None
         elif self.cfg.dewarp:
             flatten = lambda picture, quads: self._flattener()(picture)
@@ -418,7 +418,8 @@ class Converter:
             sub_lines = [l for l in lines if len((l.get("text") or "").strip()) >= 4]
             if len(sub_lines) >= 4 and (sum(1 for l in sub_lines if l.get("_flipped")) / len(sub_lines)) >= 0.70:
                 if did_warp:                      # the sheet was flattened upside down: flatten it the right way up
-                    img, did_warp = flatten(rotate(curved, 180), ())
+                    img = rotate(curved, 180)
+                    img, did_warp = flatten(img, self.det(img, unclip_ratio=self.cfg.det_unclip_ratio))
                 else:
                     img = rotate(img, 180)
                 angle = (angle + 180) % 360
@@ -586,9 +587,8 @@ class Converter:
                 if i in muted:
                     continue
                 if a.needs_review:
-                    if a.spans:
-                        audit_issues.extend(a.spans)
-                    else:
+                    audit_issues.extend(a.spans)
+                    if all(sp.kind in READING_RECORDS and sp.severity == "low" for sp in a.spans):   # nothing yet says why
                         audit_issues.append(schema.AuditSpan(
                             kind="low_line_confidence",
                             severity="medium",
@@ -602,7 +602,7 @@ class Converter:
                     # Keep the low-severity trail of text that is not the recognizer's first reading: opt-in
                     # numeric_rescued cells, lines the language model re-read, lines the second recognizer read
                     for sp in a.spans:
-                        if sp.kind in ("numeric_rescued", "lm_rescored", "second_reader"):
+                        if sp.kind in READING_RECORDS:
                             audit_issues.append(sp)
             for m in mended:
                 audit_issues.append(schema.AuditSpan(
@@ -785,9 +785,10 @@ class Converter:
         """`dewarp="auto"`: flatten a photo, unless something that can be read would be lost. A page that cannot be
         flattened, for want of memory say, is still read."""
         try:
-            codes = {c["payload"] for c in detect_and_decode_qrs(img)}
+            # The audit checks a slip against its QR code. Without it the code is not read, and says nothing here.
+            codes = qr_payloads(img) if self.cfg.audit and self.cfg.audit_slip_qr else set()
             flat, done = self.dewarper(img, quads=quads, wanted=lambda lost: self._can_be_read(img, lost))
-            if done and codes and codes - {c["payload"] for c in detect_and_decode_qrs(flat)}:
+            if done and codes and codes - qr_payloads(flat):
                 return img, False                # a QR code was cut off, or bent until it cannot be read
             return flat, done
         except Exception as e:  # noqa: BLE001
@@ -1291,6 +1292,17 @@ def assign_lines(lines, idxs, regions, create_orphan_blocks: bool = False) -> li
     return new_blocks
 
 
+# audit spans that only record where a line's text came from
+READING_RECORDS = ("numeric_rescued", "lm_rescored", "second_reader")
+
+
+def qr_payloads(img: np.ndarray) -> set[str]:
+    """What the QR codes of a picture say. Read at reduced size and at full size: on a large photo a small code shows only
+    in the second, and a large one with a coarse or worn print often only in the first."""
+    return {c["payload"] for side in {min(1600, max(img.shape[:2])), max(img.shape[:2])}
+            for c in detect_and_decode_qrs(img, work_max_side=side)}
+
+
 LINE_FALLBACK_MIN_LINES = 6       # fewer lines than this say too little about the layout model's coverage
 LINE_FALLBACK_MAX_COVERED = 0.5   # share of the text lines the layout regions may hold and still count as a miss
 
@@ -1299,6 +1311,7 @@ LINE_FALLBACK_MAX_COVERED = 0.5   # share of the text lines the layout regions m
 _AMOUNT_RE = re.compile(
     r"[-–(]?\s*(?:฿|THB)?\s*(?:[0-9๐-๙]{1,3}(?:[,.][0-9๐-๙]{3})+(?:\.[0-9๐-๙]+)?|[0-9๐-๙]+\.[0-9๐-๙]{2}|[0-9๐-๙]+(?=\s*(?:บาท|%|฿)))"
     r"\s*(?:ล้านบาท|พันบาท|บาท|%|฿|THB)?\s*\)?")
+_SUMS_HEADING_RE = re.compile(r"(?:จำนวนเงิน|หน่วย)?\s*[::]?\s*\(?\s*(?:ล้าน|พัน)?บาท\s*\)?|จำนวนเงิน")
 
 
 # A line that is a figure and nothing else: "1", "1.00", "250.-", "๑,๒๐๐ บาท"
@@ -1311,7 +1324,8 @@ def attach_row_amounts(regions: list[dict], lines: list[dict]) -> int:
     In a budget or a quotation the sums stand far to the right of the items. The layout model makes each one a block,
     and often orders all of them after the last item, so no sum is next to what it is for. A block that holds nothing
     but sums, each level with a text line to its left, joins the block of that line. A figure with text of its own right
-    above or below it belongs to that text, in a column of its own, and stays. Returns how many blocks moved."""
+    above or below it belongs to that text, in a column of its own, and stays; a heading over the sums ("บาท") is no
+    such text. Returns how many blocks moved."""
     text = [b for b in regions if b["label"] not in TABLE_LABELS | _NO_ORPHAN_ABSORB_LABELS and b.get("_lines") and not b.get("_mute_text")]
     sums = [b for b in text if all(_AMOUNT_RE.fullmatch((lines[i].get("text") or "").strip()) for i in b["_lines"])]
     ids = {id(b) for b in sums}
@@ -1330,8 +1344,10 @@ def attach_row_amounts(regions: list[dict], lines: list[dict]) -> int:
             if not left:
                 break
             edge, _, owner = max(left, key=lambda t: t[0])
-            if any(q[0] >= edge - 0.3 * (y1 - y0) and min(x1, q[2]) - max(x0, q[0]) >= 0.5 * (x1 - x0)
-                   and max(y0 - q[3], q[1] - y1) <= y1 - y0 for q in (_rb(lines[j]) for j, _ in items)):
+            if any(q[0] >= edge - 0.3 * (y1 - y0) and min(x1, q[2]) - max(x0, q[0]) >= 0.5 * min(x1 - x0, q[2] - q[0])
+                   and max(y0 - q[3], q[1] - y1) <= y1 - y0
+                   for q in (_rb(lines[j]) for j, _ in items
+                             if _rb(lines[j])[3] > (y0 + y1) / 2 or not _SUMS_HEADING_RE.fullmatch(lines[j]["text"].strip()))):
                 break
             goes.append((i, owner))
         else:

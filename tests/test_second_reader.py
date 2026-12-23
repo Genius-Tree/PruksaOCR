@@ -9,7 +9,7 @@ import numpy as np
 from aksonocr_lite.audit import materialize_line_audit
 from aksonocr_lite.lm import load_lm
 from aksonocr_lite.pipeline import Config
-from aksonocr_lite.rec import Recognizer
+from aksonocr_lite.rec import Recognizer, _numbers
 
 
 class Fake(Recognizer):
@@ -65,6 +65,30 @@ def test_the_language_model_has_a_say_in_words_and_none_in_digits():
     assert ask(("ห้างหุ้นส่วนจำกัด", 0.90, False), ("ห้างหุ้นส่วนจากัด", 0.92, False)) == "ห้างหุ้นส่วนจำกัด"
     assert ask(("ห้างหุ้นส่วนจากัด", 0.92, False), ("ห้างหุ้นส่วนจำกัด", 0.90, False)) == "ห้างหุ้นส่วนจำกัด"
     assert ask(("พ.ศ. ๒๕๔๙", 0.90, False), ("พ.ศ. ๙๕๔๙", 0.92, False)) == "พ.ศ. ๙๕๔๙"
+    # the points, commas and signs of a number are part of it
+    assert ask(("รวมเงิน 1,250.50 บาท", 0.97, False), ("รวมเงิน 1,25050 บาท", 0.955, False)) == "รวมเงิน 1,250.50 บาท"
+    for a, b in (("-250.00", "250.00"), ("- 250.00", "250.00"), ("250.00-", "250.00"), ("+250.00", "250.00"), ("ลด .50 บาท", "ลด 50 บาท"), ("ส่วนลด -฿250.00", "ส่วนลด ฿250.00")):
+        assert ask((a, 0.95, False), (b, 0.93, False)) == a
+
+
+def test_what_makes_two_numbers_differ():
+    assert _numbers("พ.ศ.2549 ม.3") == _numbers("พ.ศ. 2549 ม. 3") == ["2549", "3"]
+    assert _numbers("บทนำ ........5") == _numbers("บทนำ ....... 5") == ["5"]
+    assert _numbers("ราคา 500.") == ["500"] and _numbers("(1,200.50)") == ["(1,200.50)"]
+    assert _numbers("10–20") == _numbers("10 - 20") and _numbers("1,250.50") != _numbers("1,25050")
+
+
+def test_two_readers_that_disagree_about_a_number_ask_for_a_check():
+    read = lambda a, b: Fake([(a, 0.90, False)], Fake([(b, 0.95, False)])).recognize_detailed(crops(1))[0][3]
+    kept = read("เตาอบที่ 80.0 °C", "เตาอบที่ 0.0 °C")
+    assert kept["needs_review"] and kept["has_numeric"] and kept["second_reader"]["numbers_differ"]
+    assert read("ราคา 116", "ราคา 11.6")["needs_review"]
+    assert "needs_review" not in read("จากัด 80.0", "จำกัด 80.0")
+    first = Fake([("ภาษี 0105536", 0.99, False)], Fake([("ภาษี 010556", 0.95, False)])).recognize_detailed(crops(1))[0]
+    assert first[0] == "ภาษี 0105536" and first[3]["needs_review"] and "second_reader" not in first[3]
+    assert first[3]["second_reader_differs"] == {"text": "ภาษี 010556", "conf": 0.95}
+    guess = Fake([("ภาษี 0105536", 0.99, False)], Fake([("ภาษี 010556", 0.70, False)])).recognize_detailed(crops(1))[0]
+    assert "needs_review" not in guess[3]
 
 
 def test_an_upside_down_line_is_handed_over_upright_and_stays_marked():
@@ -79,8 +103,13 @@ def test_the_audit_trail_shows_both_readings():
     raw = dict(risk_score=0.0, needs_review=False, has_numeric=False, min_char_conf=0.9, min_margin=0.9, min_num_conf=1.0,
                min_num_margin=1.0, min_dotcomma_margin=1.0, max_blank_num_alt=0.0, max_blank_dotcomma_alt=0.0,
                spans=[], second_reader={"from": "๕", "to": "๙", "conf": 0.6})
-    spans = materialize_line_audit(raw, [[0, 0], [10, 0], [10, 4], [0, 4]], 3).spans
-    assert [(s.kind, s.severity, s.text, s.candidates, s.line_id) for s in spans] == [("second_reader", "low", "๙", [["๕", 0.6]], 3)]
+    show = lambda: [(s.kind, s.severity, s.text, s.candidates, s.line_id) for s in materialize_line_audit(raw, [[0, 0], [10, 0], [10, 4], [0, 4]], 3).spans]
+    assert show() == [("second_reader", "low", "๙", [["๕", 0.6]], 3)]
+    raw["second_reader"]["numbers_differ"] = True
+    assert show()[0][1] == "medium"
+    raw.pop("second_reader")
+    raw.update(text="๙", second_reader_differs={"text": "๕", "conf": 0.9})
+    assert show() == [("second_reader_differs", "medium", "๙", [["๕", 0.9]], 3)]
 
 
 def test_it_is_off_by_default():

@@ -83,6 +83,30 @@ def test_a_small_caption_over_large_print_is_kept():
     assert len(absorb_mark_strips([quad(56, 86, 424, 124), quad(36, 114, 644, 206)], img)) == 2
 
 
+@pytest.mark.parametrize("width", [60, 300])
+@pytest.mark.parametrize("y", [120, 140])
+def test_small_print_touching_a_headline_is_kept(width, y):
+    """Its letters, below 5 % of the headline's height, are too small to count as ink there: nothing seems to be in the box."""
+    img = page(480, 900)
+    letters(img, 40, 860, 150, 400, 140, thick=20)
+    letters(img, 60, 60 + width, y, y + 8, 12, thick=1)
+    small, headline = quad(56, y - 4, 64 + width, y + 12), quad(30, 126, 870, 410)
+    assert len(absorb_mark_strips([small, headline], img)) == 2
+
+
+@pytest.mark.parametrize("text,conf,kept", [("๒.๑๒", 0.99, True), ("YLD", 0.75, True), ("เลขรับ 8", 0.8, True),
+                                            ("๒๙4", 0.81, False), ("44", 0.98, False), ("ะ", 0.99, False), ("ะะ", 0.95, False),
+                                            ("A4", 0.99, True), ("มี", 0.95, True), ("5%", 0.97, True), ("4จ", 0.85, False), ("บคง", 0.5, False), ("", 0.0, False)])
+def test_a_box_that_reads_as_writing_is_no_row_of_marks(text, conf, kept):
+    img, line_, strip = marks_page()
+    seen = []
+    reader = lambda crops: [seen.append(c.shape[:2]) or (text, conf, conf) for c in crops]
+    out = absorb_mark_strips([strip, line_], img, reader)
+    assert len(out) == (2 if kept else 1) and seen == [(54, 566)]
+    if kept:
+        assert np.array_equal(out[1], line_)      # and the line below is not raised over it
+
+
 def test_marks_far_above_the_line_are_kept_apart():
     img = page()
     letters(img, 40, 640, 150, 190, 30)
@@ -130,6 +154,63 @@ def columns_page(rules=(40, 120, 480, 620, 760)):
         cv2.line(img, (x, 40), (x, 260), (0, 0, 0), 2)
     cells = [(55, 100), (140, 400), (500, 600), (640, 740)]
     return img, [[a, 55 + 50 * r, b, 80 + 50 * r] for r in range(4) for a, b in cells]
+
+
+@pytest.mark.parametrize("rows_n", [2, 4])
+@pytest.mark.parametrize("below", [0, 3])
+def test_a_short_table_with_lines_below_it_keeps_its_rows(rows_n, below):
+    """The other lines of the block say nothing about how high the table is."""
+    img = page(500, 800)
+    y1 = 60 + 50 * rows_n
+    cv2.rectangle(img, (40, 40), (760, y1), (0, 0, 0), 2)
+    cv2.line(img, (400, 40), (400, y1), (0, 0, 0), 2)
+    boxes = [[a, 55 + 50 * r, b, 80 + 50 * r] for r in range(rows_n) for a, b in ((55, 200), (420, 600))]
+    boxes += [[55, y1 + 40 + 40 * k, 600, y1 + 65 + 40 * k] for k in range(below)]
+    rows = lambda sub: sorted(sub, key=lambda i: (boxes[i][1], boxes[i][0]))
+    every = list(range(len(boxes)))
+    assert order_in_frames(every, lambda i: boxes[i], find_frames(img, 25), rows, 25) in (None, every)
+
+
+def ruled(xs, ys, h=700):
+    img = page(h, 800)
+    for x in xs:
+        cv2.line(img, (x, ys[0]), (x, ys[-1]), (0, 0, 0), 2)
+    for y in ys:
+        cv2.line(img, (xs[0], y), (xs[-1], y), (0, 0, 0), 2)
+    return img
+
+
+def test_text_that_wraps_in_the_cells_of_a_grid_is_read_cell_by_cell():
+    img = ruled((40, 280, 520, 760), (40, 150, 260, 370))
+    boxes = [[x + 15, y + 15 + 45 * k, x + 200, y + 40 + 45 * k] for y in (40, 150, 260) for x in (40, 280, 520) for k in (0, 1)]
+    rows = lambda sub: sorted(sub, key=lambda i: (boxes[i][1], boxes[i][0]))
+    assert order_in_frames(list(range(18)), lambda i: boxes[i], find_frames(img, 25), rows, 25) == list(range(18))
+
+
+def test_two_panels_of_running_text_are_read_one_after_the_other():
+    img = ruled((40, 400, 760), (40, 300))
+    boxes = [[x + 15, 55 + 38 * k, x + (150 if k == 5 else 345), 83 + 38 * k] for x in (40, 400) for k in range(6)]
+    boxes += [[55, 340 + 40 * k, 700, 368 + 40 * k] for k in range(2)]
+    rows = lambda sub: sorted(sub, key=lambda i: (boxes[i][1], boxes[i][0]))
+    assert order_in_frames(list(range(14)), lambda i: boxes[i], find_frames(img, 28), rows, 28) == list(range(14))
+
+
+@pytest.mark.parametrize("last", [330, 250])
+def test_columns_of_codes_and_dates_that_fill_their_cells_stay_side_by_side(last):
+    img = ruled((40, 400, 760), (40, 215))
+    boxes = [[x + 15, 55 + 38 * k, x + (last if k == 3 else 330), 83 + 38 * k] for k in range(4) for x in (40, 400)]
+    boxes += [[55, 255 + 40 * k, 700, 283 + 40 * k] for k in range(2)]
+    rows = lambda sub: sorted(sub, key=lambda i: (boxes[i][1], boxes[i][0]))
+    assert order_in_frames(list(range(10)), lambda i: boxes[i], find_frames(img, 28), rows, 28) in (None, list(range(10)))
+
+
+@pytest.mark.parametrize("below", [0, 4])
+def test_a_heading_row_over_ruled_columns_leaves_the_rows(below):
+    img = ruled((40, 280, 520, 760), (40, 90, 310))
+    boxes = [[x + 15, y, x + 200, y + 25] for y in (55, 105, 155, 205, 255) for x in (40, 280, 520)]
+    boxes += [[55, 350 + 40 * k, 700, 375 + 40 * k] for k in range(below)]
+    rows, every = (lambda sub: sorted(sub, key=lambda i: (boxes[i][1], boxes[i][0]))), list(range(len(boxes)))
+    assert order_in_frames(every, lambda i: boxes[i], find_frames(img, 25), rows, 25) in (None, every)
 
 
 def test_a_table_ruled_only_from_top_to_bottom_keeps_its_rows():
@@ -217,6 +298,14 @@ def test_a_figure_with_text_of_its_own_column_around_it_stays():
     L = [line("ข้อความของคอลัมน์ซ้าย", 50, 100, 400, 130), line("ร้อยละของผู้ตอบ", 600, 62, 900, 92),
          line("15.20 %", 640, 100, 760, 130), line("จากทั้งหมด", 600, 138, 900, 168)]
     assert attach_row_amounts([region(L, 0), region(L, 1), region(L, 2), region(L, 3)], L) == 0
+    # a price much larger than the short name it stands under
+    L = [line("สั่งซื้อได้ที่ร้านทุกสาขา", 50, 130, 400, 156), line("ชุดของขวัญ", 600, 62, 760, 90), line("1,290 บาท", 600, 100, 960, 180)]
+    assert attach_row_amounts([region(L, 0), region(L, 1), region(L, 2)], L) == 0
+    # but the heading of the sums is not what the first sum belongs to
+    L = [line("แผนงานบริหารทั่วไป", 50, 100, 400, 130), line("บาท", 760, 62, 820, 92), line("5,677,160.00", 700, 100, 860, 130)]
+    assert attach_row_amounts([region(L, 0), region(L, 1), region(L, 2)], L) == 1
+    L[1] = line("บาท", 760, 138, 820, 168)         # below a price it is the unit of that price
+    assert attach_row_amounts([region(L, 0), region(L, 1), region(L, 2)], L) == 0
     # a long item that wraps over the whole width is not a column of its own
     L = [line("๑. ค่าใช้จ่ายในการจัดประชุมเชิงปฏิบัติการทั้งหมดของหน่วยงาน", 50, 62, 900, 92), line("ประจำปี", 50, 100, 200, 130),
          line("1,029,000 บาท", 700, 100, 860, 130)]
