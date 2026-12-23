@@ -54,6 +54,12 @@ from aksonocr_lite.router import (
 from aksonocr_lite.slip_audit import audit_slip_and_qr
 from aksonocr_lite.vlm import VLMConfig, VLMConverter
 
+try:
+    from aksonocr_lite.orient import upright
+except ImportError:      # the Space may start with an older library than this file: it turned pages in quarters only
+    def upright(img, page):
+        return rotate(img, page.rotation) if page.rotation else img
+
 SAMPLES_DIR = Path(__file__).resolve().parent / "samples"
 THERMAL_REC_PATH = os.getenv("PRUKSAOCR_THERMAL_REC", "/cache/rec_thermal.onnx")
 VLM_URL = os.getenv("PRUKSAOCR_VLM_URL", "").strip()
@@ -325,12 +331,16 @@ def _render_status_and_audit_html(
     else:
         eng_tag = "VLM" if is_vlm else "CPU"
     t_parts = [f"Total {total_s:.2f}s {eng_tag}"]
-    for key in ("route", "cpu", "mobile", "rotate", "orient", "layout", "det", "ocr", "vlm", "tables", "verify", "audit"):
+    for key in ("route", "cpu", "mobile", "rotate", "orient", "dewarp", "layout", "det", "ocr", "vlm", "tables", "verify", "audit"):
         if key in timings:
             t_parts.append(f"{key} {timings[key]*1000:.0f}ms")
     if page.rotation:
         t_parts.append(f"หมุน {page.rotation}°")
-    if page.dewarped:
+    if getattr(page, "deskew", 0.0):
+        t_parts.append(f"ปรับเอียง {abs(page.deskew):.0f}°")
+    if getattr(page, "flattened", False):
+        t_parts.append("คลี่ภาพถ่ายให้แบน")
+    if getattr(page, "rectified", page.dewarped):
         t_parts.append("Mobile Rectified")
 
     timing_line = " • ".join(t_parts)
@@ -606,16 +616,18 @@ def run_ocr(
             conv._verifier_label = ""
         return conv.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
 
+    flat_bgr: np.ndarray | None = None      # the picture the CPU pass read, where that pass flattened a photo
+
     def _build_disp_bgr(page_obj, *, apply_lab_flatten: bool) -> np.ndarray:
+        if flat_bgr is not None and getattr(page_obj, "flattened", False):
+            return flat_bgr
         disp = img_bgr
         if preset["mobile_preprocess"]:
             from aksonocr_lite.mobile import flatten_illumination_lab, rectify_card_or_doc
             disp, _ = rectify_card_or_doc(disp)
             if apply_lab_flatten:
                 disp, _ = flatten_illumination_lab(disp)
-        if page_obj.rotation:
-            disp = rotate(disp, page_obj.rotation)
-        return disp
+        return upright(disp, page_obj)
 
     def _run_vlm_once(cpu_ref_page=None):
         vlm_conv = get_vlm_converter()
@@ -625,12 +637,14 @@ def run_ocr(
         vlm_conv.cfg.audit_table_math = bool(enable_audit)
         vlm_conv.cfg.audit_glare = bool(enable_audit)
         vlm_conv.cfg.audit_slip_qr = bool(enable_audit)
-        return vlm_conv.convert_image(img_bgr, page_num=max(1, int(pdf_page_num)), cpu_ref_page=cpu_ref_page)
+        flat = {"cpu_ref_image": flat_bgr} if flat_bgr is not None else {}
+        return vlm_conv.convert_image(img_bgr, page_num=max(1, int(pdf_page_num)), cpu_ref_page=cpu_ref_page, **flat)
 
     with _LOCK:
         if want_hybrid:
             # Stage 1: Fast Thermal/Stock CPU pass with Zero-Halu Audit telemetry
             cpu_page = _run_cpu_once(prefer_thermal=True, force_audit=True)
+            flat_bgr = get_converter().picture(img_bgr, cpu_page) if getattr(cpu_page, "flattened", False) else None
             cpu_total_s = sum(float(v) for v in (cpu_page.timings or {}).values())
             esc = should_escalate_to_vlm(cpu_page)
             if esc.escalate:
@@ -681,6 +695,7 @@ def run_ocr(
                 c_cpu.tatr = None
                 c_cpu.page_ori = _BASE_PAGE_ORI if enable_rotate else None
                 cpu_ref = c_cpu.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
+                flat_bgr = c_cpu.picture(img_bgr, cpu_ref) if getattr(cpu_ref, "flattened", False) else None
             try:
                 page = _run_vlm_once(cpu_ref_page=cpu_ref)
             except Exception as exc:  # noqa: BLE001
@@ -695,6 +710,7 @@ def run_ocr(
                 prefer_thermal=(rec_model_choice in (REC_MODEL_THERMAL, REC_MODEL_HYBRID)),
                 force_audit=False,
             )
+            flat_bgr = get_converter().picture(img_bgr, page) if getattr(page, "flattened", False) else None
             actual_is_vlm = False
             disp_bgr = _build_disp_bgr(page, apply_lab_flatten=True)
 

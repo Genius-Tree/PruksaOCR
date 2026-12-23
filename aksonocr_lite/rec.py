@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections import defaultdict
 
 import cv2
@@ -15,6 +16,14 @@ import numpy as np
 from .models import model_path, session
 
 H, MAX_W = 48, 3200
+_DIGIT = re.compile(r"[0-9๐-๙]")
+# A point in front counts in ".50" but not in "พ.ศ.2549" or after a row of dots.
+_NUMBER = re.compile(r"(?:[-–—+(]\s*)?(?:฿\s*)?(?:(?<![^\s\-–—+(฿])[.,])?[0-9๐-๙][0-9๐-๙.,]*(?:\s*[-–—)])?")
+
+
+def _numbers(text: str) -> list[str]:
+    """The numbers of a line with their points, commas, signs and brackets, but without a full stop after them."""
+    return [re.sub("[–—]", "-", re.sub(r"[\s฿]", "", n)).rstrip(".,") for n in _NUMBER.findall(text)]
 
 
 def _prep(img: np.ndarray) -> np.ndarray:
@@ -42,9 +51,13 @@ class Recognizer:
     width. On CUDA the batch size is also rounded up to a power of two, because every new input shape costs
     a cuDNN algorithm search."""
 
+    second: "Recognizer | None" = None
+
     def __init__(self, device: str = "auto", budget: int = 3_000_000, flip: bool | str = True,
                  flip_margin: float = 0.05, bucket: int | None = None, rescorer=None, analyzer=None,
-                 flip_auto_cconf: float = 0.92, flip_auto_min: float = 0.72, model_name: str = "rec.onnx"):
+                 flip_auto_cconf: float = 0.92, flip_auto_min: float = 0.72, model_name: str = "rec.onnx",
+                 second: "Recognizer | None" = None, second_gate: float = 0.98, second_margin: float = 0.0,
+                 second_min: float = 0.8, second_lm: float = 0.1):
         self.sess = session(model_name, device)
         self.input = self.sess.get_inputs()[0].name
         self.chars = json.load(open(model_path("rec_charset.json"), encoding="utf-8"))["chars"]
@@ -56,6 +69,11 @@ class Recognizer:
         self.flip_auto_cconf, self.flip_auto_min = flip_auto_cconf, flip_auto_min
         self.rescorer = rescorer   # lm.Rescorer or None; None keeps the plain greedy decode
         self.analyzer = analyzer   # audit.CTCAnalyzer or None
+        # A second recognizer with the same classes, asked about lines this one is unsure of (char_confidence below
+        # `second_gate`) and about every line with a digit: a wrong digit is often read with full confidence, and it
+        # costs the most. `_second_wins` says whose reading of the line is kept.
+        self.second, self.second_gate, self.second_margin = second, second_gate, second_margin
+        self.second_min, self.second_lm = second_min, second_lm
 
     def __call__(self, crops: list[np.ndarray]) -> list[tuple[str, float, float]]:
         """BGR crops -> [(text, confidence, char_confidence)]. With flip=True each crop is also read rotated 180
@@ -65,6 +83,46 @@ class Recognizer:
 
     def recognize_detailed(self, crops: list[np.ndarray], collect_audit: bool = True) -> list[tuple[str, float, float, dict | None, bool]]:
         """BGR crops -> [(text, prod_conf, char_conf, raw_audit_or_None, flipped_180)]."""
+        out = self._read(crops, collect_audit)
+        ask = []
+        if self.second is not None:
+            ask = [i for i, r in enumerate(out) if r[0] and (r[2] < self.second_gate or _DIGIT.search(r[0]))]
+        if not ask:
+            return out
+        turned = [cv2.rotate(crops[i], cv2.ROTATE_180) if out[i][4] else crops[i] for i in ask]
+        for i, b in zip(ask, self.second.recognize_detailed(turned, collect_audit)):
+            a = out[i]
+            # Two readers disagree about a number, and the second is not guessing: have the line checked, whoever wins.
+            doubt = dict(needs_review=True, has_numeric=True) if b[2] >= self.second_min and _numbers(a[0]) != _numbers(b[0]) else {}
+            if not self._second_wins(a, b):
+                if doubt and b[0] and a[3] is not None:
+                    a[3].update(doubt, second_reader_differs={"text": b[0], "conf": round(float(b[2]), 4)})
+                continue
+            if b[3] is not None:   # keep the first recognizer's reading on record
+                b[3]["second_reader"] = {"from": a[0], "to": b[0], "conf": round(float(a[2]), 4)}
+                if doubt:
+                    b[3].update(doubt)
+                    b[3]["second_reader"]["numbers_differ"] = True
+            out[i] = (*b[:4], a[4])
+        return out
+
+    def _second_wins(self, a, b) -> bool:
+        """Is the second recognizer's reading `b` of a line better than the first one's `a`?
+
+        Where both are guessing (handwriting) the surer guess is no better, so `b` must be at least `second_min` sure.
+        The language model has a say, weighted by `second_lm`, because a wrong reading is often no word at all (จากัด
+        for จำกัด). It has none about numbers, their points, commas and signs included: when those differ, the surer
+        reading wins."""
+        if not b[0] or b[0] == a[0] or b[2] < self.second_min:
+            return False
+        lm = self.rescorer.lm if self.rescorer is not None and self.second_lm else None
+        if lm is None or _numbers(a[0]) != _numbers(b[0]):
+            return b[2] > a[2] + self.second_margin
+        score = lambda r: math.log(max(r[1], 1e-300)) + self.second_lm * lm.logp(lm.start, r[0])[0]
+        return score(b) > score(a) + self.second_margin
+
+    def _read(self, crops: list[np.ndarray], collect_audit: bool) -> list[tuple[str, float, float, dict | None, bool]]:
+        """This recognizer's own reading of every crop."""
         if not crops:
             return []
         want_audit = collect_audit and self.analyzer is not None

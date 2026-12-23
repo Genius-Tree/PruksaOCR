@@ -585,7 +585,7 @@ def classify_document_post(
         return _make("multicolumn_doc", "high", ["พบข้อความหลายคอลัมน์ (PP-DocLayoutV4 D²RO)"])
 
     # 6. Rectified mobile card / photo (e.g. driver's license, passport, business card)
-    if page.dewarped or (pre_route is not None and pre_route.preset_key == "mobile_card"):
+    if page.rectified or (pre_route is not None and pre_route.preset_key == "mobile_card"):
         sigs = list(pre_route.signals[:2]) if pre_route else ["Mobile Rectified"]
         return _make("mobile_card", "medium", sigs, use_rcpt=not has_formal_table)
 
