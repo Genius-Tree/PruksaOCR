@@ -26,6 +26,216 @@ def _numbers(text: str) -> list[str]:
     return [re.sub("[–—]", "-", re.sub(r"[\s฿]", "", n)).rstrip(".,") for n in _NUMBER.findall(text)]
 
 
+_PRICE = r"(?<![0-9.,])(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.[0-9]{2}"
+_TAXED = re.compile(_PRICE + r"[VN]$")           # a price with its tax letter, "27.00V" or "42.50N"
+_MAYBE_TAXED = re.compile(_PRICE + r"[04U]$")    # ... or with what a V is misread as: "27.000", "27.004", "27.00U"
+_BAHT = re.compile(_PRICE + "บ$")                # ... which only the shape of the glyph can tell from a price in baht
+
+
+def _tax_letter(p: np.ndarray, chars: list[str], text: str, ends: re.Pattern = _MAYBE_TAXED, trace: float = 0.005) -> int:
+    """How clearly is the last character of a price a tax letter V that was read as a digit or a U?
+
+    Tills print a V right after the price of a taxed item. In their narrow type it looks like a 0, and `27.00V` came
+    out as `27.000`, a number that is not on the paper. The recognizer does see the letter: V and U get a small part of
+    the probability there, while under a true last digit ("1.250") they get none. A blurred line gives them a little
+    everywhere, so the last character must also stand out from the digits before it. A 0 that has lost its top looks
+    like a U, hardly ever like a V: a trace is not enough by itself, the shape of the glyph has to agree (`_last_glyph`).
+
+    p: (T, classes) of one line whose plain decode is `text`. -> 2: clear, 1: a trace, or some other letter ("27.00บ",
+    baht) is at least as likely, 0: none. `ends`: what the line must end in. `trace`: how much V and U must get to
+    count as a trace; lower only where something else speaks for the letter as well."""
+    if not ends.search(text) or "V" not in chars or "U" not in chars:
+        return 0
+    ids = p.argmax(-1)
+    first, last = _last_character(ids)
+    v = p[:, chars.index("V")]
+    letter = v + p[:, chars.index("U")]
+    digits = [chars.index(c) for c in "0123456789" if c in chars]
+    v, seen = v[first:last + 1].max(), letter[first:last + 1].max()
+    if v < trace / 10 or seen < max(trace, 10 * letter[:first][np.isin(ids[:first], digits)].max()):
+        return 0
+    other = p[first:last + 1].max(0)
+    other[[0, chars.index("V"), chars.index("U"), *digits]] = 0
+    return 2 if v >= 0.005 and seen >= max(0.05, other.max()) else 1
+
+
+_FAINT = 0.0015     # of V and U under a last character with the shape of a V: enough to put the V in, with a mark
+_SHAPED = re.compile(_PRICE + r"[04UบH]$")        # line ends whose last glyph is measured
+
+
+def _ink(x: np.ndarray) -> np.ndarray | None:
+    """How much ink is at every pixel, 0 to 1, of a line as the recognizer gets it (3 x 48 x W, -1 to 1). None for a
+    line with less than 10 grey levels of 255 between paper and ink: noise is as strong there."""
+    g = x.mean(0)
+    paper, dark = np.percentile(g, 85), np.percentile(g, 3)
+    return None if paper - dark < 0.08 else np.clip((paper - g) / (paper - dark), 0.0, 1.0)
+
+
+def _last_glyphs(ink: np.ndarray, ids: np.ndarray, n: int = 6) -> list[tuple[int, tuple[int, int, int, int] | None]]:
+    """[(class, (top, bottom, left, right) of its ink or None)] of the last `n` characters of a line.
+
+    The frames of the plain decode say roughly where each character stands (a frame is 4 px wide). The cut between
+    two characters is the lightest column near the middle between them."""
+    found, prev = [], 0
+    for t, c in enumerate(ids):
+        if c and c != prev:
+            found.append([int(c), t, t])
+        elif c:
+            found[-1][2] = t
+        prev = c
+    if len(found) < 3:
+        return []
+    found, W = found[-(n + 1):], ink.shape[1]
+    px = W / len(ids)
+    centre = [(a + b + 1) / 2 * px for _, a, b in found]
+    cols = np.convolve(ink.sum(0), [0.25, 0.5, 0.25], "same")
+    cut = []
+    for a, b in zip(centre, centre[1:]):
+        mid, reach = (a + b) / 2, max(2.0, (b - a) / 3)
+        lo, hi = int(max(0, mid - reach)), int(min(W - 1, mid + reach)) + 1
+        cut.append(lo + int(np.argmin(cols[lo:hi] + 0.02 * np.abs(np.arange(lo, hi) - mid))))
+    cut.append(int(min(W, cut[-1] + 1.3 * float(np.median(np.diff(cut))))))
+    out = []
+    for (c, _, _), l, r in zip(found[1:], cut, cut[1:]):
+        g = ink[:, l:r] > 0.5
+        rows, at = np.flatnonzero(g.any(1)), np.flatnonzero(g.any(0))
+        out.append((c, None if len(rows) < 6 or len(at) < 3 else (int(rows[0]), int(rows[-1]) + 1, l + int(at[0]), l + int(at[-1]) + 1)))
+    return out
+
+
+def _band(ink: np.ndarray, box, y0: int, h: int, lo: float, hi: float) -> tuple[float, float, float]:
+    """Of a glyph between two heights (fractions of the line's digits): how far apart its ink lies left to right
+    (standard deviation in px), its width at half ink, and how much ink there is."""
+    g = ink[y0 + int(round(lo * h)):y0 + int(round(hi * h)), box[2]:box[3]]
+    cols, total = g.sum(0), float(g.sum())
+    if total <= 0:
+        return 0.0, 0.0, 0.0
+    x = np.arange(g.shape[1])
+    mean = (cols * x).sum() / total
+    wide = [np.flatnonzero(r > 0.5) for r in g]
+    return float(np.sqrt((cols * (x - mean) ** 2).sum() / total)), float(np.mean([w[-1] - w[0] + 1 if len(w) else 0 for w in wide])), total
+
+
+def _last_glyph(x: np.ndarray, ids: np.ndarray, chars: list[str]) -> str:
+    """What the picture says about the last character of a price, whatever the recognizer made of it.
+
+    "V": it has the shape of a V, measured against the 0s printed right before it ("27.00V"), which show what a 0 looks
+    like in this type, at this size and blur. A V is open at the top, its strokes stand further apart there than those
+    of the 0, and they run together at the bottom. A 0 that has lost its top is open too, but it keeps the bottom of a
+    0, and what is left of its top is not wider than before. The 4 of a meter or a pump is open and stands on one stroke
+    as well, but on the right one.
+    "0": not a V. Its bottom is as wide as that of the 0s (a 0, a U or a บ, with or without its top), or it stands
+    lower than the digits before it, so its top is lost.
+    "N": between its two stems the paper lies to the right in the upper half and to the left in the lower half: the
+    diagonal of an N. An H has its bar across the middle, with the paper centred above and below.
+    "?": measured, and neither. "": not measured (too faint, too small, no 0 before it).
+
+    The limits: against the 0s before them, the V's of the development receipts measure 0.74 (spread) and 0.65 (width)
+    in the lowest fifth, 0.90 and 0.82 at their 95th percentile, and 1.25 near the top, hardly ever under 1.12. A true
+    0 of the same type measures 1.00 everywhere, 0.90 to 1.16 from its 5th to its 95th percentile. No limit is enough
+    alone (the one for the spread lets 6% of true 0s pass at the bottom and 17% at the top), so a V must pass them all:
+    of 2,050 zeros, U's and บ's, damaged or not, the bottom alone took 66 for a V, the top alone 40, both together none.
+
+    x: the line as the recognizer gets it (3 x 48 x W), ids: its plain decode frame by frame."""
+    ink = _ink(x)
+    glyphs = _last_glyphs(ink, ids) if ink is not None else []
+    if not glyphs:
+        return ""
+    last = glyphs[-1][1]
+    if chars[glyphs[-1][0]] == "H":
+        return "N" if last and _diagonal(ink, last) else ""
+    digits = [b for c, b in glyphs[:-1] if chars[c].isdigit() and b]
+    zeros = [b for c, b in glyphs[:-1] if chars[c] == "0" and b][-2:]      # the nearest two
+    if not digits:
+        return ""
+    if last is None:        # the digits before it show, and it hardly does
+        return "?"
+    y0, y1 = (int(np.median([b[i] for b in zeros or digits])) for i in (0, 1))
+    h = y1 - y0
+    if h < 16:
+        return ""
+    if last[0] - y0 > 0.12 * h:     # shorter than the digits before it: its top is gone, so an open top says nothing
+        return "0"
+    if not zeros:
+        return ""
+    def against(lo, hi):   # the last glyph's (spread, width, ink) in a band, as a share of the zeros'
+        own, ref = _band(ink, last, y0, h, lo, hi), [_band(ink, z, y0, h, lo, hi) for z in zeros]
+        return [a / max(float(np.mean(b)), 1e-3) for a, b in zip(own, zip(*ref))]
+    low, up = against(0.75, 0.95), against(0.08, 0.30)
+    if low[0] >= 0.95 and low[1] >= 0.95:
+        return "0"
+    def lean(box):              # how far to the right of its top band the ink of a glyph's bottom band lies
+        at = []
+        for lo, hi in ((0.08, 0.30), (0.75, 0.95)):
+            cols = ink[y0 + int(round(lo * h)):y0 + int(round(hi * h)), box[2]:box[3]].sum(0)
+            at.append(float((cols * np.arange(len(cols))).sum() / max(cols.sum(), 1e-3)))
+        return at[1] - at[0]
+    w = last[3] - last[2]
+    c0 = last[2] + int(round(0.35 * w))
+    arc = float(ink[y0:y0 + max(2, int(round(0.2 * h))), c0:max(c0 + 1, last[2] + int(round(0.65 * w)))].max(0).mean())
+    v = (low[0] <= 0.93 and low[1] <= 0.88                      # narrower at the bottom than a 0,
+         and up[0] >= 1.08 and up[2] >= 0.55                    # wider at the top, with both strokes there,
+         and arc <= 0.45                                        # nothing across the top,
+         and abs(lean(last) - float(np.mean([lean(z) for z in zeros]))) <= 0.12 * w   # its foot under its middle,
+         and abs(last[0] - y0) <= 0.12 * h                      # as tall as the 0s,
+         and 0.8 <= w / float(np.mean([z[3] - z[2] for z in zeros])) <= 1.25)   # and as wide
+    return "V" if v else "?"
+
+
+def _diagonal(ink: np.ndarray, box: tuple[int, int, int, int]) -> bool:
+    """Does a glyph with two stems have the diagonal of an N between them, and not the bar of an H?
+
+    Row by row between the outer edges: the paper of an N lies right of the middle in the upper rows and left of it in
+    the lower rows, by 3 to 9% of the glyph's width on the receipts, and its ink the other way round (a slope of 0.04
+    to 0.15 from top to bottom). An H gives 0 for all three, 0.02 at most for the two halves at once."""
+    y0, y1, l, r = box
+    h, w = y1 - y0, r - l
+    if h < 16 or w < 6:
+        return False
+    ys, inked, paper = [], [], []
+    for y in range(y0 + int(round(0.12 * h)), y0 + int(round(0.88 * h))):
+        row = ink[y, l:r]
+        at = np.flatnonzero(row > 0.5)
+        if len(at) < 2:
+            continue
+        seg = row[at[0]:at[-1] + 1]
+        x, free = np.arange(len(seg)) - (len(seg) - 1) / 2, 1 - seg
+        ys.append((y - y0) / h)
+        inked.append((seg * x).sum() / seg.sum() / w)
+        paper.append((free * x).sum() / free.sum() / w if free.sum() > 0.5 else 0.0)
+    ys, inked, paper = np.array(ys), np.array(inked), np.array(paper)
+    if len(ys) < 8 or not (ys < 0.4).any() or not (ys > 0.6).any():
+        return False
+    return bool(paper[ys < 0.4].mean() >= 0.02 and paper[ys > 0.6].mean() <= -0.02 and np.polyfit(ys, inked, 1)[0] >= 0.03)
+
+
+def _last_character(ids: np.ndarray) -> tuple[int, int]:
+    """First and last frame of the last character of a line."""
+    last = int(np.flatnonzero(ids)[-1])
+    other = np.flatnonzero(ids[:last] != ids[last])
+    return (int(other[-1]) + 1 if len(other) else 0), last
+
+
+def _seen(p: np.ndarray, c: int) -> float:
+    """The most a class gets under the last character of a line."""
+    first, last = _last_character(p.argmax(-1))
+    return float(p[first:last + 1, c].max())
+
+
+def _with_tax_letter(p: np.ndarray, chars: list[str], letter: str = "V", was: str = "04Uบ") -> np.ndarray:
+    """A copy of a line's class probabilities in which its last character, read as one of `was`, is `letter`."""
+    p = p.copy()
+    ids = p.argmax(-1)
+    first, last = _last_character(ids)
+    before = int(np.flatnonzero(ids[:first])[-1]) + 1
+    v, same = chars.index(letter), [chars.index(c) for c in was if c in chars]
+    p[first:last + 1, v] += p[first:last + 1][:, same].sum(-1)
+    for beside in (slice(before, first), slice(last + 1, None)):    # the digit's tail there is no dropped digit
+        p[beside, 0] += p[beside][:, same].sum(-1)
+    p[before:, same] = 0.0
+    return p
+
+
 def _prep(img: np.ndarray) -> np.ndarray:
     if img.ndim == 2:
         img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
@@ -93,7 +303,8 @@ class Recognizer:
         for i, b in zip(ask, self.second.recognize_detailed(turned, collect_audit)):
             a = out[i]
             # Two readers disagree about a number, and the second is not guessing: have the line checked, whoever wins.
-            doubt = dict(needs_review=True, has_numeric=True) if b[2] >= self.second_min and _numbers(a[0]) != _numbers(b[0]) else {}
+            differ = _numbers(a[0]) != _numbers(b[0]) or self._after_price(a[0], b[0]) == "other"
+            doubt = dict(needs_review=True, has_numeric=True) if b[2] >= self.second_min and differ else {}
             if not self._second_wins(a, b):
                 if doubt and b[0] and a[3] is not None:
                     a[3].update(doubt, second_reader_differs={"text": b[0], "conf": round(float(b[2]), 4)})
@@ -115,11 +326,22 @@ class Recognizer:
         reading wins."""
         if not b[0] or b[0] == a[0] or b[2] < self.second_min:
             return False
+        after = self._after_price(a[0], b[0])
+        if after:
+            return after == "other" and b[2] > a[2] + self.second_margin
         lm = self.rescorer.lm if self.rescorer is not None and self.second_lm else None
         if lm is None or _numbers(a[0]) != _numbers(b[0]):
             return b[2] > a[2] + self.second_margin
         score = lambda r: math.log(max(r[1], 1e-300)) + self.second_lm * lm.logp(lm.start, r[0])[0]
         return score(b) > score(a) + self.second_margin
+
+    @staticmethod
+    def _after_price(a: str, b: str) -> str:
+        """`a` ends in a price with its tax letter: what does `b` make of the letter, if all else is the same?
+        "lost": it is missing or taken for what a V is misread as. "other": it is another letter. "": anything else."""
+        if not _TAXED.search(a) or b[:len(a) - 1] != a[:-1] or len(b) > len(a) or a == b:
+            return ""
+        return "lost" if b[len(a) - 1:] in ("", "0", "4", "U") else "other"
 
     def _read(self, crops: list[np.ndarray], collect_audit: bool) -> list[tuple[str, float, float, dict | None, bool]]:
         """This recognizer's own reading of every crop."""
@@ -194,21 +416,60 @@ class Recognizer:
                         a, b = dec[k], dec[k + pairs]
                         discard.add(k if self._prefer_flipped(a[2], a[4], b[2], b[4]) else k + pairs)
                 for k in part:
-                    t, T, text, pconf, cconf = dec[k]
+                    t, T, *read = dec[k]
                     if k in discard:
-                        out[k] = (text, pconf, cconf, None)
+                        out[k] = (*read, None)
                         continue
-                    greedy = None
-                    if self.rescorer is not None and text:
-                        better = self.rescorer(p[t, :T])
-                        if better and better != text:
-                            greedy, text = text, better
-                    raw_audit = self.analyzer.analyze(p[t, :T], text) if want_audit else None
-                    if raw_audit is not None and greedy is not None:
-                        # the language model overrode the recognizer's first reading: keep that reading on record
-                        raw_audit["lm_rescored"] = {"from": greedy, "to": text, "conf": round(float(cconf), 4)}
-                    out[k] = (text, pconf, cconf, raw_audit)
+                    row = p[t, :T]
+                    level = _tax_letter(row, self.chars, read[0])
+                    shape = _last_glyph(xs[k], ids[t, :T], self.chars) if _SHAPED.search(read[0]) else ""
+                    # A letter goes in without a mark only where the picture and the recognizer both speak for it.
+                    letter, sure = "", False
+                    if shape == "V":
+                        seen = level or _tax_letter(row, self.chars, read[0], _BAHT)
+                        if seen or _tax_letter(row, self.chars, read[0], trace=_FAINT):
+                            # under a 0 a trace is the recognizer's own doubt. A 4 may be an open one, a U has its share
+                            # of "V or U" anyway, a บ does follow prices: there it takes a clear V
+                            letter, sure = "V", seen == 2 or seen == 1 and read[0][-1] == "0"
+                    elif shape == "N":  # the same two limits as for a V: a trace, clear
+                        n = _seen(row, self.chars.index("N"))
+                        letter, sure = "N" if n >= 0.005 else "", n >= 0.05
+                    elif level == 2 and shape != "0":   # the recognizer is clear, the picture does not say
+                        letter = "V"
+                    if letter:
+                        out[k] = self._put_tax_letter(row, read, letter, sure, want_audit)
+                        continue
+                    out[k] = self._settle(row, *read, want_audit)
+                    # a V that the picture speaks against, or a trace of one with nothing to measure: a true 0 without
+                    # its top leaves that too. The number stays, for someone to look at
+                    if out[k][3] is not None and (level == 2 or level == 1 and not shape):
+                        out[k][3].update(needs_review=True, has_numeric=True)
         return out
+
+    def _put_tax_letter(self, p, read, letter, sure, want_audit):
+        """The line with its last character turned into the tax letter, on record in the audit, and up for review
+        unless `sure`."""
+        p = _with_tax_letter(p, self.chars, letter, "H" if letter == "N" else "04Uบ")
+        new = self._decode(p.argmax(-1), p.max(-1))
+        out = self._settle(p, *new, want_audit)
+        if out[3] is not None:
+            out[3]["tax_letter"] = {"from": read[0], "to": new[0], "conf": round(float(read[2]), 4), "sure": bool(sure)}
+            if not sure:
+                out[3].update(needs_review=True, has_numeric=True)
+        return out
+
+    def _settle(self, p, text, pconf, cconf, want_audit):
+        """The line's final text, after the language model, with the audit analysis."""
+        greedy = None
+        if self.rescorer is not None and text:
+            better = self.rescorer(p)
+            if better and better != text:
+                greedy, text = text, better
+        raw_audit = self.analyzer.analyze(p, text) if want_audit else None
+        if raw_audit is not None and greedy is not None:
+            # the language model overrode the recognizer's first reading: keep that reading on record
+            raw_audit["lm_rescored"] = {"from": greedy, "to": text, "conf": round(float(cconf), 4)}
+        return text, pconf, cconf, raw_audit
 
     def _decode(self, ids, probs):
         """-> (text, product_confidence, char_confidence)

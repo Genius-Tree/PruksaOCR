@@ -47,6 +47,7 @@ _KIND_LABELS_TH: dict[str, str] = {
     "dual_disagree": "เอนจินตรวจซ้ำอ่านไม่ตรงกัน",
     "lm_rescored": "โมเดลภาษาเลือกคำอ่านต่างจากตัวอ่านหลัก",
     "stray_mark": "เครื่องหมายหลุดจากบรรทัด",
+    "tax_letter": "ตัวท้ายราคาอ่านใหม่เป็นรหัสภาษี",
     "second_reader": "ใช้คำอ่านของตัวอ่านที่สองแทนตัวอ่านหลัก",
     "second_reader_differs": "ตัวอ่านที่สองอ่านตัวเลขได้ต่างออกไป",
     "vlm_cpu_numeric_mismatch": "ตัวเลข VLM ต่างจาก CPU OCR",
