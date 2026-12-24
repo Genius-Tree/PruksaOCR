@@ -237,3 +237,36 @@ def test_receipt_views_surface_line_less_spans_and_prevent_short_hijack():
     assert "QR CRC-16 ไม่ถูกต้อง" in vlm_html
     # Short flagged line '010' must match its own exact line, NEVER hijack 'TAX#0107542000011'
     assert '<div class="pk-line">TAX#0107542000011</div>' in vlm_html
+
+
+def _line(text: str) -> schema.Line:
+    return schema.Line(text, 0.99, [10, 10, 200, 30], [[10, 10], [200, 10], [200, 30], [10, 30]], 0.99)
+
+
+def test_a_table_element_keeps_its_caption_its_notes_and_a_cell_that_is_not_closed():
+    html = "ตาราง 1\n<table><caption>ราคา</caption><tr><td>น้ำ</td><td>17.00</tr><tr><td>นม</td><td>9.00</td></tr></table>\nหมายเหตุ <script>x()</script>"
+    page = _page([], [schema.Block(0, "table", [0, 0, 1, 1], 1, 0, "", html, [])])
+    out = render_blocks_html(page, build_flag_index(page))
+    places = [out.index(t) for t in ("ตาราง 1", "ราคา", "<table>", "17.00", "9.00", "</table>", "หมายเหตุ")]
+    assert places == sorted(places)
+    assert "script" not in out and "x()" not in out
+
+
+def test_a_number_sign_that_was_printed_stays():
+    page = _page([_line("# 5 ถนนสุขุมวิท")], [schema.Block(0, "text", [0, 0, 1, 1], 1, 0, "# 5 ถนนสุขุมวิท", None, [0])], "\\# 5 ถนนสุขุมวิท")
+    assert "># 5 ถนนสุขุมวิท<" in render_blocks_html(page, build_flag_index(page))
+    page = _page([_line("# หัวข้อ")], [schema.Block(0, "text", [0, 0, 1, 1], 1, 0, "# หัวข้อ", None, [0])], "# หัวข้อ")
+    assert ">หัวข้อ<" in render_blocks_html(page, build_flag_index(page))
+
+
+def test_a_page_without_text_still_shows_its_flags():
+    page = _page([], [], "", [schema.AuditSpan("empty_recognition", "high", [10, 10, 90, 30], "", "box read as empty")])
+    flags = build_flag_index(page)
+    for out in (render_blocks_html(page, flags), render_vlm_receipt_html(page, flags)[0],
+                render_receipt_rows_html(page, flags, sort_rows_fn=_sort_lines_rows_only)[0]):
+        assert "ไม่พบข้อความ" in out and "#1" in out
+
+
+def test_the_markdown_of_a_vision_model_keeps_its_blank_lines():
+    page = _page([], [], "SHOP\n\nTotal 29.00\n\n---\n\nThank you")
+    assert render_vlm_receipt_html(page, build_flag_index(page))[1] == "SHOP\n\nTotal 29.00\n\n---\n\nThank you"

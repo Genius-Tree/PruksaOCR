@@ -10,11 +10,15 @@ import html
 import re
 from html.parser import HTMLParser
 
-_RULE_LINE_RE = re.compile(r"([-=_*~`+])(?:\s*\1)*|[|:\s-]*-[|:\s-]*")       # a line of dashes, or one dash
+_RULE_LINE_RE = re.compile(r"([-=_*~`+])(?:\s*\1)*|(?=[|:\s]*-)[|:\s-]+")       # a line of dashes, or one dash
 _LINE_COMMAND_RE = re.compile(r"#{1,6}(?=\s|$)|[*+](?=\s)|-(?=\s+[฿$€£\d.>#*+~`_=-]|\s.*-$)|>|```|~~~")
-_TAG_OR_LINK_RE = re.compile(r"<(?=[A-Za-z/!?])|&(?=#?\w+;)|\](?=[(:])|\\(?=[!-/:-@\[-`{-~])")
+_TAG_OR_LINK_RE = re.compile(r"<(?=[A-Za-z/!?]|[^\s<>@]+@)|&(?=#?\w+;)|\](?=[(:])|\\(?=[!-/:-@\[-`{-~])")
+_WIDE_ITEM_RE = re.compile(r"^([-*+]|[0-9]{1,9}[.)])(?:\s{2,}|\t)")             # a wide gap after the mark would make it code
 _ITEM_RE = re.compile(r"([0-9]{1,9})([.)])(?=\s|$)")
-_TABLE_RE = re.compile(r"<table\b[^>]*>.*?</table>", re.I | re.S)
+_TABLE_EDGE_RE = re.compile(r"(?<!\\)<(/?)table\b[^>]*>", re.I)          # not one that was printed: that has a backslash
+_FENCE_RE = re.compile(r" {0,3}(?:```|~~~)")
+_PIPE_RULE_RE = re.compile(r"\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*")
+_OWN_LINE_RE = re.compile(r"\s*(?:#{1,6}\s|</?(?:table|thead|tbody|tfoot|tr|td|th|div|p|ul|ol|li|h[1-6]|hr|pre)\b)", re.I)
 _IN_ROW_RE = re.compile(r"<t[rdh]\b", re.I)
 _TABLE_TAG_RE = re.compile(r"(<table\b[^>]*>|</table>|<tr\b[^>]*>|</tr>|<t[dh]\b[^>]*>.*?</t[dh]>)\s*", re.I | re.S)
 _FIGURE_CELL_RE = re.compile(r"[-+(]?[฿$€£]?\s?\d[\d,]*(?:\.\d+)?\s?%?[)A-Za-z]?|[-–—]")
@@ -37,7 +41,8 @@ def _escape_pairs(text: str) -> str:
 
 
 def _lines(text: str) -> list[str]:
-    return [s for s in (l.strip() for l in _TAG_OR_LINK_RE.sub(lambda m: "\\" + m.group(), text).splitlines()) if s]
+    out = (l.strip() for l in _TAG_OR_LINK_RE.sub(lambda m: "\\" + m.group(), text).splitlines())
+    return [_WIDE_ITEM_RE.sub(r"\1 ", l) for l in out if l]
 
 
 def text_block(text: str) -> str:
@@ -52,21 +57,34 @@ def heading_block(text: str) -> str:
 
 
 def hard_breaks(text: str) -> str:
-    """Text that is Markdown already (from a vision-language model): only the breaks between its lines are kept."""
-    out = text.split("\n")
-    for i, (line, below) in enumerate(zip(out, out[1:])):
-        if line.strip() and below.strip() and not re.match(r"\s*(?:[|<#]|```)", line) and not re.match(r"\s*(?:[|<]|```)", below):
-            out[i] = line.rstrip() + "  "
+    """Text that is Markdown already (from a vision-language model): only the breaks between its lines are kept. Code is
+    left alone, and text right below a pipe table is set apart, as it would become a row of it."""
+    lines = text.splitlines()
+    out: list[str] = []
+    code = table = False
+    for i, line in enumerate(lines):
+        below = lines[i + 1] if i + 1 < len(lines) else ""
+        if _FENCE_RE.match(line):
+            code = not code
+        elif not code:
+            if table and line.strip() and "|" not in line:
+                out.append("")
+            table = bool(line.strip()) and "|" in line and (table or "|" in below and bool(_PIPE_RULE_RE.fullmatch(below)))
+            if line.strip() and below.strip() and not table and not line.endswith("\\") and not _OWN_LINE_RE.match(line):
+                line = line.rstrip() + "  "
+        out.append(line)
     return "\n".join(out)
 
 
 def join_blocks(parts: list[str]) -> str:
     """Blocks with a blank line between them. A viewer counts the items of a list by itself from the first one on, so a
-    number that does not follow the one above it is kept from becoming an item."""
+    number that does not follow the one above it is kept from becoming an item. Code and tables have no such items."""
     out: list[str] = []
-    last, blank = None, False
+    last, blank, code, tables = None, False, False, 0
     for line in "\n\n".join(p for p in parts if p).split("\n"):
-        m = _ITEM_RE.match(line)
+        code ^= bool(_FENCE_RE.match(line))
+        m = _ITEM_RE.match(line) if not code and not tables else None
+        tables = max(0, tables + sum(-1 if e.group(1) else 1 for e in _TABLE_EDGE_RE.finditer(line)))
         if m:
             n, mark = m.groups()
             inner = re.match(r"\s+(?:[-*+>#~`_=]|[0-9]{1,9}[.)](?:\s|$))", line[m.end():])          # "8) 1. B" is no list in a list
@@ -81,17 +99,45 @@ def join_blocks(parts: list[str]) -> str:
     return "\n".join(out)
 
 
+def _each_table(md: str, change) -> str:
+    """`md` with every HTML table (with the tables inside it) passed through `change`, and a blank line on either side of
+    it: a viewer takes what follows without one for a part of the table."""
+    out: list[str] = []
+    end = start = depth = 0
+    for e in _TABLE_EDGE_RE.finditer(md):
+        if not e.group(1):
+            start = start if depth else e.start()
+            depth += 1
+        elif depth:
+            depth -= 1
+            if not depth:
+                out += [md[end:start], change(md[start:e.end()])]
+                end = e.end()
+    if not out:
+        return md
+    out.append(md[end:])
+    for i in range(0, len(out), 2):            # the text before, between and after the tables
+        text = out[i]
+        if i and text.strip():
+            text = "\n\n" + re.sub(r"\A(?:[^\S\n]*\n)+", "", text).lstrip(" ")
+        if i + 1 < len(out):
+            text = text.rstrip() + "\n\n" if text.strip() else "\n\n" if i else ""
+        out[i] = text
+    return "".join(out)
+
+
 def table_rows(md: str) -> str:
     """HTML tables with one printed row on one line, for a reader of the raw text as well. No blank line may stand inside
     a table: a viewer would take the rest of it for text."""
-    def rows(m: re.Match) -> str:
-        t = _TABLE_TAG_RE.sub(lambda k: k.group(1).strip() + ("" if _IN_ROW_RE.match(k.group(1)) else "\n"), m.group())
-        return "\n".join(l for l in t.splitlines() if l.strip())
-    return _TABLE_RE.sub(rows, md)
+    def rows(table: str) -> str:
+        t = _TABLE_TAG_RE.sub(lambda k: k.group(1).strip() + ("" if _IN_ROW_RE.match(k.group(1)) else "\n"), table)
+        return "\n".join(l.rstrip() for l in t.splitlines() if l.strip())
+    return _each_table(md, rows)
 
 
 class _Cells(HTMLParser):
-    """Rows of (tag, text) of one table. `plain` is False when cells are merged or a table stands inside another."""
+    """Rows of (tag, text) of one table. `plain` is False where pipes would lose something: merged cells, a table in a
+    table, a caption, a raised figure (10<sup>3</sup> is not 103), a cell that is not closed."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -103,6 +149,7 @@ class _Cells(HTMLParser):
             self._tables += 1
             self.plain &= self._tables == 1
         elif tag == "tr":
+            self.plain &= self._cell is None
             self.rows.append([])
         elif tag in ("td", "th"):
             self.plain &= bool(self.rows) and self._cell is None
@@ -110,20 +157,27 @@ class _Cells(HTMLParser):
             self._cell = tag, ""
         elif tag == "br" and self._cell:
             self._cell = self._cell[0], self._cell[1] + "\n"
+        else:
+            self.plain &= tag in ("thead", "tbody", "tfoot")
 
     def handle_endtag(self, tag):
         if tag in ("td", "th") and self._cell and self.rows:
             self.rows[-1].append(self._cell)
             self._cell = None
+        elif tag in ("tr", "table"):
+            self.plain &= self._cell is None
 
     def handle_data(self, data):
         if self._cell:
             self._cell = self._cell[0], self._cell[1] + data
+        else:
+            self.plain &= not data.strip()
 
 
 def _pipe_cell(text: str) -> str:
-    text = _escape_pairs(_TAG_OR_LINK_RE.sub(lambda m: "\\" + m.group(), text))
-    return "<br>".join(" ".join(l.split()) for l in text.split("\n") if l.strip()).replace("|", "\\|")
+    lines = (" ".join(_TAG_OR_LINK_RE.sub(lambda m: "\\" + m.group(), l).split()) for l in text.split("\n") if l.strip())
+    lines = (l + "\\" if re.search(r"(?<!\\)(?:\\\\)*\\$", l) else l for l in lines)            # a last backslash would escape the <br>
+    return _escape_pairs("<br>".join(lines)).replace("|", "\\|")
 
 
 def pipe_table(rows: list[list[str]], header: bool) -> str:
@@ -144,12 +198,12 @@ def pipe_table(rows: list[list[str]], header: bool) -> str:
 def pipe_tables(md: str) -> str:
     """HTML tables as pipe tables, which read as a table in the raw text too. A table with merged cells stays HTML: pipes
     cannot show it."""
-    def one(m: re.Match) -> str:
+    def one(table: str) -> str:
         p = _Cells()
-        p.feed(m.group())
+        p.feed(table)
         p.close()
         rows = [r for r in p.rows if r]
-        if not p.plain or not rows or len(rows[0]) < 2 and max(map(len, rows)) < 2:
-            return m.group()
+        if not p.plain or max(map(len, rows), default=0) < 2:
+            return table
         return pipe_table([[t for _, t in r] for r in rows], header=any(tag == "th" for tag, _ in rows[0]))
-    return _TABLE_RE.sub(one, md)
+    return _each_table(md, one)

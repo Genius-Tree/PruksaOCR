@@ -190,8 +190,8 @@ def elements_to_markdown(elements: list[dict[str, Any]], keep_header_footer: boo
         txt = (e.get("text") or "").strip()
         if not txt or cat in skip:
             continue
-        if cat == "title" and not txt.startswith("#"):
-            parts.append(f"## {txt}")
+        if cat == "title" and not txt.startswith("#") and "<table" not in txt.lower():
+            parts.append("\n".join(f"## {l.strip()}" for l in txt.splitlines() if l.strip()))
         else:
             parts.append(table_rows(hard_breaks(txt)))
     return "\n\n".join(parts)

@@ -671,6 +671,8 @@ def run_ocr(
                 c_cpu.cfg.audit = False
                 c_cpu.tatr = None
                 c_cpu.page_ori = _BASE_PAGE_ORI if enable_rotate else None
+                c_cpu.rec.sess = _STOCK_REC_SESS
+                c_cpu.rec.rescorer = _BASE_RESCORER if enable_thai_lm else None
                 cpu_ref = c_cpu.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
                 flat_bgr = c_cpu.picture(img_bgr, cpu_ref) if getattr(cpu_ref, "flattened", False) else None
             try:

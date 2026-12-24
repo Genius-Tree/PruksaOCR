@@ -311,6 +311,7 @@ class _TableCellHighlighter(HTMLParser):
         self._cell_tag = "td"
         self._cell_attrs: list[tuple[str, str | None]] = []
         self._cell_chunks: list[str] = []
+        self._tables: list[int] = []        # where in `_out` each open table starts
 
     def _match_cell_flag(self, cell_text: str) -> FlagEntry | None:
         norm = _norm_match(cell_text)
@@ -337,6 +338,8 @@ class _TableCellHighlighter(HTMLParser):
         t = tag.lower()
         if t not in _SAFE_TABLE_TAGS:
             return
+        if t in ("td", "th", "tr"):
+            self._end_cell()                # HTML lets a cell end where the next one starts
         if t in ("td", "th"):
             self._in_cell = True
             self._cell_tag = t
@@ -352,7 +355,13 @@ class _TableCellHighlighter(HTMLParser):
             else:
                 self._out.append("<br>")
             return
+        if t == "table":
+            self._tables.append(len(self._out))
         self._out.append(f"<{t}>")
+
+    def _end_cell(self) -> None:
+        if self._in_cell:
+            self.handle_endtag(self._cell_tag)
 
     def handle_endtag(self, tag: str) -> None:
         t = tag.lower()
@@ -374,11 +383,19 @@ class _TableCellHighlighter(HTMLParser):
             self._in_cell = False
             self._cell_chunks = []
             return
+        if t in ("tr", "table"):
+            self._end_cell()
+        if t == "table" and self._tables:
+            self._tables.pop()
         self._out.append(f"</{t}>")
 
     def handle_data(self, data: str) -> None:
         if self._in_cell:
             self._cell_chunks.append(data)
+        elif data.strip() and not self.cdata_elem:          # a caption or a note; one inside the table is shown above it
+            note = "<br>".join(html.escape(l.strip()) for l in data.splitlines() if l.strip())
+            self._out.insert(self._tables[0] if self._tables else len(self._out), f'<div class="pk-doc-para">{note}</div>')
+            self._tables = [i + 1 for i in self._tables]
 
     def result(self) -> tuple[str, list[FlagEntry]]:
         unmatched = [e for e in self._flags if e.num not in self._used_nums]
@@ -390,6 +407,7 @@ def highlight_html_table(table_html: str, table_flags: list[FlagEntry], tip_ids:
     parser = _TableCellHighlighter(table_flags, tip_ids)
     parser.feed(table_html or "")
     parser.close()
+    parser._end_cell()
     rendered, unmatched = parser.result()
     if not unmatched:
         return f'<div class="pk-tbl-wrap">{rendered}</div>'
@@ -411,7 +429,7 @@ def _receipt_markdown(rows: list, show: Callable[[str], str]) -> str:
             lines.append(r)
             continue
         if lines:
-            parts.append(show("\n".join(lines)))
+            parts.append(show("\n".join(lines).strip("\n")))
             lines = []
         if r:
             parts.append(pipe_table(r, header=False))
@@ -432,6 +450,15 @@ def _rows_of_block(b: schema.Block, lines: list[schema.Line]) -> list[list[int]]
             return [[i] for i in ids]
         rows.append(ids[first:k])
     return rows if k == len(ids) else [[i] for i in ids]
+
+
+def _empty_page(flag_index: FlagIndex) -> str:
+    empty = '<div class="pk-empty-doc">(ไม่พบข้อความในหน้านี้)</div>'
+    if not flag_index.entries:
+        return empty
+    tip_ids = _TipIdGen()
+    notes = [render_highlighted_span(e.messages[0] if e.messages else e.text or "จุดตรวจทาน", e, tip_ids) for e in flag_index.entries]
+    return f'{render_flag_summary_strip(flag_index)}<div class="pk-doc-view">{empty}<div class="pk-tbl-notes">{" ".join(notes)}</div></div>'
 
 
 def _is_receipt_item_cells(cells: list[str], allow_loose_qty: bool = False) -> bool:
@@ -456,13 +483,13 @@ def render_receipt_rows_html(
     Returns `(highlighted_html, clean_raw_markdown)`.
     """
     if not page.lines:
-        return '<div class="pk-empty-doc">(ไม่พบข้อความในหน้านี้)</div>', ""
+        return _empty_page(flag_index), ""
 
     # Track original line indices so every surviving line maps 1:1 into `flag_index.by_line_id`
     orig_id_map = {id(ln): i for i, ln in enumerate(page.lines)}
     lines = filter_lines_fn(page.lines, page.width, page.height) if (filter_lines_fn and page.height > 0) else list(page.lines)
     if not lines:
-        return '<div class="pk-empty-doc">(ไม่พบข้อความในหน้านี้)</div>', ""
+        return _empty_page(flag_index), ""
 
     ldicts = [{"bbox": l.bbox, "text": l.text} for l in lines]
     ordered_idxs = sort_rows_fn(list(range(len(lines))), ldicts)
@@ -562,9 +589,15 @@ def render_receipt_rows_html(
 
 def render_vlm_receipt_html(page: schema.Page, flag_index: FlagIndex) -> tuple[str, str]:
     """Render VLM borderless receipt lines with aligned 3-column tables & inline uncertainty highlights."""
-    lines_txt = [ln.strip() for ln in (page.markdown or "").splitlines() if ln.strip()]
+    lines_txt: list[str] = []
+    after_blank: set[int] = set()           # lines with a blank line above them
+    for ln in (page.markdown or "").splitlines():
+        if ln.strip():
+            lines_txt.append(ln.strip())
+        else:
+            after_blank.add(len(lines_txt))
     if not lines_txt:
-        return '<div class="pk-empty-doc">(ไม่พบข้อความในหน้านี้)</div>', ""
+        return _empty_page(flag_index), ""
 
     # Two-pass sequential matching: exact line matches first, then bounded token/containment matches
     used_nums: set[int] = set()
@@ -644,6 +677,8 @@ def render_vlm_receipt_html(page: schema.Page, flag_index: FlagIndex) -> tuple[s
         else:
             inner = render_highlighted_span(ln, entry, tip_ids) if entry else html.escape(ln)
             html_blocks.append(f'<div class="pk-line">{inner}</div>')
+        if i in after_blank and raw_blocks:
+            raw_blocks.append("")
         raw_blocks.append(ln)
         i += 1
 
@@ -662,11 +697,12 @@ def render_vlm_receipt_html(page: schema.Page, flag_index: FlagIndex) -> tuple[s
 def render_blocks_html(page: schema.Page, flag_index: FlagIndex) -> str:
     """Render structured CPU or VLM `page.blocks` into crisp HTML with exact inline & table-cell highlights."""
     if not page.blocks and not (page.markdown or "").strip():
-        return '<div class="pk-empty-doc">(ไม่พบข้อความในหน้านี้)</div>'
+        return _empty_page(flag_index)
 
     tip_ids = _TipIdGen()
     parts: list[str] = []
     used_nums: set[int] = set()
+    headings = {ln.strip() for ln in (page.markdown or "").splitlines() if ln.startswith("#")}       # "# 5" as printed is none
 
     for b in page.blocks:
         if b.html and "<table" in b.html.lower():
@@ -697,7 +733,7 @@ def render_blocks_html(page: schema.Page, flag_index: FlagIndex) -> str:
                 cells: list[str] = []
                 for lid in row:
                     ln_txt = page.lines[lid].text.strip()
-                    m_hdr = _MD_HEADING_RE.match(ln_txt)
+                    m_hdr = _MD_HEADING_RE.match(ln_txt) if ln_txt in headings else None
                     clean_txt = m_hdr.group(2) if m_hdr else ln_txt
                     entry = flag_index.by_line_id.get(lid)
                     if entry is not None:

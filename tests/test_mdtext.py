@@ -1,6 +1,7 @@
 """What a Markdown viewer shows is what was printed: every line on its own, every character there, tables as tables."""
 import random
 import re
+import time
 
 import pytest
 
@@ -139,3 +140,64 @@ def test_the_items_of_a_receipt_are_a_table_in_markdown():
     assert shown(md)[-2:] == ["รวม 39.00", "*" * 20]
     assert sum(k.type == "table_open" for k in viewer().parse(md)) == 1
     assert "2*3*4" in view
+
+
+T = "<table><tr><th>รายการ</th><th>ราคา</th></tr><tr><td>น้ำ</td><td>17.00</td></tr></table>"
+
+
+@pytest.mark.parametrize("table", [
+    "<table><tr><td>น้ำ</td><td>9</td></tr><tr><td>รวม</td><td>9.00</tr></table>",            # a cell that is not closed
+    "<table><caption>ตาราง 1</caption><tr><td>น้ำ</td><td>9</td></tr></table>",
+    "<table><tr><td>a</td><td>b</td>หลุด</tr></table>",
+    "<table><tr><td>10<sup>3</sup></td><td>x</td></tr></table>",
+    "<table><tr><td><table><tr><td>a</td><td>b</td></tr></table></td><td>c</td></tr></table>",
+])
+def test_a_table_that_pipes_cannot_show_stays_html(table):
+    assert pipe_tables(table) == table
+
+
+def test_text_and_tables_right_below_a_table_stay_out_of_it():
+    md = pipe_tables(f"ร้าน ก\n{T}\nรวม 9.00\nขอบคุณ")
+    assert viewer().render(md).count("<tr>") == 2 and md.endswith("|\n\nรวม 9.00\nขอบคุณ")
+    assert viewer().render(pipe_tables(T + "\n" + T)).count("<table>") == 2
+    shown = viewer().render(elements_to_markdown([{"category": "text", "text": f"ร้าน ก\n{T}\nรวม 9.00\nเงินสด 20.00"}]))
+    assert "<p>รวม 9.00<br />\nเงินสด 20.00</p>" in shown
+    assert viewer().render(hard_breaks("| a | b |\n|---|---|\n| 1 | 2 |\nขอบคุณ")).endswith("</table>\n<p>ขอบคุณ</p>\n")
+
+
+def test_a_table_that_was_printed_as_code_is_text():
+    assert pipe_tables(text_block(T)) == text_block(T)
+
+
+def test_a_blank_line_after_an_inner_table_does_not_end_the_outer_one():
+    md = table_rows("<table><tr><td><table><tr><td>a</td></tr></table></td>\n\n    <td>b</td></tr></table>")
+    assert "\n\n" not in md and "<pre>" not in viewer().render(md)
+
+
+@pytest.mark.parametrize("text, shown", [
+    ("#1 น้ำ 9.00\n#2 ขนม 5.00", "<p>#1 น้ำ 9.00<br />\n#2 ขนม 5.00</p>\n"),
+    ("ผู้ซื้อ\n<u>ก</u>\nข", "<p>ผู้ซื้อ<br />\n<u>ก</u><br />\nข</p>\n"),
+    ("ก\n| ข\nค", "<p>ก<br />\n| ข<br />\nค</p>\n"),
+    ("ก\\\nข", "<p>ก<br />\nข</p>\n"),
+    ("```\na\n5. b\n```", "<pre><code>a\n5. b\n</code></pre>\n"),
+])
+def test_lines_of_a_vision_model(text, shown):
+    assert viewer().render(join_blocks([hard_breaks(text)])) == shown
+
+
+def test_every_line_of_a_title_of_a_vision_model_is_a_heading():
+    assert elements_to_markdown([{"category": "title", "text": "บริษัท ก\nสาขา ข"}]) == "## บริษัท ก\n## สาขา ข"
+
+
+def test_small_things_a_viewer_would_change():
+    assert viewer().render(text_block("สมชาย <081@example.com>")) == "<p>สมชาย &lt;081@example.com&gt;</p>\n"
+    assert "<code>" not in viewer().render(join_blocks([text_block("1.      ก\n2.\t\tข\n-      ค")]))
+    assert "<td>a\\<br>b</td>" in viewer().render(pipe_tables("<table><tr><td>a\\<br>b</td><td>c</td></tr></table>"))
+    assert "5. ค" in join_blocks(["<table>\n<tr><td>1. ก\n5. ค</td></tr>\n</table>"])
+
+
+def test_long_lines_of_dashes_are_quick():
+    start = time.perf_counter()
+    for line in ("-" * 20000 + "a", "- " * 10000 + "a", "|-" * 10000 + "a"):
+        text_block(line)
+    assert time.perf_counter() - start < 1
