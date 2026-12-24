@@ -16,7 +16,8 @@ import cv2
 import numpy as np
 import pyarrow.parquet as pq
 
-from aksonocr_lite.pipeline import Converter, block_markdown, format_html_tables, row_major, sort_block_lines
+from aksonocr_lite.mdtext import join_blocks
+from aksonocr_lite.pipeline import Converter, block_markdown, row_major, sort_block_lines
 
 
 def _revert_rescued_line(line) -> str:
@@ -85,7 +86,7 @@ def main(argv=None) -> int:
             part = block_markdown(b, txt, len(idx), conv.cfg.keep_short_captions)
             if part:
                 parts.append(part)
-        return format_html_tables("\n\n".join(parts))
+        return join_blocks(parts)
 
     for idx, r in enumerate(rows, 1):
         pid = r["id"]
