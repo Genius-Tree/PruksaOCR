@@ -19,7 +19,7 @@ from html.parser import HTMLParser
 from typing import Callable
 
 from . import schema
-from .mdtext import _FIGURE_CELL_RE, hard_breaks, join_blocks, pipe_table, text_block
+from .mdtext import _FIGURE_CELL_RE, CLOSE, OPEN, hard_breaks, join_blocks, pipe_table, plain_text, text_block
 
 _HEADING_LABELS = {"doc_title", "paragraph_title", "title"}
 _SAFE_TABLE_TAGS = {"table", "thead", "tbody", "tfoot", "tr", "th", "td", "br"}
@@ -48,6 +48,7 @@ _KIND_LABELS_TH: dict[str, str] = {
     "dual_disagree": "เอนจินตรวจซ้ำอ่านไม่ตรงกัน",
     "lm_rescored": "โมเดลภาษาเลือกคำอ่านต่างจากตัวอ่านหลัก",
     "stray_mark": "เครื่องหมายหลุดจากบรรทัด",
+    "raised_number": "เลขยก (เลขเชิงอรรถหรือเลขยกกำลัง) แยกจากข้อความข้างหน้า",
     "stamp": "ตราประทับวงกลม ไม่แปลงตัวหนังสือในตรา",
     "tax_letter": "ตัวท้ายราคาอ่านใหม่เป็นรหัสภาษี",
     "read_again": "อ่านซ้ำจากภาพที่ตัดกว้างขึ้นแล้วได้คำอ่านใหม่",
@@ -337,6 +338,8 @@ class _TableCellHighlighter(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         t = tag.lower()
+        if t == "sup" and self._in_cell:
+            self._cell_chunks.append(OPEN)
         if t not in _SAFE_TABLE_TAGS:
             return
         if t in ("td", "th", "tr"):
@@ -366,10 +369,12 @@ class _TableCellHighlighter(HTMLParser):
 
     def handle_endtag(self, tag: str) -> None:
         t = tag.lower()
+        if t == "sup" and self._in_cell:
+            self._cell_chunks.append(CLOSE)
         if t not in _SAFE_TABLE_TAGS or t == "br":
             return
         if t in ("td", "th") and self._in_cell:
-            raw_txt = "".join(self._cell_chunks)
+            raw_txt = plain_text("".join(self._cell_chunks)).replace(OPEN, "").replace(CLOSE, "")     # one without its other half
             matched = self._match_cell_flag(raw_txt)
             attr_s = "".join(f' {k}="{html.escape(v or "", quote=True)}"' for k, v in self._cell_attrs)
             figure = " pk-num" if self._cell_tag == "td" and _FIGURE_CELL_RE.fullmatch(raw_txt.strip()) else ""
