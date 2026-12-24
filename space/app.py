@@ -303,11 +303,7 @@ def _render_status_and_audit_html(
         if "total" in timings
         else sum(timings.values())
     )
-    if hybrid_info:
-        eng_tag = "Hybrid→VLM" if hybrid_info.get("engine_used") == "vlm" else "Hybrid→CPU"
-    else:
-        eng_tag = "VLM" if is_vlm else "CPU"
-    t_parts = [f"Total {total_s:.2f}s {eng_tag}"]
+    t_parts = []
     for key in ("route", "cpu", "mobile", "rotate", "orient", "dewarp", "layout", "det", "ocr", "vlm", "tables", "verify", "audit"):
         if key in timings:
             t_parts.append(f"{key} {timings[key]*1000:.0f}ms")
@@ -320,83 +316,69 @@ def _render_status_and_audit_html(
     if getattr(page, "rectified", page.dewarped):
         t_parts.append("Mobile Rectified")
 
-    timing_line = " • ".join(t_parts)
     n_lines = s.get("total_lines", len(page.lines))
     n_num = s.get("numeric_lines", 0)
     n_flag = s.get("flagged_lines", 0)
-    rev_pct = s.get("review_rate_pct", 0.0)
     n_high = s.get("high_severity_issues", 0)
     n_issues = s.get("total_issues", len(page.audit_issues))
     n_qr = s.get("qr_codes_decoded", len(decoded_qrs))
     n_qr_ok = s.get("qr_codes_crc_verified", 0)
     n_fix = s.get("suggested_fixes", 0)
+    n_mark = n_flag
+    if flag_index is not None:                 # the numbers on the picture, in the text and in the list below
+        n_mark = len(flag_index.entries)
+        n_high = sum(e.severity == "high" for e in flag_index.entries)
 
-    if n_issues == 0 and n_flag == 0:
-        b_cls = "pk-banner pk-ok"
-        b_msg = (
-            f"✓ Zero-Halu Audit ผ่านครบทั้ง {n_lines} บรรทัด"
-            + (f" • Thai QR CRC-16 ยืนยันแล้ว ({n_qr_ok}/{n_qr})" if n_qr else "")
-        )
+    if not s:
+        level, icon, verdict = "off", "–", f"อ่านแล้ว {n_lines} บรรทัด"
+        note = "ปิดการตรวจ Zero-Halu Audit ไว้ จึงยังไม่ได้ตรวจตัวเลขซ้ำ"
+    elif n_issues == 0 and n_flag == 0:
+        level, icon, verdict = "ok", "✓", f"ผ่านการตรวจทั้ง {n_lines} บรรทัด"
+        note = "ไม่พบจุดที่ควรเทียบกับต้นฉบับ"
     else:
-        b_cls = "pk-banner pk-warn" if n_high == 0 else "pk-banner pk-high"
-        b_msg = (
-            f"⚠ Zero-Halu Audit พบ {n_flag}/{n_lines} บรรทัดที่ต้องตรวจทาน ({rev_pct:.1f}%) "
-            f"• ความเสี่ยงสูง {n_high} จุด (ดูรายละเอียดที่แท็บ Audit)"
-        )
+        level, icon = ("high", "◆") if n_high else ("warn", "▲")
+        verdict = f"ควรตรวจ {n_mark} จุด ใน {n_lines} บรรทัด" if n_mark else f"มีข้อสังเกต {n_issues} จุดในหน้านี้"
+        note = f"เสี่ยงสูง {n_high} จุด ดูเหตุผลได้ที่แท็บ Audit" if n_high else "ไม่มีจุดเสี่ยงสูง ดูเหตุผลได้ที่แท็บ Audit"
+    if n_qr:
+        note += f" และยืนยัน Thai QR (CRC-16) แล้ว {n_qr_ok} จาก {n_qr}"
 
-    doc_row_html = ""
-    if doc_cls is not None:
-        sig_txt = " • ".join(doc_cls.signals) if doc_cls.signals else doc_cls.label_en
-        mode_tag = f"โหมด: {doc_cls.resolved_preset}" if doc_cls.resolved_preset else preset_name
-        doc_row_html = (
-            '<div class="pk-doc-row">'
-            f'<span class="pk-doc-pill">🧭 ตรวจพบ: {html.escape(doc_cls.label_th)}</span>'
-            f'<span class="pk-doc-sig">{html.escape(sig_txt)}</span>'
-            f'<span class="pk-doc-mode">{html.escape(mode_tag)}</span>'
-            '</div>'
-        )
-
-    hybrid_row_html = ""
+    engine, hybrid_note = ("VLM" if is_vlm else "CPU"), ""
     if hybrid_info:
         used = hybrid_info.get("engine_used")
         reasons = hybrid_info.get("decision", {}).get("reasons") or []
         if used == "vlm":
-            h_cls = "pk-hyb-pill pk-hyb-vlm"
-            h_lbl = "🚀 Hybrid → ส่งต่อ VLM อัตโนมัติ"
-            h_detail = " • ".join(reasons[:2]) + " • เทียบตัวเลขกับ CPU แล้ว" if reasons else "เทียบตัวเลขกับ CPU แล้ว"
+            engine, hybrid_note = "VLM (ส่งต่ออัตโนมัติ)", " • ".join([*reasons[:2], "เทียบตัวเลขกับ CPU แล้ว"])
         elif used == "cpu_fallback":
-            h_cls = "pk-hyb-pill pk-hyb-fb"
-            h_lbl = "⚡ Hybrid → ใช้ผล CPU (VLM ออฟไลน์)"
-            h_detail = "VLM ไม่พร้อมใช้งานชั่วคราว จึงคืนผลจาก CPU แทนโดยอัตโนมัติ"
+            engine, hybrid_note = "CPU (VLM ออฟไลน์)", "VLM ไม่พร้อมใช้งานชั่วคราว จึงใช้ผลจาก CPU แทน"
         else:
-            h_cls = "pk-hyb-pill pk-hyb-cpu"
-            h_lbl = "⚡ Hybrid → จบที่ CPU"
-            h_detail = "Zero-Halu Audit ผ่านเกณฑ์ความเสี่ยงต่ำ (ประหยัด GPU)"
-        hybrid_row_html = (
-            '<div class="pk-doc-row">'
-            f'<span class="{h_cls}">{html.escape(h_lbl)}</span>'
-            f'<span class="pk-doc-sig">{html.escape(h_detail)}</span>'
-            '</div>'
-        )
+            engine, hybrid_note = "CPU", "ความเสี่ยงต่ำ จึงไม่ต้องส่งต่อ VLM"
 
+    facts = [("อ่านด้วย", engine), ("ใช้เวลา", f"{total_s:.2f} วินาที")]
+    more = [("ไฟล์", f"{source_name} ({page.width}×{page.height} พิกเซล)"), ("ขั้นตอน", " • ".join(t_parts))]
+    if doc_cls is not None:
+        facts.insert(0, ("เอกสาร", doc_cls.label_th))
+        more.insert(0, ("จำแนกจาก", " • ".join(doc_cls.signals) if doc_cls.signals else doc_cls.label_en))
+        more.insert(1, ("โหมด", doc_cls.resolved_preset or preset_name))
+    if hybrid_note:
+        more.insert(-1, ("Hybrid", hybrid_note))
+    pairs = lambda rows: "".join(f"<div><dt>{html.escape(k)}</dt><dd>{html.escape(v)}</dd></div>" for k, v in rows if v)
     banner_html = f"""
-    <div class="pk-result-card">
-      <div class="pk-meta-row">
-        <span><strong>{html.escape(source_name)}</strong> <span class="pk-mono">({page.width}×{page.height}px)</span></span>
-        <span class="pk-mono">{html.escape(timing_line)}</span>
+    <section class="pk-result" aria-label="สรุปผลการอ่าน">
+      <div class="pk-verdict {level}">
+        <span class="pk-verdict-icon" aria-hidden="true">{icon}</span>
+        <div><strong>{html.escape(verdict)}</strong><p>{html.escape(note)}</p></div>
       </div>
-      {doc_row_html}
-      {hybrid_row_html}
-    </div>
-    <div class="{b_cls}">{html.escape(b_msg)}</div>
+      <dl class="pk-facts">{pairs(facts)}</dl>
+      <details class="pk-more"><summary>รายละเอียดการอ่าน</summary><dl>{pairs(more)}</dl></details>
+    </section>
     """
 
     # Full Audit tab HTML
     kpis = [
         ("บรรทัดทั้งหมด", str(n_lines), ""),
         ("บรรทัดตัวเลข", str(n_num), ""),
-        ("ต้องตรวจทาน", f"{n_flag} ({rev_pct:.1f}%)", "ok" if n_flag == 0 else "warn"),
-        ("ความเสี่ยงสูง", str(n_high), "ok" if n_high == 0 else "high"),
+        ("จุดที่ควรตรวจ", str(n_mark), "ok" if n_mark == 0 else "warn"),
+        ("ในนั้นเสี่ยงสูง", str(n_high), "ok" if n_high == 0 else "high"),
     ]
     if n_qr > 0:
         kpis.append(("Thai QR CRC16", f"{n_qr_ok}/{n_qr} ✓", "ok" if n_qr_ok == n_qr else "high"))
@@ -754,428 +736,281 @@ def run_ocr(
 
 
 EMPTY_BANNER_HTML = """
-<div class="pk-empty-state">
-  <span class="pk-empty-dot" aria-hidden="true">✦</span>
-  <span>วางรูปภาพหรือไฟล์ PDF ด้านซ้าย แล้วกด <strong>อ่านเอกสาร</strong> — ระบบจะแยกประเภทเอกสารและตรวจตัวเลข 5 ชั้นให้อัตโนมัติ</span>
-</div>
+<section class="pk-empty-state">
+  <div class="pk-slip" aria-hidden="true">
+    <p><span class="ok">รวมเป็นเงิน</span><span class="ok">18,200.50</span></p>
+    <p><span class="ok">ภาษีมูลค่าเพิ่ม 7%</span><span class="warn">1,274.04<b>#1</b></span></p>
+    <p><span class="ok">รวมทั้งสิ้น</span><span class="ok">19,474.54</span></p>
+  </div>
+  <div class="pk-empty-text">
+    <h2>วางเอกสาร<br>แล้วดูว่าตรงไหนควรตรวจ</h2>
+    <p>ระบบแยกประเภทเอกสาร อ่านข้อความกับตาราง และตรวจตัวเลขซ้ำ 5 ชั้น จุดที่ไม่มั่นใจจะมีหมายเลขเดียวกันทั้งบนภาพและในข้อความ</p>
+  </div>
+</section>
 """
 
-EMPTY_DOC_HTML = """
-<div class="pk-empty-audit">
-  ผลลัพธ์ข้อความและตารางจะแสดงที่นี่ พร้อมไฮไลต์สีส้ม/แดงตรงจุดที่ควรตรวจทาน
-</div>
-"""
+EMPTY_DOC_HTML = '<div class="pk-empty-audit">ยังไม่มีข้อความ เลือกเอกสารแล้วกด “อ่านเอกสาร”</div>'
 
-EMPTY_AUDIT_HTML = """
-<div class="pk-empty-audit">
-  ยังไม่มีผลตรวจ — อัปโหลดเอกสารหรือเลือกตัวอย่างด้านซ้ายเพื่อดูรายงาน Zero-Halu Audit
-</div>
-"""
+EMPTY_AUDIT_HTML = '<div class="pk-empty-audit">ยังไม่มีผลตรวจ เลือกเอกสารแล้วกด “อ่านเอกสาร”</div>'
 
 OVERLAY_LEGEND_HTML = """
 <div class="pk-legend" role="note" aria-label="คำอธิบายสีกรอบพิกัด">
-  <span><i class="pk-dot ok" aria-hidden="true">●</i> มั่นใจสูง</span>
-  <span><i class="pk-dot warn" aria-hidden="true">▲</i> ควรตรวจทาน</span>
-  <span><i class="pk-dot high" aria-hidden="true">◆</i> เสี่ยงสูง</span>
-  <span><i class="pk-dot qr" aria-hidden="true">■</i> Thai QR (CRC-16)</span>
+  <span><i class="pk-dot ok" aria-hidden="true">●</i>มั่นใจสูง</span>
+  <span><i class="pk-dot warn" aria-hidden="true">▲</i>ควรตรวจ</span>
+  <span><i class="pk-dot high" aria-hidden="true">◆</i>เสี่ยงสูง</span>
+  <span><i class="pk-dot qr" aria-hidden="true">■</i>Thai QR</span>
 </div>
 """
 
+# Outside the stylesheet, as Gradio limits that one to what stands inside its own frame.
+# The site opens light whatever the computer is set to; "Settings" at the foot of the page still offers dark.
+HEAD_HTML = """
+<style>
+  .gradio-container { max-width: 1440px !important; padding: 0 !important; overflow: clip !important; }
+  .gradio-container .main.app { padding: 4px clamp(12px, 3vw, 32px) 24px !important; }
+  .gradio-container .html-container { padding: 0 !important; }
+  /* Gradio's own colours for code are about 2:1 on white; darkened they are all above 4.5:1 */
+  body:not(.dark) .gradio-container .cm-content { filter: brightness(0.6); }
+  .gradio-container :is(a, button, summary, input, [tabindex]):focus-visible { outline: 3px solid var(--pk-leaf); outline-offset: 2px; }
+</style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@400;600&display=swap">
+<script>
+(() => {
+  const url = new URL(window.location.href);
+  if (url.searchParams.has("__theme")) return;          // chosen under "Settings" at the foot of the page
+  url.searchParams.set("__theme", "light");
+  // Gradio has gone by the computer's setting before this runs: on a dark one it must start over to be light throughout
+  if (window.matchMedia("(prefers-color-scheme: dark)").matches) window.location.replace(url);
+  else window.history.replaceState(window.history.state, "", url);
+})();
+</script>
+"""
+
 CUSTOM_CSS = """
-:root { color-scheme: light dark; accent-color: #059669; }
-.gradio-container { max-width: 1360px !important; padding-top: 14px !important; }
-
-/* Compact, calm product header */
-.pk-header {
-  display: flex; align-items: center; justify-content: space-between;
-  flex-wrap: wrap; gap: 12px;
-  padding: 12px 16px; margin-bottom: 14px;
-  border-radius: 12px;
-  background: var(--block-background-fill);
-  border: 1px solid var(--border-color-primary);
+:root {
+  --pk-paper: #ffffff; --pk-pane: #eef5f0; --pk-desk: #e3ece6;
+  --pk-ink: #12241b; --pk-soft: #4b5f54; --pk-line: #d5e0d9; --pk-edge: #768b80;
+  --pk-leaf: #0a6b47; --pk-leaf-deep: #07513a; --pk-on-leaf: #ffffff; --pk-sprout: #dcf3e4;
+  --pk-warn: #8a5200; --pk-warn-line: #c97f00; --pk-warn-fill: #fff0c7;
+  --pk-high: #a3201a; --pk-high-line: #d93a2b; --pk-high-fill: #ffe3df;
+  --pk-qr: #0e7490; --pk-low: #56665d;
+  --pk-read: "IBM Plex Sans Thai Looped", "Noto Sans Thai Looped", "Thonburi", "Leelawadee UI", sans-serif;
+  color-scheme: light; accent-color: var(--pk-leaf);
 }
-.pk-brand { display: flex; align-items: center; gap: 11px; }
-.pk-logo {
-  width: 36px; height: 36px; border-radius: 10px;
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: 1.15rem;
-  background: rgba(16, 185, 129, 0.14);
-  border: 1px solid rgba(16, 185, 129, 0.32);
-}
-.pk-title {
-  font-size: 1.12rem; font-weight: 700; letter-spacing: -0.015em;
-  line-height: 1.2; color: var(--body-text-color);
-}
-.pk-tagline { font-size: 0.8rem; color: var(--body-text-color-subdued); margin-top: 2px; }
-.pk-header-meta { display: flex; flex-wrap: wrap; gap: 6px; }
-.pk-chip {
-  padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 500;
-  color: var(--body-text-color-subdued);
-  background: var(--background-fill-secondary);
-  border: 1px solid var(--border-color-primary);
+.dark {
+  --pk-paper: #101a15; --pk-pane: #17241d; --pk-desk: #0b130f;
+  --pk-ink: #e6f0ea; --pk-soft: #a3b5ab; --pk-line: #2b3b32; --pk-edge: #6d8277;
+  --pk-leaf: #3fbf87; --pk-leaf-deep: #7fdcb2; --pk-on-leaf: #06281a; --pk-sprout: #163a2a;
+  --pk-warn: #ffd37a; --pk-warn-fill: #3f2f0c; --pk-high: #ffb3aa; --pk-high-fill: #47201c; --pk-qr: #67d3ea; --pk-low: #a3b5ab;
+  color-scheme: dark;
 }
 
-/* Primary CTA hierarchy */
-.pk-run-btn button {
-  font-weight: 600 !important;
-  font-size: 0.96rem !important;
-  letter-spacing: 0.01em;
-  min-height: 46px !important;
-  box-shadow: 0 2px 10px rgba(4, 120, 87, 0.25) !important;
-}
-.pk-run-btn button:hover {
-  box-shadow: 0 4px 14px rgba(4, 120, 87, 0.35) !important;
-}
+/* Head of the page */
+.pk-header { display: flex; align-items: center; gap: 12px; padding: 18px 0 14px; }
+.pk-logo { width: 42px; height: 42px; flex: none; }
+.pk-logo .page { fill: var(--pk-leaf); }
+.pk-logo .leaf { fill: #c9f0b4; stroke: var(--pk-leaf); stroke-width: 1.6; stroke-linecap: round; }
+.pk-title { margin: 0; font-size: 1.32rem; font-weight: 700; line-height: 1.2; color: var(--pk-ink); }
+.pk-tagline { margin: 2px 0 0; font-size: 0.9rem; color: var(--pk-soft); }
+.pk-links { margin-left: auto; display: flex; gap: 20px; font-size: 0.9rem; }
+.pk-links a, .pk-footer a { padding: 0; color: var(--pk-leaf); font-weight: 600; text-decoration: none; }
+.pk-links a:hover, .pk-footer a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
-/* Clean segmented 1-row engine selector */
-.pk-engine-radio { background: transparent !important; border: none !important; padding: 0 !important; }
+/* Left: what to read. It stays in view beside a long result */
+.pk-side { background: var(--pk-pane); border-radius: 20px; padding: 16px !important; gap: 14px !important; }
+.pk-side .block { border-radius: 12px; }
+@media (min-width: 900px) { .pk-side { align-self: flex-start; } }
+@media (min-width: 900px) and (min-height: 800px) {          /* not with the settings open: they would reach below the window */
+  .pk-side:not(:has(.pk-adv [data-testid="accordion-content"]:not([style*="none"]))) { position: sticky; top: 16px; }
+}
+.pk-run-btn { min-height: 52px !important; font-size: 1.05rem !important; font-weight: 600 !important; }
+.pk-engine-radio { background: transparent !important; border: 0 !important; padding: 0 !important; }
 .pk-engine-radio .wrap {
-  display: grid !important;
-  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)) !important;
-  gap: 6px !important;
+  display: grid !important; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)) !important; gap: 4px !important;
+  padding: 4px; border-radius: 12px; background: var(--pk-desk);
 }
-.pk-engine-radio label { justify-content: center; text-align: center; white-space: nowrap; padding-left: 8px !important; padding-right: 8px !important; }
-.pk-auto-hint {
-  font-size: 0.76rem; color: var(--body-text-color-subdued);
-  margin: -4px 2px 2px 2px; line-height: 1.4;
-}
-
-/* Quick sample chips */
-.pk-section-label {
-  font-size: 0.78rem; font-weight: 600; color: var(--body-text-color-subdued);
-  margin: 6px 0 -4px 2px;
-}
-.pk-sample-row { gap: 6px !important; }
+.pk-engine-radio label { justify-content: center; white-space: nowrap; border-radius: 9px !important; }
+.pk-engine-radio label span { margin: 0 !important; }
+.pk-engine-radio label input { position: absolute; opacity: 0; pointer-events: none; }
+.pk-engine-radio label:has(input:focus-visible) { outline: 3px solid var(--pk-leaf); outline-offset: 2px; }
+.pk-auto-hint { font-size: 0.84rem; line-height: 1.55; color: var(--pk-soft); margin: -4px 2px 0; }
+.pk-section-label { font-size: 0.9rem; font-weight: 600; color: var(--pk-ink); margin: 4px 2px -6px; }
+.pk-sample-row { gap: 10px !important; flex-wrap: nowrap !important; }
 .pk-sample-row button {
-  font-size: 0.8rem !important; font-weight: 500 !important;
-  padding: 6px 10px !important; min-height: 34px !important;
+  flex-direction: column; gap: 8px !important; min-width: 0 !important; padding: 8px 8px 10px !important;
+  font-size: 0.86rem !important; font-weight: 600 !important; white-space: nowrap;
 }
+.pk-sample-row button img { width: 100% !important; height: 74px !important; margin: 0 !important; object-fit: cover; object-position: top; border-radius: 4px; border: 1px solid var(--pk-line); }
+.pk-adv { overflow: visible !important; background: transparent !important; border: 0 !important; border-top: 1px solid var(--pk-line) !important; border-radius: 0 !important; padding: 0 !important; }
+.pk-adv > button.label-wrap { padding: 12px 2px 4px !important; font-size: 0.92rem !important; font-weight: 600 !important; color: var(--pk-ink) !important; }
 
-/* Collapsed advanced settings */
-.pk-adv {
-  margin-top: 6px !important;
-  border-radius: 10px !important;
-  border: 1px solid var(--border-color-primary) !important;
-  background: var(--block-background-fill) !important;
-}
-.pk-adv > button.label-wrap {
-  padding: 10px 14px !important;
-  font-size: 0.84rem !important;
-  font-weight: 600 !important;
-  color: var(--body-text-color-subdued) !important;
-}
+/* Before the first page: a slip of paper with the marks the reader puts on it */
+.pk-main:has(.pk-empty-state) > .tabs { display: none; }
+.pk-empty-state { display: grid; grid-template-columns: minmax(300px, 1.1fr) 1fr; gap: 40px; align-items: center; min-height: min(560px, 70vh); padding: 32px; border-radius: 20px; background: var(--pk-desk); }
+.pk-slip { padding: 34px 30px 38px; background: #ffffff; color: #12241b; border-radius: 3px; box-shadow: 0 1px 1px rgb(18 36 27 / 0.12), 0 18px 36px -14px rgb(18 36 27 / 0.32); rotate: -1.6deg; font-family: var(--pk-read); font-size: 1.08rem; }
+.pk-empty-state .pk-slip :is(p, span) { color: #12241b; }
+.pk-slip p { display: flex; justify-content: space-between; gap: 18px; margin: 0; padding: 9px 0; }
+.pk-slip p + p { border-top: 1px dotted #a9b8af; }
+.pk-slip span { position: relative; white-space: nowrap; padding: 1px 7px; border-radius: 3px; font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1.5px #23a06d; background: rgb(35 160 109 / 0.08); }
+.pk-slip .warn { box-shadow: inset 0 0 0 2px #c97f00; background: #fff0c7; }
+.pk-slip b { position: absolute; right: -12px; top: -15px; padding: 0 7px; border-radius: 999px; background: #c97f00; color: #241600; font-size: 0.78rem; line-height: 1.6; }
+.pk-empty-text h2 { margin: 0 0 12px; font-size: clamp(1.45rem, 2.1vw, 2rem); font-weight: 700; line-height: 1.35; text-wrap: balance; color: var(--pk-ink); }
+.pk-empty-text p { margin: 0; max-width: 44ch; line-height: 1.75; color: var(--pk-soft); }
+.pk-empty-audit, .pk-empty-doc { padding: 32px 16px; text-align: center; color: var(--pk-soft); }
 
-/* Empty & status states */
-.pk-empty-state {
-  display: flex; align-items: center; gap: 10px;
-  padding: 11px 14px; border-radius: 10px; font-size: 0.84rem;
-  color: var(--body-text-color-subdued);
-  background: var(--block-background-fill);
-  border: 1px dashed var(--border-color-primary);
-  margin-bottom: 10px;
-}
-.pk-empty-dot { color: #10b981; font-size: 0.95rem; }
-.pk-empty-audit {
-  padding: 28px 16px; text-align: center; font-size: 0.86rem;
-  color: var(--body-text-color-subdued);
-}
+/* What came out: the verdict first */
+.pk-result { display: grid; grid-template-columns: auto 1fr; gap: 14px 32px; align-items: center; padding: 4px 0 8px; }
+.pk-verdict { display: flex; align-items: center; gap: 14px; }
+.pk-verdict strong { display: block; font-size: 1.32rem; font-weight: 700; line-height: 1.3; color: var(--pk-ink); }
+.pk-verdict p { margin: 2px 0 0; font-size: 0.9rem; color: var(--pk-soft); }
+.pk-verdict-icon { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; font-size: 1.25rem; font-weight: 700; background: var(--pk-pane); color: var(--pk-soft); }
+.pk-verdict.ok .pk-verdict-icon { background: var(--pk-sprout); color: var(--pk-leaf); }
+.pk-verdict.warn .pk-verdict-icon { background: var(--pk-warn-fill); color: var(--pk-warn); }
+.pk-verdict.high .pk-verdict-icon { background: var(--pk-high-fill); color: var(--pk-high); }
+.pk-facts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 26px; margin: 0; }
+.pk-facts dt, .pk-more dt { font-size: 0.8rem; color: var(--pk-soft); }
+.pk-facts dd { margin: 0; font-size: 0.94rem; font-weight: 600; color: var(--pk-ink); overflow-wrap: anywhere; }
+.pk-more { grid-column: 1 / -1; font-size: 0.88rem; }
+.pk-more summary { width: fit-content; cursor: pointer; color: var(--pk-leaf); font-weight: 600; }
+.pk-more dl { display: grid; gap: 8px; margin: 10px 0 2px; padding: 14px 16px; border-radius: 12px; background: var(--pk-pane); }
+.pk-more dl > div { display: grid; grid-template-columns: 90px 1fr; gap: 12px; }
+.pk-more dd { margin: 0; color: var(--pk-ink); }
 
-/* Compact overlay legend */
-.pk-legend {
-  display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
-  padding: 8px 4px 2px 4px; font-size: 0.78rem; color: var(--body-text-color-subdued);
-}
-.pk-dot { font-style: normal; margin-right: 4px; font-size: 0.8rem; }
-.pk-dot.ok { color: #10b981; }
-.pk-dot.warn { color: #f59e0b; }
-.pk-dot.high { color: #ef4444; }
-.pk-dot.qr { color: #06b6d4; }
+/* Tabs */
+.pk-main .tabs button[role="tab"], .pk-side .tabs button[role="tab"] { font-size: 0.96rem; font-weight: 600; color: var(--pk-soft); }
+.pk-main .tabs button[role="tab"][aria-selected="true"], .pk-side .tabs button[role="tab"][aria-selected="true"] { color: var(--pk-leaf-deep) !important; }
+.pk-page, .pk-page .image-container, .pk-page .image-frame { background: var(--pk-desk) !important; }
+.pk-page { border: 0 !important; }
+.pk-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 8px 2px 0; font-size: 0.86rem; color: var(--pk-soft); }
+.pk-dot { font-style: normal; margin-right: 6px; }
+.pk-dot.ok { color: #15915f; } .pk-dot.warn { color: #c47a00; } .pk-dot.high { color: var(--pk-high-line); } .pk-dot.qr { color: var(--pk-qr); }
 
-/* Unified result metadata & classification card */
-.pk-result-card {
-  padding: 9px 12px; border-radius: 9px;
-  background: var(--block-background-fill);
-  border: 1px solid var(--border-color-primary); margin-bottom: 8px;
-  display: flex; flex-direction: column; gap: 7px;
-}
-.pk-meta-row {
-  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
-  font-size: 0.8rem;
-}
-.pk-doc-row {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-  padding-top: 7px; border-top: 1px solid var(--border-color-primary);
-  font-size: 0.8rem;
-}
-.pk-doc-pill {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 0.78rem;
-  background: #e0f2fe; color: #075985; border: 1px solid #bae6fd;
-}
-.dark .pk-doc-pill { background: rgba(14, 165, 233, 0.16); color: #bae6fd; border-color: rgba(56, 189, 248, 0.35); }
-.pk-hyb-pill {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 0.78rem;
-  border: 1px solid transparent;
-}
-.pk-hyb-cpu { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
-.pk-hyb-vlm { background: #f3e8ff; color: #6b21a8; border-color: #d8b4fe; }
-.pk-hyb-fb { background: #fffbeb; color: #92400e; border-color: #fcd34d; }
-.dark .pk-hyb-cpu { background: rgba(16, 185, 129, 0.16); color: #a7f3d0; border-color: rgba(16, 185, 129, 0.38); }
-.dark .pk-hyb-vlm { background: rgba(168, 85, 247, 0.18); color: #e9d5ff; border-color: rgba(192, 132, 252, 0.42); }
-.dark .pk-hyb-fb { background: rgba(245, 158, 11, 0.16); color: #fde68a; border-color: rgba(245, 158, 11, 0.38); }
-.pk-doc-sig { color: var(--body-text-color-subdued); font-size: 0.78rem; }
-.pk-doc-mode { margin-left: auto; color: var(--body-text-color-subdued); font-size: 0.75rem; opacity: 0.85; }
-.pk-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem; color: var(--body-text-color-subdued); }
-
-.pk-banner {
-  padding: 9px 14px; border-radius: 9px; font-weight: 600; font-size: 0.85rem; margin-bottom: 10px;
-}
-.pk-banner.pk-ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
-.pk-banner.pk-warn { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; }
-.pk-banner.pk-high { background: #fef2f2; color: #991b1b; border: 1px solid #fca5a5; }
-.dark .pk-banner.pk-ok { background: rgba(16, 185, 129, 0.14); color: #a7f3d0; border-color: rgba(16, 185, 129, 0.35); }
-.dark .pk-banner.pk-warn { background: rgba(245, 158, 11, 0.14); color: #fde68a; border-color: rgba(245, 158, 11, 0.35); }
-.dark .pk-banner.pk-high { background: rgba(239, 68, 68, 0.15); color: #fecaca; border-color: rgba(239, 68, 68, 0.38); }
-
-/* Audit cards & KPIs */
-.pk-kpi-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 14px;
-}
-.pk-kpi {
-  padding: 10px 12px; border-radius: 9px; background: var(--background-fill-secondary);
-  border: 1px solid var(--border-color-primary);
-}
-.pk-kpi-v { font-family: ui-monospace, monospace; font-size: 1.15rem; font-weight: 700; }
-.pk-kpi-v.ok { color: #10b981; }
-.pk-kpi-v.warn { color: #f59e0b; }
-.pk-kpi-v.high { color: #ef4444; }
-.pk-kpi-l { font-size: 0.76rem; color: var(--body-text-color-subdued); margin-top: 2px; }
-.pk-sub { margin: 12px 0 8px; font-size: 0.88rem; font-weight: 600; }
-.pk-stack { display: flex; flex-direction: column; gap: 8px; }
-.pk-card {
-  padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border-color-primary);
-  border-left: 3px solid #64748b; background: var(--block-background-fill);
-}
-.pk-card.high { border-left-color: #ef4444; }
-.pk-card.medium { border-left-color: #f59e0b; }
-.pk-card.low { border-left-color: #94a3b8; }
-.pk-card.ok { border-left-color: #10b981; }
-.pk-card.qr { border-left-color: #06b6d4; }
-.pk-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
-.pk-badge {
-  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700;
-  font-family: ui-monospace, monospace;
-}
-.pk-badge.high { background: #fee2e2; color: #b91c1c; }
-.pk-badge.medium { background: #fef3c7; color: #b45309; }
-.pk-badge.low { background: #f1f5f9; color: #475569; }
-.pk-badge.ok { background: #d1fae5; color: #065f46; }
-.dark .pk-badge.high { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
-.dark .pk-badge.medium { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
-.dark .pk-badge.low { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
-.dark .pk-badge.ok { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
-.pk-card-msg { font-size: 0.86rem; }
-.pk-card-sub { font-size: 0.78rem; color: var(--body-text-color-subdued); margin-top: 3px; }
-.pk-fix {
-  display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 6px;
-  background: rgba(16, 185, 129, 0.14); color: #059669; font-size: 0.8rem; font-weight: 600;
-}
-.dark .pk-fix { color: #6ee7b7; }
+/* The text as read. Looped letters: a reader has to tell ค from ด and ถ from ก */
 .pk-md-box { padding: 4px 2px; }
-.pk-md-box table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 0.9rem; }
-.pk-md-box th, .pk-md-box td { border: 1px solid var(--border-color-primary); padding: 7px 11px; vertical-align: top; }
-.pk-md-box th { background: var(--background-fill-secondary); font-weight: 600; }
-.pk-md-box td.pk-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pk-gap { padding-right: 0.9em; }
-.pk-md-box td .pk-hl-tag, .pk-md-box th .pk-hl-tag { white-space: nowrap; }
-.pk-tbl-wrap { overflow-x: auto; margin: 10px 0; }
-.pk-tbl-notes { margin-top: 6px; font-size: 0.84rem; display: flex; flex-wrap: wrap; gap: 6px; }
-.pk-doc-view { font-size: 0.94rem; line-height: 1.75; color: var(--body-text-color); padding: 6px 4px; }
-.pk-doc-h { margin: 12px 0 6px; font-weight: 700; line-height: 1.35; }
-.pk-doc-para { margin: 0 0 10px; }
-.pk-doc-meta { font-size: 0.84rem; color: var(--body-text-color-subdued); margin: 4px 0; }
+.pk-doc-view { font-family: var(--pk-read); font-size: 1rem; line-height: 1.85; color: var(--pk-ink); padding: 10px 4px; }
+.pk-doc-view > :not(.pk-tbl-wrap) { max-width: 78ch; }
+.pk-doc-h { margin: 18px 0 6px; font-weight: 600; line-height: 1.5; color: var(--pk-ink); }
+.pk-doc-para { margin: 0 0 12px; }
+.pk-doc-meta { margin: 4px 0; font-size: 0.9rem; color: var(--pk-soft); }
 .pk-line { margin: 2px 0; }
-.pk-empty-doc { padding: 24px 12px; text-align: center; color: var(--body-text-color-subdued); font-size: 0.86rem; }
-.pk-card-quote { font-size: 0.82rem; margin: 3px 0 4px; color: var(--body-text-color-subdued); }
+.pk-gap { padding-right: 0.9em; }
+.pk-tbl-wrap { overflow-x: auto; margin: 16px 0; }
+.pk-md-box table { width: 100%; margin: 0; border-collapse: collapse; font-size: 0.96rem; line-height: 1.6; }
+.pk-md-box th, .pk-md-box td { padding: 10px 14px; border: 1px solid var(--pk-line); vertical-align: top; }
+.pk-md-box th { background: var(--pk-pane); color: var(--pk-ink); font-weight: 600; text-align: center; vertical-align: middle; }
+.pk-md-box tr:hover > td { background: color-mix(in oklab, var(--pk-pane) 55%, var(--pk-paper)); }
+.pk-md-box td.pk-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pk-md-box td.pk-td-med, .pk-md-box th.pk-td-med { background: color-mix(in oklab, var(--pk-warn-fill) 45%, var(--pk-paper)); }
+.pk-md-box td.pk-td-high, .pk-md-box th.pk-td-high { background: color-mix(in oklab, var(--pk-high-fill) 45%, var(--pk-paper)); }
+.pk-tbl-notes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 0.88rem; }
 
-/* Inline uncertainty highlight summary bar */
-.pk-hl-bar {
-  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
-  padding: 8px 12px; margin-bottom: 10px; border-radius: 9px; font-size: 0.8rem;
-  background: var(--background-fill-secondary); border: 1px solid var(--border-color-primary);
-}
-.pk-hl-bar-tip { color: var(--body-text-color-subdued); font-size: 0.76rem; }
-.pk-sum-high { color: #ef4444; font-weight: 600; }
-.pk-sum-med { color: #f59e0b; font-weight: 600; }
-
-/* Inline highlighted spans (pure copy-paste: badge + popover are user-select: none) */
-.pk-hl { display: inline; position: relative; }
-.pk-hl-txt {
-  background: transparent; color: inherit; padding: 1px 4px; border-radius: 4px;
-}
-.pk-hl-med .pk-hl-txt {
-  background: #fef3c7;
-  color: #78350f;
-  border-bottom: 2px solid #d97706;
-}
-.pk-hl-high .pk-hl-txt {
-  background: #fee2e2;
-  color: #7f1d1d;
-  border-bottom: 2px solid #dc2626;
-}
-.dark .pk-hl-med .pk-hl-txt {
-  background: rgba(245, 158, 11, 0.22);
-  color: #fef3c7;
-  border-bottom: 2px solid #f59e0b;
-}
-.dark .pk-hl-high .pk-hl-txt {
-  background: rgba(239, 68, 68, 0.24);
-  color: #fee2e2;
-  border-bottom: 2px solid #ef4444;
-}
-.pk-td-med { background: rgba(245, 158, 11, 0.08) !important; }
-.pk-td-high { background: rgba(239, 68, 68, 0.10) !important; }
-
+/* Marks in the text. The number is the one on the picture; it is left out when the text is copied */
+.pk-hl-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 10px 14px; border-radius: 10px; font-size: 0.88rem; background: var(--pk-pane); color: var(--pk-ink); }
+.pk-hl-bar-tip { color: var(--pk-soft); }
+.pk-sum-high { color: var(--pk-high); font-weight: 600; } .pk-sum-med { color: var(--pk-warn); font-weight: 600; }
+.pk-hl { position: relative; display: inline; }
+.pk-hl-txt { padding: 1px 3px; border-radius: 3px 3px 0 0; }
+.pk-hl-med .pk-hl-txt { background: var(--pk-warn-fill); border-bottom: 2px solid var(--pk-warn-line); }
+.pk-hl-high .pk-hl-txt { background: var(--pk-high-fill); border-bottom: 2px solid var(--pk-high-line); }
 .pk-hl-tag {
-  user-select: none; -webkit-user-select: none;
-  display: inline-flex; align-items: center; gap: 2px;
-  margin-left: 4px; padding: 0 6px; height: 19px; line-height: 17px;
-  border-radius: 999px; font-size: 0.68rem; font-weight: 700;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  vertical-align: middle; cursor: pointer;
-  border: 1px solid transparent; transition: transform 0.12s ease, opacity 0.12s ease;
+  user-select: none; -webkit-user-select: none; display: inline-flex; align-items: center; gap: 3px; margin-left: 5px; padding: 0 8px;
+  height: 22px; border: 1px solid transparent; border-radius: 999px; font: 600 0.76rem/1 var(--font); white-space: nowrap; vertical-align: middle; cursor: pointer;
 }
-.pk-hl-tag:hover { transform: translateY(-1px); }
-.pk-hl-tag:focus-visible { outline: 2px solid #10b981; outline-offset: 2px; }
-.pk-hl-med .pk-hl-tag {
-  background: #fef3c7; color: #92400e; border-color: #f59e0b;
-}
-.pk-hl-high .pk-hl-tag {
-  background: #fee2e2; color: #991b1b; border-color: #ef4444;
-}
-.dark .pk-hl-med .pk-hl-tag {
-  background: rgba(245, 158, 11, 0.22); color: #fde68a; border-color: rgba(245, 158, 11, 0.55);
-}
-.dark .pk-hl-high .pk-hl-tag {
-  background: rgba(239, 68, 68, 0.25); color: #fecaca; border-color: rgba(239, 68, 68, 0.6);
-}
-
-/* Native Top-Layer Popover detail card (clean floating inspector, light-dismiss, works identically on all browsers) */
+.pk-hl-med .pk-hl-tag { background: var(--pk-warn-fill); color: var(--pk-warn); border-color: var(--pk-warn-line); }
+.pk-hl-high .pk-hl-tag { background: var(--pk-high-fill); color: var(--pk-high); border-color: var(--pk-high-line); }
+.pk-hl-tag:hover { filter: brightness(0.95); }
 .pk-tip[popover] {
-  user-select: none; -webkit-user-select: none;
-  position: fixed;
-  inset: auto 0 20px 0;
-  margin: 0 auto;
-  width: min(400px, calc(100vw - 32px));
-  padding: 13px 15px; border-radius: 12px;
-  background: var(--block-background-fill);
-  color: var(--body-text-color);
-  border: 1px solid var(--border-color-primary);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.36);
-  font-size: 0.83rem; line-height: 1.5; text-align: left;
+  user-select: none; -webkit-user-select: none; position: fixed; inset: auto 0 20px 0; margin: 0 auto; width: min(420px, calc(100vw - 32px));
+  padding: 16px 18px; border: 1px solid var(--pk-line); border-top: 4px solid var(--pk-warn-line); border-radius: 12px;
+  background: var(--pk-paper); color: var(--pk-ink); box-shadow: 0 20px 44px -12px rgb(18 36 27 / 0.38); font: 400 0.9rem/1.6 var(--font); text-align: left;
 }
-.pk-tip.pk-tip-high[popover] { border-left: 4px solid #ef4444; }
-.pk-tip.pk-tip-med[popover] { border-left: 4px solid #f59e0b; }
+.pk-tip.pk-tip-high[popover] { border-top-color: var(--pk-high-line); }
 .pk-tip-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
-.pk-tip-risk { font-family: ui-monospace, monospace; font-size: 0.72rem; color: var(--body-text-color-subdued); }
 .pk-tip-kinds { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
-.pk-tip-kind {
-  font-size: 0.72rem; padding: 1px 7px; border-radius: 6px;
-  background: var(--background-fill-secondary); border: 1px solid var(--border-color-primary);
-}
-.pk-tip-msg { font-size: 0.82rem; margin-bottom: 4px; }
-.pk-tip-sub { font-size: 0.76rem; color: var(--body-text-color-subdued); margin-top: 4px; }
-.pk-tip-fix {
-  display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 6px;
-  background: rgba(16, 185, 129, 0.14); color: #059669; font-size: 0.78rem; font-weight: 600;
-}
-.dark .pk-tip-fix { color: #6ee7b7; }
+.pk-tip-kind { padding: 1px 8px; border-radius: 6px; font-size: 0.8rem; background: var(--pk-pane); }
+.pk-tip-msg { margin-bottom: 4px; }
+.pk-tip-risk, .pk-tip-sub { font-size: 0.82rem; color: var(--pk-soft); }
+.pk-fix, .pk-tip-fix { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 6px; background: var(--pk-sprout); color: var(--pk-leaf-deep); font-size: 0.88rem; font-weight: 600; }
 
-/* Subtle footer */
-.pk-footer {
-  margin-top: 14px; padding-top: 10px;
-  border-top: 1px solid var(--border-color-primary);
-  text-align: center; font-size: 0.78rem; color: var(--body-text-color-subdued);
-}
-.pk-footer a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+/* Audit tab */
+.pk-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin: 10px 0 18px; border-block: 1px solid var(--pk-line); }
+.pk-kpi { padding: 14px 16px; }
+.pk-kpi + .pk-kpi { border-left: 1px solid var(--pk-line); }
+.pk-kpi-v { font-size: 1.5rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--pk-ink); }
+.pk-kpi-v.ok { color: var(--pk-leaf); } .pk-kpi-v.warn { color: var(--pk-warn); } .pk-kpi-v.high { color: var(--pk-high); }
+.pk-kpi-l { margin-top: 2px; font-size: 0.86rem; color: var(--pk-soft); }
+.pk-sub { margin: 18px 0 8px; font-size: 1rem; font-weight: 600; color: var(--pk-ink); }
+.pk-stack { display: flex; flex-direction: column; }
+.pk-card { padding: 14px 2px; border-top: 1px solid var(--pk-line); }
+.pk-card-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.pk-badge { padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: var(--pk-pane); color: var(--pk-low); }
+.pk-badge.ok { background: var(--pk-sprout); color: var(--pk-leaf-deep); }
+.pk-badge.medium { background: var(--pk-warn-fill); color: var(--pk-warn); }
+.pk-badge.high { background: var(--pk-high-fill); color: var(--pk-high); }
+.pk-card-quote { font-family: var(--pk-read); }
+.pk-card-sub, .pk-mono { font-size: 0.82rem; color: var(--pk-soft); }
 
+.pk-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--pk-line); font-size: 0.88rem; color: var(--pk-soft); }
+
+@media (max-width: 900px) {
+  .pk-empty-state { grid-template-columns: minmax(0, 1fr); gap: 28px; min-height: 0; padding: 28px 20px; }
+  .pk-result { grid-template-columns: 1fr; }
+  .pk-facts { justify-content: flex-start; }
+}
+@media (max-width: 520px) {
+  .pk-links { flex-direction: column; gap: 2px; text-align: right; font-size: 0.84rem; }
+  .pk-tagline { font-size: 0.84rem; text-wrap: balance; }
+  .pk-links a { white-space: nowrap; }
+  .pk-page { height: 440px !important; }
+  .pk-side { padding: 12px !important; border-radius: 16px; }
+  .pk-engine-radio .wrap { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)) !important; }
+  .pk-engine-radio label { padding: 9px 4px !important; }
+  .pk-slip { padding: 24px 18px 26px; font-size: 0.98rem; }
+  .pk-kpi-grid { grid-template-columns: 1fr 1fr; }
+  .pk-kpi:nth-child(odd) { border-left: 0; }
+  .pk-md-box th, .pk-md-box td { padding: 8px 10px; }
+  .pk-md-box td:not(.pk-num, :empty) { min-width: 8em; }          /* the table scrolls sideways; its words stay whole */
+}
 @media (forced-colors: active) {
-  .pk-header, .pk-card, .pk-banner, .pk-doc-pill, .pk-chip, .pk-hl-tag, .pk-tip[popover] { border: 1px solid CanvasText; }
+  .pk-side, .pk-slip, .pk-hl-tag, .pk-badge, .pk-verdict-icon, .pk-tip[popover] { border: 1px solid CanvasText; }
+  .pk-slip span { outline: 1px solid CanvasText; }
   .pk-hl-txt { text-decoration: underline; }
 }
 """
 
 
 def build_theme() -> gr.themes.ThemeClass:
-    """Clean, high-hierarchy modern theme (single emerald primary CTA, quiet neutral labels)."""
-    return gr.themes.Default(
+    """Light and quiet: white paper, dark green ink, one green button. The colours are the tokens at the top of CUSTOM_CSS."""
+    both = lambda **kw: {k + dark: v for k, v in kw.items() for dark in ("", "_dark")}
+    return gr.themes.Base(
         primary_hue=gr.themes.colors.emerald,
         neutral_hue=gr.themes.colors.slate,
-        font=[gr.themes.GoogleFont("Noto Sans Thai"), "system-ui", "-apple-system", "sans-serif"],
-        font_mono=[gr.themes.GoogleFont("JetBrains Mono"), "ui-monospace", "SFMono-Regular", "monospace"],
+        font=[gr.themes.GoogleFont("Anuphan"), "system-ui", "-apple-system", "sans-serif"],
+        font_mono=[gr.themes.GoogleFont("JetBrains Mono"), "IBM Plex Sans Thai Looped", "ui-monospace", "monospace"],
     ).set(
-        body_background_fill="#f8fafc",
-        body_background_fill_dark="#0b0f17",
-        block_background_fill="#ffffff",
-        block_background_fill_dark="#111827",
-        block_border_color="#e2e8f0",
-        block_border_color_dark="#1f2937",
-        block_border_width="1px",
-        block_border_width_dark="1px",
-        block_radius="12px",
-        container_radius="12px",
-        input_radius="9px",
-        button_large_radius="10px",
-        button_medium_radius="8px",
-        block_label_background_fill="transparent",
-        block_label_background_fill_dark="transparent",
-        block_label_border_width="0px",
-        block_label_border_width_dark="0px",
-        block_label_text_color="#475569",
-        block_label_text_color_dark="#94a3b8",
-        block_label_text_size="0.78rem",
-        block_label_text_weight="600",
-        block_title_background_fill="transparent",
-        block_title_background_fill_dark="transparent",
-        block_title_border_width="0px",
-        block_title_border_width_dark="0px",
-        block_title_text_color="#334155",
-        block_title_text_color_dark="#cbd5e1",
-        block_title_text_size="0.82rem",
-        block_title_text_weight="600",
-        block_title_padding="0 0 6px 0",
-        checkbox_label_background_fill="#f8fafc",
-        checkbox_label_background_fill_dark="#0f172a",
-        checkbox_label_background_fill_hover="#f1f5f9",
-        checkbox_label_background_fill_hover_dark="#1e293b",
-        checkbox_label_background_fill_selected="#ecfdf5",
-        checkbox_label_background_fill_selected_dark="rgba(16, 185, 129, 0.16)",
-        checkbox_label_border_color="#cbd5e1",
-        checkbox_label_border_color_dark="#334155",
-        checkbox_label_border_color_hover="#94a3b8",
-        checkbox_label_border_color_hover_dark="#475569",
-        checkbox_label_border_color_selected="#059669",
-        checkbox_label_border_color_selected_dark="#10b981",
-        checkbox_label_border_width="1px",
-        checkbox_label_border_width_dark="1px",
-        checkbox_label_text_color="#334155",
-        checkbox_label_text_color_dark="#cbd5e1",
-        checkbox_label_text_color_selected="#065f46",
-        checkbox_label_text_color_selected_dark="#ecfdf5",
-        checkbox_label_padding="7px 11px",
-        checkbox_label_text_size="0.82rem",
-        checkbox_label_text_weight="500",
-        checkbox_label_shadow="none",
-        checkbox_label_shadow_dark="none",
-        button_primary_background_fill="#047857",
-        button_primary_background_fill_dark="#059669",
-        button_primary_background_fill_hover="#065f46",
-        button_primary_background_fill_hover_dark="#047857",
-        button_primary_border_color="#047857",
-        button_primary_border_color_dark="#059669",
-        button_primary_text_color="#ffffff",
-        button_primary_text_color_dark="#ffffff",
+        **both(
+            body_background_fill="var(--pk-paper)", body_text_color="var(--pk-ink)", body_text_color_subdued="var(--pk-soft)",
+            background_fill_primary="var(--pk-paper)", background_fill_secondary="var(--pk-pane)",
+            border_color_primary="var(--pk-line)", border_color_accent="var(--pk-leaf)", color_accent_soft="var(--pk-sprout)",
+            block_background_fill="var(--pk-paper)", block_border_color="var(--pk-line)", block_border_width="1px", block_shadow="none",
+            block_label_background_fill="transparent", block_label_border_width="0px", block_label_text_color="var(--pk-soft)",
+            block_title_text_color="var(--pk-ink)", input_background_fill="var(--pk-paper)", input_border_color="var(--pk-edge)",
+            input_border_color_focus="var(--pk-leaf)", checkbox_background_color="var(--pk-paper)", checkbox_border_color="var(--pk-edge)",
+            checkbox_background_color_selected="var(--pk-leaf)", checkbox_border_color_selected="var(--pk-leaf)",
+            checkbox_label_background_fill="transparent", checkbox_label_background_fill_hover="var(--pk-paper)",
+            checkbox_label_background_fill_selected="var(--pk-paper)", checkbox_label_border_color="transparent",
+            checkbox_label_border_color_selected="var(--pk-leaf)", checkbox_label_border_width="1px", checkbox_label_shadow="none",
+            checkbox_label_text_color="var(--pk-ink)", checkbox_label_text_color_selected="var(--pk-leaf-deep)",
+            button_primary_background_fill="var(--pk-leaf)", button_primary_background_fill_hover="var(--pk-leaf-deep)",
+            button_primary_border_color="transparent", button_primary_text_color="var(--pk-on-leaf)",
+            button_secondary_background_fill="var(--pk-paper)", button_secondary_background_fill_hover="var(--pk-sprout)",
+            button_secondary_border_color="var(--pk-line)", button_secondary_text_color="var(--pk-ink)",
+            link_text_color="var(--pk-leaf)", link_text_color_hover="var(--pk-leaf-deep)", code_background_fill="var(--pk-pane)",
+        ),
+        block_radius="12px", container_radius="12px", input_radius="8px", button_large_radius="12px", button_medium_radius="10px",
+        button_small_radius="10px", block_title_text_size="0.86rem", block_title_text_weight="600", block_title_padding="0 0 6px 0",
+        checkbox_label_padding="9px 11px", checkbox_label_text_size="0.86rem", checkbox_label_text_weight="600",
     )
 
 
@@ -1184,18 +1019,18 @@ def build_demo() -> gr.Blocks:
         gr.HTML(
             """
             <header class="pk-header">
-              <div class="pk-brand">
-                <span class="pk-logo" aria-hidden="true">🌿</span>
-                <div>
-                  <div class="pk-title">PruksaOCR</div>
-                  <div class="pk-tagline">Verifiable Thai Document OCR • Zero-Hallucination Audit</div>
-                </div>
+              <svg class="pk-logo" viewBox="0 0 40 40" aria-hidden="true">
+                <path d="M8 4h16l8 8v16a8 8 0 0 1-8 8H16a8 8 0 0 1-8-8z" class="page"/>
+                <path d="M14 29c0-9 4-14 13-15 0 9-4 14-13 15zm0 0 6-7" class="leaf"/>
+              </svg>
+              <div>
+                <h1 class="pk-title">PruksaOCR</h1>
+                <p class="pk-tagline">อ่านเอกสารไทย พร้อมชี้จุดที่ควรตรวจ</p>
               </div>
-              <div class="pk-header-meta">
-                <span class="pk-chip">87.45% OpenThaiOCR</span>
-                <span class="pk-chip">Zero-Halu 5 ชั้น</span>
-                <span class="pk-chip">Apache-2.0</span>
-              </div>
+              <nav class="pk-links" aria-label="ลิงก์โครงการ">
+                <a href="https://github.com/Genius-Tree/PruksaOCR/blob/main/BENCHMARKS.md" target="_blank" rel="noopener">ผลทดสอบ 87.45%</a>
+                <a href="https://github.com/Genius-Tree/PruksaOCR" target="_blank" rel="noopener">GitHub</a>
+              </nav>
             </header>
             """
         )
@@ -1209,13 +1044,14 @@ def build_demo() -> gr.Blocks:
         rec_choices.append(REC_MODEL_STOCK)
 
         with gr.Row(equal_height=False):
-            with gr.Column(scale=5, min_width=340):
+            with gr.Column(scale=4, min_width=330, elem_classes=["pk-side"]):
                 with gr.Tabs():
                     with gr.Tab("รูปภาพ"):
                         img_in = gr.Image(
                             type="filepath",
                             show_label=False,
-                            height=260,
+                            height=250,
+                            placeholder="วางรูปที่นี่ หรือคลิกเพื่อเลือกไฟล์",
                         )
                     with gr.Tab("ไฟล์ PDF"):
                         pdf_in = gr.File(
@@ -1245,17 +1081,17 @@ def build_demo() -> gr.Blocks:
                     elem_classes=["pk-engine-radio"],
                 )
                 hint_txt = (
-                    "Hybrid Auto: อ่านด้วย CPU (~1 วิ) ก่อน → ส่งต่อ VLM อัตโนมัติเฉพาะหน้าที่เสี่ยงสูง พร้อมเทียบตัวเลขซ้ำ"
+                    "Hybrid Auto อ่านด้วย CPU ก่อน แล้วส่งเฉพาะหน้าที่เสี่ยงสูงให้ VLM อ่านซ้ำพร้อมเทียบตัวเลข"
                     if _has_vlm()
-                    else "โหมดอัตโนมัติทำงานอยู่: แยกสลิป / บัตร / ตาราง / หลายคอลัมน์เอง พร้อม Zero-Halu Audit"
+                    else "แยกสลิป บัตร ตาราง และเอกสารหลายคอลัมน์ให้เอง พร้อมตรวจตัวเลขซ้ำ"
                 )
                 gr.HTML(f'<div class="pk-auto-hint">{hint_txt}</div>')
 
-                gr.HTML('<div class="pk-section-label">ลองเอกสารตัวอย่าง</div>')
+                gr.HTML('<div class="pk-section-label">หรือลองด้วยเอกสารตัวอย่าง</div>')
                 with gr.Row(elem_classes=["pk-sample-row"]):
-                    ex_inv_btn = gr.Button("📄 ใบแจ้งหนี้", variant="secondary", size="sm")
-                    ex_slip_btn = gr.Button("🧾 สลิป QR", variant="secondary", size="sm")
-                    ex_mc_btn = gr.Button("📰 2 คอลัมน์", variant="secondary", size="sm")
+                    ex_inv_btn = gr.Button("ใบแจ้งหนี้", icon=SAMPLES_DIR / "invoice.png", variant="secondary", size="sm")
+                    ex_slip_btn = gr.Button("สลิป QR", icon=SAMPLES_DIR / "slip_qr.png", variant="secondary", size="sm")
+                    ex_mc_btn = gr.Button("2 คอลัมน์", icon=SAMPLES_DIR / "multicolumn.png", variant="secondary", size="sm")
 
                 with gr.Accordion("ตั้งค่าขั้นสูง", open=False, elem_classes=["pk-adv"]):
                     preset_in = gr.Dropdown(
@@ -1271,14 +1107,15 @@ def build_demo() -> gr.Blocks:
                         blocks_in = gr.Checkbox(value=False, label="แสดงกรอบ Layout")
                     dual_in = gr.Checkbox(value=False, label="ตรวจซ้ำตัวเลข (Dual-Verifier)")
 
-            with gr.Column(scale=7, min_width=420):
+            with gr.Column(scale=8, min_width=420, elem_classes=["pk-main"]):
                 banner_out = gr.HTML(value=EMPTY_BANNER_HTML)
                 with gr.Tabs():
                     with gr.Tab("กรอบพิกัด"):
                         overlay_out = gr.Image(
                             type="numpy",
                             show_label=False,
-                            height=510,
+                            height=560,
+                            elem_classes=["pk-page"],
                         )
                         gr.HTML(OVERLAY_LEGEND_HTML)
                     with gr.Tab("ข้อความ & ตาราง"):
@@ -1293,6 +1130,13 @@ def build_demo() -> gr.Blocks:
         ocr_inputs = [img_in, pdf_in, pdf_page, preset_in, rec_model_in, audit_in, rotate_in, thai_lm_in, dual_in, blocks_in]
         ocr_outputs = [overlay_out, banner_out, md_preview_out, audit_out, raw_md_out, json_out]
 
+        to_result = """() => {
+            const result = document.querySelector(".pk-main");
+            if (result && result.getBoundingClientRect().top > window.innerHeight / 2)
+                result.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+        }"""
+        for btn in (run_btn, ex_inv_btn, ex_slip_btn, ex_mc_btn):
+            btn.click(fn=None, js=to_result)
         run_btn.click(fn=run_ocr, inputs=ocr_inputs, outputs=ocr_outputs)
 
         # One-click sample chips: load image & immediately run Auto-Detect OCR
@@ -1313,10 +1157,8 @@ def build_demo() -> gr.Blocks:
         gr.HTML(
             """
             <footer class="pk-footer">
-              <strong>PruksaOCR</strong> (Apache-2.0) โดย
-              <a href="https://github.com/Genius-Tree/PruksaOCR" target="_blank" rel="noopener">Genius-Tree</a> •
-              <a href="https://github.com/Genius-Tree/PruksaOCR/blob/main/BENCHMARKS.md" target="_blank" rel="noopener">Benchmarks (87.45%)</a> •
-              <a href="https://genius-tree.github.io/PruksaOCR/wasm.html" target="_blank" rel="noopener">โหมด Offline WebAssembly</a>
+              <span>โอเพนซอร์ส (Apache-2.0) โดย <a href="https://github.com/Genius-Tree/PruksaOCR" target="_blank" rel="noopener">Genius-Tree</a></span>
+              <a href="https://genius-tree.github.io/PruksaOCR/wasm.html" target="_blank" rel="noopener">ใช้แบบออฟไลน์ในเบราว์เซอร์</a>
             </footer>
             """
         )
@@ -1345,4 +1187,6 @@ if __name__ == "__main__":
         kw["theme"] = build_theme()
     if "css" in launch_sig:
         kw["css"] = CUSTOM_CSS
+    if "head" in launch_sig:
+        kw["head"] = HEAD_HTML
     demo.launch(**kw)
