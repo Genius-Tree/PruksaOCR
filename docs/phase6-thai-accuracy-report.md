@@ -131,16 +131,17 @@ Intervals are bootstrapped by document. Some pages of the two halves may come fr
 
 | 51 held-back receipts | Amounts right | Amounts exactly as printed | Item and amount on one row | Item-name CER | Tax, phone and receipt numbers |
 |---|---:|---:|---:|---:|---:|
-| Code before this work | 93.5% | 68.6% | 73.9% | 5.68 | 95.3% |
-| Default, without the tax-letter rule | 93.6% | 68.3% | 76.0% | 5.20 | 96.1% |
-| Default, now | 93.8% | **91.9%** | 76.4% | 5.20 | 96.1% |
-| Second recognizer, without the tax-letter rule | 94.3% | 74.4% | 76.9% | 5.46 | 98.4% |
-| Second recognizer, now | 95.0% | **93.5%** | 77.5% | 5.46 | 98.4% |
+| Code before this work | 93.5% | 68.6% | 84.8% | 5.68 | 95.3% |
+| Default, without the tax-letter rule | 93.6% | 68.3% | 87.6% | 5.20 | 96.1% |
+| Default, now | 93.8% | **91.9%** | 87.6% | 5.20 | 96.1% |
+| Second recognizer, without the tax-letter rule | 94.3% | 74.4% | 88.7% | 5.46 | 98.4% |
+| Second recognizer, now | 95.0% | **93.5%** | 89.3% | 5.46 | 98.4% |
 
 - **The tax-letter rule** adds 23.6 [16.6, 30.5] to the amounts read exactly as printed: 29 receipts have more of them right, none has fewer.
 - **Without it the default changes nothing beyond chance:** amounts 0.13 [-0.77, 1.12], item names 0.48 [-0.10, 1.09]. On the 58 open receipts item names gained 0.69 [0.23, 1.20]. 24 of the 51 were flattened.
 - **The second recognizer** adds 1.59 [0.42, 2.92] to the amounts read exactly as printed.
 - *Amounts right* also accepts an amount with a zero too many (`27.000` for `27.00V`). *Exactly as printed* does not. The labels do not hold the tax letters, so the letter itself is not scored.
+- **Correction, 2026-12-24.** *Item and amount on one row* was first given as 73.9% to 77.5%. The scoring script counted every cell of an HTML table as a line of its own, so rows that were right in a table counted as wrong. The other columns were not affected.
 
 ### The tax letter after a price
 

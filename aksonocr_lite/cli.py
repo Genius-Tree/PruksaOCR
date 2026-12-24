@@ -48,6 +48,12 @@ def main(argv=None):
     ap.add_argument("--no-row-amounts", action="store_true",
                     help="leave sums of money where the layout model put them (by default a sum boxed on its own goes "
                          "back to the row of its item)")
+    ap.add_argument("--no-dotted-blanks", action="store_true",
+                    help="leave out the dotted blanks of a form (by default a row of dots to write on is counted in the "
+                         "picture and printed as that many full stops)")
+    ap.add_argument("--no-table-dashes", action="store_true",
+                    help="leave out the lone dashes of a table that the detector passed over (by default they are put "
+                         "back where they stand in a column of figures)")
     ap.add_argument("--no-line-image", action="store_true",
                     help="do not re-read an input that is itself one text line as a whole")
     ap.add_argument("--no-line-fallback", action="store_true",
@@ -90,6 +96,7 @@ def main(argv=None):
         det_model=a.det_model,
         layout_model=a.layout_model, reading_order=a.reading_order, figure_text=a.figure_text, line_flip=flip_val,
         order_guard=not a.no_order_guard, frame_order=not a.no_frame_order, row_amounts=not a.no_row_amounts,
+        dotted_blanks=not a.no_dotted_blanks, table_dashes=not a.no_table_dashes,
         line_image=not a.no_line_image, line_fallback=not a.no_line_fallback,
         lm=not a.no_lm, lm_path=a.lm_path, second_rec_path=a.second_rec,
         audit=a.audit or (verifier_val is not None), audit_threshold=a.audit_threshold,

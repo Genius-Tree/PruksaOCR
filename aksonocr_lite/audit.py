@@ -673,6 +673,17 @@ def materialize_line_audit(
             candidates=[[tax["from"], float(tax.get("conf", 0.0))]],
             line_id=line_id,
         ))
+    again = raw.get("read_again")
+    if again:
+        spans.append(AuditSpan(
+            kind="read_again",
+            severity="low",
+            bbox=project_x_span_to_quad(poly, 0.0, 1.0, flipped_180=flipped_180),
+            text=again["to"],
+            message=f"read again from a wider cut: '{again['from']}' became '{again['to']}'",
+            candidates=[[again["from"], float(again.get("conf", 0.0))]],
+            line_id=line_id,
+        ))
     sec = raw.get("second_reader")
     if sec:
         spans.append(AuditSpan(
@@ -680,8 +691,9 @@ def materialize_line_audit(
             severity="medium" if sec.get("numbers_differ") else "low",
             bbox=project_x_span_to_quad(poly, 0.0, 1.0, flipped_180=flipped_180),
             text=sec["to"],
-            message=f"second recognizer's reading of this line was kept: read '{sec['from']}' as '{sec['to']}'",
-            candidates=[[sec["from"], float(sec.get("conf", 0.0))]],
+            message=(f"this line is put together from two readings: '{sec['from']}' and, by the second recognizer, '{sec['second']}'" if sec.get("second")
+                     else f"second recognizer's reading of this line was kept: read '{sec['from']}' as '{sec['to']}'"),
+            candidates=[[sec["from"], float(sec.get("conf", 0.0))]] + ([[sec["second"], float(sec.get("second_conf", 0.0))]] if sec.get("second") else []),
             line_id=line_id,
         ))
     other = raw.get("second_reader_differs")

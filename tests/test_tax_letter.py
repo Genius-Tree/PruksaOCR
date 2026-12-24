@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from aksonocr_lite.audit import CTCAnalyzer, audit_table_arithmetic, materialize_line_audit, parse_accounting_number
-from aksonocr_lite.lm import load_lm
+from aksonocr_lite.lm import Rescorer, load_lm, load_words
 from aksonocr_lite.pipeline import _AMOUNT_RE, _FIGURE_RE, READING_RECORDS, attach_row_amounts
 from aksonocr_lite.rec import Recognizer, _tax_letter, _with_tax_letter
 from test_tax_letter_glyph import PRICE, crop
@@ -175,9 +175,9 @@ class Reads(Recognizer):
     def __init__(self, text, conf, second=None):
         self.answer, self.second = (text, conf, conf, {}, False), second
         self.second_gate, self.second_margin, self.second_min, self.second_lm = 0.98, 0.0, 0.8, 0.1
-        self.rescorer = SimpleNamespace(lm=load_lm())
+        self.rescorer = Rescorer(load_lm(), load_words(), [])
 
-    def _read(self, crops, collect_audit):
+    def _read(self, crops, collect_audit, seen=None):
         return [(*self.answer[:3], dict(self.answer[3]), False) for _ in crops]
 
 

@@ -38,6 +38,7 @@ from .audit import (
     has_digits,
     strict_num_stream,
 )
+from .mdtext import hard_breaks, table_rows
 from .inputs import load_pages
 from .mobile import detect_glare_occlusion, rectify_card_or_doc
 from .orient import PageOrientation, rotate, upright
@@ -189,10 +190,10 @@ def elements_to_markdown(elements: list[dict[str, Any]], keep_header_footer: boo
         txt = (e.get("text") or "").strip()
         if not txt or cat in skip:
             continue
-        if cat == "title" and not txt.startswith("#"):
-            parts.append(f"## {txt}")
+        if cat == "title" and not txt.startswith("#") and "<table" not in txt.lower():
+            parts.append("\n".join(f"## {l.strip()}" for l in txt.splitlines() if l.strip()))
         else:
-            parts.append(txt)
+            parts.append(table_rows(hard_breaks(txt)))
     return "\n\n".join(parts)
 
 
