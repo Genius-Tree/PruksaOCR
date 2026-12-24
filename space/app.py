@@ -40,9 +40,9 @@ from aksonocr_lite.highlight import (
     render_vlm_receipt_html,
 )
 from aksonocr_lite.inputs import load_pages
-from aksonocr_lite.lm import CharLM, Rescorer, default_latin_document_words, load_words
 from aksonocr_lite.models import session as ort_session
 from aksonocr_lite.orient import rotate
+from aksonocr_lite.mdtext import pipe_tables
 from aksonocr_lite.pipeline import _sort_lines_rows_only
 from aksonocr_lite.router import (
     DocumentClassification,
@@ -109,7 +109,7 @@ _STOCK_REC_SESS = None
 _THERMAL_REC_SESS = None
 _VLM_CONVERTER: VLMConverter | None = None
 _DUAL_VERIFIER: OpenThai22Verifier | None = None
-_THAI_RESCORER: Rescorer | None = None
+_BASE_RESCORER = None      # the language model that comes with the library
 
 
 def _has_thermal_rec() -> bool:
@@ -137,33 +137,9 @@ def get_thermal_rec_session():
     return _THERMAL_REC_SESS
 
 
-def get_thai_rescorer(chars: list[str]) -> Rescorer | None:
-    """Build lightweight Apache-2.0 Thai + CTC-grounded document Latin rescorer (never touches digits/dots/commas)."""
-    global _THAI_RESCORER
-    if _THAI_RESCORER is None:
-        try:
-            words = load_words(None)
-            lm = CharLM(n=5)
-            for w in words:
-                lm.train(w)
-            _THAI_RESCORER = Rescorer(
-                lm,
-                words,
-                chars,
-                alpha=0.25,
-                gate=0.98,
-                margin=2.0,
-                min_thai=4,
-                latin_words=default_latin_document_words(),
-            )
-        except Exception:
-            return None
-    return _THAI_RESCORER
-
-
 def get_converter() -> Converter:
     """Initialize a single shared CPU ONNX Converter (saves RAM on HF Free 16GB CPU Spaces)."""
-    global _CONVERTER, _BASE_TATR, _BASE_PAGE_ORI
+    global _CONVERTER, _BASE_TATR, _BASE_PAGE_ORI, _BASE_RESCORER
     if _CONVERTER is None:
         cfg = Config(
             device="cpu",
@@ -185,6 +161,7 @@ def get_converter() -> Converter:
         _CONVERTER = Converter(cfg)
         _BASE_TATR = _CONVERTER.tatr
         _BASE_PAGE_ORI = _CONVERTER.page_ori
+        _BASE_RESCORER = _CONVERTER.rec.rescorer
         global _STOCK_REC_SESS
         _STOCK_REC_SESS = _CONVERTER.rec.sess
     return _CONVERTER
@@ -607,7 +584,7 @@ def run_ocr(
         conv.cfg.audit = bool(force_audit or enable_audit or enable_dual_verifier)
         conv.tatr = _BASE_TATR if preset["tables"] else None
         conv.page_ori = _BASE_PAGE_ORI if enable_rotate else None
-        conv.rec.rescorer = get_thai_rescorer(conv.rec.chars) if enable_thai_lm else None
+        conv.rec.rescorer = _BASE_RESCORER if enable_thai_lm else None
         if enable_dual_verifier:
             conv.verifier = get_dual_verifier()
             conv._verifier_label = "OpenThai2.2"
@@ -754,7 +731,7 @@ def run_ocr(
         if want_receipt_fmt:
             doc_preview_html, raw_text = render_vlm_receipt_html(page, flag_index)
         else:
-            raw_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
+            raw_text = pipe_tables(page.markdown) or "(ไม่พบข้อความในหน้านี้)"
             doc_preview_html = render_blocks_html(page, flag_index)
     elif want_receipt_fmt:
         doc_preview_html, raw_text = render_receipt_rows_html(
@@ -764,7 +741,7 @@ def run_ocr(
             filter_lines_fn=_filter_thai_id_portrait_noise,
         )
     else:
-        raw_text = page.markdown or "(ไม่พบข้อความในหน้านี้)"
+        raw_text = pipe_tables(page.markdown) or "(ไม่พบข้อความในหน้านี้)"
         doc_preview_html = render_blocks_html(page, flag_index)
     out_dict = page.to_dict()
     out_dict["document_classification"] = doc_cls.to_dict()
@@ -1007,6 +984,9 @@ CUSTOM_CSS = """
 .pk-md-box table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 0.9rem; }
 .pk-md-box th, .pk-md-box td { border: 1px solid var(--border-color-primary); padding: 7px 11px; vertical-align: top; }
 .pk-md-box th { background: var(--background-fill-secondary); font-weight: 600; }
+.pk-md-box td.pk-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pk-gap { padding-right: 0.9em; }
+.pk-md-box td .pk-hl-tag, .pk-md-box th .pk-hl-tag { white-space: nowrap; }
 .pk-tbl-wrap { overflow-x: auto; margin: 10px 0; }
 .pk-tbl-notes { margin-top: 6px; font-size: 0.84rem; display: flex; flex-wrap: wrap; gap: 6px; }
 .pk-doc-view { font-size: 0.94rem; line-height: 1.75; color: var(--body-text-color); padding: 6px 4px; }
@@ -1344,12 +1324,11 @@ def build_demo() -> gr.Blocks:
 demo = build_demo()
 
 if __name__ == "__main__":
-    # Pre-warm ONNX Runtime sessions + Thai CharLM into cache in background so first visitor is instant
+    # Pre-warm ONNX Runtime sessions + the language model in background so first visitor is instant
     if os.getenv("PRUKSAOCR_PREWARM", "1") == "1":
         def _prewarm() -> None:
             with _LOCK:
-                conv = get_converter()
-                get_thai_rescorer(conv.rec.chars)
+                get_converter()
                 get_thermal_rec_session()
 
         threading.Thread(target=_prewarm, daemon=True).start()

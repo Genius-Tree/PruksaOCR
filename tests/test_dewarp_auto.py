@@ -237,6 +237,14 @@ def test_what_can_be_read_is_wanted(texts, sure, wanted):
     assert conv._can_be_read(PHOTO, [boxed(100, 100 + 40 * k) for k in range(len(texts))]) is wanted
 
 
+def test_the_second_recognizer_has_no_say_in_what_is_wanted():
+    """The bars were set with the first one. Two that agree on a scrap beside the sheet are surer of it."""
+    conv, other = converter(0), object()
+    conv.rec.second = other
+    conv.rec.recognize_detailed = lambda crops, collect_audit=True: [("ONX", *((0.68,) * 2 if conv.rec.second is None else (0.92,) * 2), None, False)] * len(crops)
+    assert conv._can_be_read(PHOTO, [boxed(100, 100)]) is False and conv.rec.second is other
+
+
 def test_a_photo_that_cannot_be_flattened_is_still_read(flattener, monkeypatch):
     conv = converter(3.0)
     monkeypatch.setattr(Flattener, "__call__", lambda self, *a, **k: (_ for _ in ()).throw(MemoryError("no room")))

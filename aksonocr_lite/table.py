@@ -57,12 +57,15 @@ class TableStructure:
                         "bbox": [(cx - bw / 2) * w, (cy - bh / 2) * h, (cx + bw / 2) * w, (cy + bh / 2) * h]})
         return out
 
-    def __call__(self, crop_bgr: np.ndarray) -> tuple[list[dict], float]:
-        """Table crop -> (grid cells in crop pixels, mean row/column score)."""
+    def __call__(self, crop_bgr: np.ndarray, lines: list[dict] | None = None) -> tuple[list[dict], float]:
+        """Table crop -> (grid cells in crop pixels, mean row/column score). `lines`: its text lines, in crop pixels."""
         h, w = crop_bgr.shape[:2]
         p = self.pad
         canvas = cv2.copyMakeBorder(crop_bgr, p, p, p, p, cv2.BORDER_CONSTANT, value=(255, 255, 255))
-        cells, score = grid_cells(fit_rows_to_rules(self.detect(canvas), canvas))
+        objs = fit_rows_to_rules(self.detect(canvas), canvas)
+        if lines:
+            objs = fit_rows_to_print(objs, [dict(l, bbox=[v + p for v in l["bbox"]]) for l in lines], canvas)
+        cells, score = grid_cells(objs)
         for c in cells:
             x0, y0, x1, y1 = c["bbox"]
             c["bbox"] = [max(0.0, x0 - p), max(0.0, y0 - p), min(float(w), x1 - p), min(float(h), y1 - p)]
@@ -125,6 +128,59 @@ def fit_rows_to_rules(objs: list[dict], canvas_bgr: np.ndarray) -> list[dict]:
     for a, b in zip(rules, rules[1:] + [float(gray.shape[0])]):
         if b - a > 2 * slack and sum(max(0.0, min(b, d) - max(a, c)) for c, d in have) < 0.2 * (b - a) and _has_print(gray, x0, a, x1, b):
             out.append({"label": "table row", "score": 0.5, "bbox": [x0, a, x1, b]})
+    return out
+
+
+_SUM_RE = re.compile(r"[-–−+฿$€£ ]*(?:(?:THB|USD)\s*)?[0-9๐-๙]{1,3}(?:,[0-9๐-๙]{3})+(?:\.[0-9๐-๙]+)?(?:\s*(?:บาท|บ\.|THB|USD)|\.?-)?\s*\*{0,2}")
+
+
+def fit_rows_to_print(objs: list[dict], lines: list[dict], canvas_bgr: np.ndarray) -> list[dict]:
+    """Make the predicted rows of a table without drawn lines agree with its printed rows.
+
+    Two things a row of such a table never does: cut a printed row in half, so that the item is in one row and its sum in
+    the next; and hold two sums one right under the other. An edge that runs through a printed row moves to the nearer
+    side of it, and a row with two sums on neighbouring printed rows is cut between them."""
+    rows = _dedupe([o for o in objs if o["label"] == "table row"], 1)
+    if len(rows) < 2 or len(lines) < 4:
+        return objs
+    y0, y1 = rows[0]["bbox"][1], rows[-1]["bbox"][3]
+    if sum(y0 + 2 < y < y1 - 2 for y in horizontal_rules(canvas_bgr)) >= 2:
+        return objs
+    h = statistics.median(l["bbox"][3] - l["bbox"][1] for l in lines)
+    printed: list[list[dict]] = []
+    for l in sorted(lines, key=lambda l: l["bbox"][1] + l["bbox"][3]):
+        c = (l["bbox"][1] + l["bbox"][3]) / 2
+        if printed and c - statistics.mean((m["bbox"][1] + m["bbox"][3]) / 2 for m in printed[-1]) <= 0.4 * h:
+            printed[-1].append(l)
+        else:
+            printed.append([l])
+    mids = [statistics.mean((m["bbox"][1] + m["bbox"][3]) / 2 for m in p) for p in printed]
+    if any(b - a < 0.8 * h for a, b in zip(mids, mids[1:])):
+        return objs                      # columns that do not share their rows: the print does not say where rows are
+    edges = [(a["bbox"][3] + b["bbox"][1]) / 2 for a, b in zip(rows, rows[1:])]
+    for n, e in enumerate(edges):
+        for k, m in enumerate(mids):
+            if abs(e - m) < 0.35 * h:
+                above = (mids[k - 1] + m) / 2 if k else m - 0.6 * h
+                below = (m + mids[k + 1]) / 2 if k + 1 < len(mids) else m + 0.6 * h
+                edges[n] = below if e > m else above
+    cuts = [y0] + edges + [y1]
+    out, start = [o for o in objs if o["label"] != "table row"], y0
+    for o, b in zip(rows, cuts[1:]):
+        a = start
+        inner = [k for k, m in enumerate(mids) if a < m < b]
+        if not inner and b < y1:
+            continue                     # no print of its own: the halves of a cut row, now whole in its neighbour
+        start = b
+        sums = {k: [m["bbox"] for m in printed[k] if _SUM_RE.fullmatch(m["text"].strip())] for k in inner}
+        at = [a]
+        for k in inner:
+            # A printed row that is nothing but a sum belongs to the item above it: "15,000" over "- 18,000" is one salary.
+            if k + 1 in sums and len(printed[k + 1]) > 1 and any(
+                    min(p[2], q[2]) - max(p[0], q[0]) >= 0.5 * min(p[2] - p[0], q[2] - q[0]) for p in sums[k] for q in sums[k + 1]):
+                at.append((mids[k] + mids[k + 1]) / 2)
+        at.append(b)
+        out += [{**o, "bbox": [o["bbox"][0], c, o["bbox"][2], d]} for c, d in zip(at, at[1:])]
     return out
 
 
@@ -843,7 +899,7 @@ class HybridTableStructure:
             return cells
         return fuse_topology_with_cell_det(cells, det_boxes, w, h)
 
-    def __call__(self, crop_bgr: np.ndarray) -> tuple[list[dict], float]:
+    def __call__(self, crop_bgr: np.ndarray, lines: list[dict] | None = None) -> tuple[list[dict], float]:
         # 1. Pixel-exact OpenCV wired-line grid for fully bordered tables (< 5 ms, zero ML hallucination)
         if self.use_wired_grid and self.mode != "tatr":
             w_cells, w_sc = extract_wired_grid(crop_bgr)
@@ -851,7 +907,7 @@ class HybridTableStructure:
                 return w_cells, w_sc
         # 2. Neural table structure (+ optional RT-DETR-L physical cell detection fusion)
         if self.mode in ("tatr", "wired"):
-            return self.tatr(crop_bgr)
+            return self.tatr(crop_bgr, lines)
         if self.mode == "slanet_plus":
             return self.slanet(crop_bgr)
         if self.mode == "slanet_det":
@@ -1086,6 +1142,76 @@ def is_dash_ink(crop_bgr: np.ndarray, line_h: float) -> bool:
         and bw <= 1.2 * line_h
         and area >= 0.5 * bw * bh
     )
+
+
+_FIGURE_CELL_RE = re.compile(r"[-–( ]*[0-9๐-๙][0-9๐-๙,. ]*%?[) ]*")
+
+
+def find_lone_dashes(table_bgr: np.ndarray, lines: list[dict], line_h: float) -> list[list[float]]:
+    """Boxes of the lone '-' marks printed in a table ("nothing here") that no text line covers.
+
+    Neither the detector nor a cell grid is asked: the mark is a few pixels wide, the detector passes over most of
+    them, and a grid that puts two printed rows in one cell would hide the second. A mark counts when all of this holds:
+      - its shape: one solid flat bar, at least twice as wide as high, no wider than a line is high;
+      - nothing else is printed right around it (a bullet, a tone mark, a dotted or broken rule all have neighbours);
+      - it stands at the middle height of a printed line of the table, where a dash stands, not on the foot of a row;
+      - it is in a column of figures, or it is not alone: another such mark stands in its column or on its row;
+      - it is printed in the ink of the text: a coloured bar beside black print is the key of a chart.
+    A crop with more loose specks than dashes is a dirty scan and gives nothing."""
+    if table_bgr is None or table_bgr.size == 0 or line_h <= 0 or not lines:
+        return []
+    gray = cv2.cvtColor(table_bgr, cv2.COLOR_BGR2GRAY) if table_bgr.ndim == 3 else table_bgr
+    k = max(15, int(round(1.3 * line_h)) | 1)
+    bg = cv2.blur(gray, (k, k)).astype(np.int16)
+    ink = ((bg - gray.astype(np.int16) > 28) & (gray < 195)).astype(np.uint8)
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    if n < 2:
+        return []
+    st = stats[1:].astype(np.float64)
+    x0, y0, w, h, area = st[:, 0], st[:, 1], st[:, 2], st[:, 3], st[:, 4]
+    x1, y1 = x0 + w, y0 + h
+    boxes = np.array([l["bbox"] for l in lines], np.float64)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    covered = ((cx[:, None] >= boxes[None, :, 0] - 1) & (cx[:, None] <= boxes[None, :, 2] + 1)
+               & (cy[:, None] >= boxes[None, :, 1] - 1) & (cy[:, None] <= boxes[None, :, 3] + 1)).any(1)
+    flat = (w >= max(3.0, 0.15 * line_h)) & (w >= 2 * h) & (w <= 1.0 * line_h) & (h <= max(2.0, 0.25 * line_h)) & (area >= 0.6 * w * h)
+    rule = (w > 2.0 * line_h) | (h > 2.0 * line_h)
+    loose = ~covered & ~rule
+    # a mark right beside a line is a tone mark or a point its box cut off; a speck stands on its own
+    away = np.maximum(np.maximum(boxes[None, :, 0] - x1[:, None], x0[:, None] - boxes[None, :, 2]),
+                      np.maximum(boxes[None, :, 1] - y1[:, None], y0[:, None] - boxes[None, :, 3])).min(1) > 0.3 * line_h
+    specks = int((loose & ~flat & away & (area >= 2)).sum())
+    if table_bgr.ndim == 3:
+        colour = table_bgr.max(2).astype(np.int16) - table_bgr.min(2)
+        printed = [colour[int(b[1]):int(b[3]) + 1, int(b[0]):int(b[2]) + 1][ink[int(b[1]):int(b[3]) + 1, int(b[0]):int(b[2]) + 1] > 0] for b in np.maximum(boxes, 0)]
+        text_colour = float(np.median(np.concatenate(printed))) if any(len(v) for v in printed) else 0.0
+    cand = []
+    for i in np.where(loose & flat)[0]:
+        near = (x0 < x1[i] + 0.6 * line_h) & (x1 > x0[i] - 0.6 * line_h) & (y0 < y1[i] + 0.35 * line_h) & (y1 > y0[i] - 0.35 * line_h) & (area >= 2)
+        near[i] = False
+        if (near & ~rule).any():
+            continue
+        # a ruling may be close (the cell's own border) but must not touch: then this is a piece of it
+        around = labels[max(0, int(y0[i]) - 2):int(y1[i]) + 2, max(0, int(x0[i]) - 2):int(x1[i]) + 2]
+        if ((around != 0) & (around != i + 1)).any():
+            continue
+        if table_bgr.ndim == 3:
+            own = np.s_[int(y0[i]):int(y1[i]), int(x0[i]):int(x1[i])]
+            if np.median(colour[own][labels[own] == i + 1]) > text_colour + 60:
+                continue
+        at = (cy[i] - boxes[:, 1]) / np.maximum(1.0, boxes[:, 3] - boxes[:, 1])
+        if ((at >= 0.3) & (at <= 0.8) & (boxes[:, 3] - boxes[:, 1] <= 1.8 * line_h)).any():
+            cand.append(i)
+    if not cand or specks > len(cand):
+        return []
+    fig = np.array([bool(_FIGURE_CELL_RE.fullmatch((l.get("text") or "").strip())) for l in lines])
+    out = []
+    for i in cand:
+        in_figures = (fig & (boxes[:, 0] - line_h <= cx[i]) & (boxes[:, 2] + line_h >= cx[i])).any()
+        fellow = any(j != i and (abs(cx[j] - cx[i]) <= 0.5 * line_h or abs(cy[j] - cy[i]) <= 0.3 * line_h) for j in cand)
+        if in_figures or fellow:
+            out.append([float(x0[i]), float(y0[i]), float(x1[i]), float(y1[i])])
+    return out
 
 
 def find_empty_ink_cells(

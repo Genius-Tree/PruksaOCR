@@ -80,6 +80,7 @@ def test_multipage_pdf_cli(tmp_path):
 def test_small_page_detector_reads_the_page_and_keeps_medium_for_table_crops():
     conv = _load(det_model="small")
     assert conv.table_det is not conv.det
+    assert conv.det.reader == conv.table_det.reader == conv.rec.read_alone
     page = next(conv.convert(_page("ภาษาไทยเป็นภาษาราชการ", "Thai OCR 2026")))
     text = page.markdown.replace(" ", "")
     assert "ภาษาไทยเป็นภาษาราชการ" in text

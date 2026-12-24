@@ -124,7 +124,7 @@ def test_receipt_rows_highlights_only_flagged_price_cell_and_keeps_raw_clean():
     out_html, raw_md = render_receipt_rows_html(pg, idx, sort_rows_fn=_sort_lines_rows_only)
 
     # Raw markdown stays 100% pure without HTML tags or #1 icons
-    assert raw_md == "| 1 | ชเวปส์ซีโร่ | 17.00 |\n| 1 | กล้วยหอมทอง | 9.00N |"
+    assert raw_md == "|  |  |  |\n| ---: | --- | ---: |\n| 1 | ชเวปส์ซีโร่ | 17.00 |\n| 1 | กล้วยหอมทอง | 9.00N |"
     # Highlighted HTML marks ONLY the 9.00N cell with #1 ▲ and popover card
     assert out_html.count("pk-hl-tag") == 1
     assert "pk-td-med" in out_html

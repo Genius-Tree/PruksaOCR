@@ -13,10 +13,18 @@ from collections import defaultdict
 import cv2
 import numpy as np
 
+from .combine import FLOOR, Clusters, Evidence, log_probabilities, mixes
+from .lm import MIXED_SCRIPT
 from .models import model_path, session
 
 H, MAX_W = 48, 3200
+NARROW, WIDE_ENOUGH, MOST = 13.0, 15.0, 2.0      # pixels per character of a line 48 pixels high; how far a line is widened
+_ABOVE_BELOW = re.compile("[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]")      # marks that take no width of their own
+_DOT_ROW = re.compile(r"[.…·]{5,}")
+_DASHES = re.compile(r"[-–—_~=*]")
 _DIGIT = re.compile(r"[0-9๐-๙]")
+_SIGN = re.compile(r"""[^\w\s.,:;/()\[\]'"“”\-\u0E30-\u0E3A\u0E40-\u0E4E]""")      # ฿, %, *: neither a letter nor ordinary punctuation
+_SHORT_FORM = re.compile("(?<![A-Za-zก-ฮะ-ฺเ-๎])(?:[ก-ฮ]{1,3}\\. ?)*[ก-ฮ]{1,4}\\.?(?![A-Za-zก-ฮะ-ฺเ-๎])")      # อว, ภ.พ., ทส: letters without a vowel
 # A point in front counts in ".50" but not in "พ.ศ.2549" or after a row of dots.
 _NUMBER = re.compile(r"(?:[-–—+(]\s*)?(?:฿\s*)?(?:(?<![^\s\-–—+(฿])[.,])?[0-9๐-๙][0-9๐-๙.,]*(?:\s*[-–—)])?")
 
@@ -255,6 +263,27 @@ def _prep(img: np.ndarray) -> np.ndarray:
     return ((x - 0.5) / 0.5).transpose(2, 0, 1)
 
 
+def _dots_lost(was: str, now: str) -> bool:
+    """Whether a row of dots in the reading `was` is gone from the reading `now`, or has dashes and stars in it there."""
+    return len(_DOT_ROW.findall(now)) < len(_DOT_ROW.findall(was)) or \
+        len(_DOT_ROW.findall(was)) > 0 and len(_DASHES.findall(now)) > len(_DASHES.findall(was))
+
+
+def _widened(crop: np.ndarray, text: str) -> np.ndarray:
+    """The picture of a line that reads `text`, made wider if its characters are narrow; else `crop` itself.
+
+    A recognizer looks at a line in steps of 8 pixels and gives at most one character per step, and two like ones in a row
+    need a step between them. Condensed type (till receipts, crowded tables) has characters of 8 to 12 pixels, and some of
+    them got lost: `5,327.00` came out as `5,27.0`. Stretched to `WIDE_ENOUGH` pixels each they are all there."""
+    h, w = crop.shape[:2]
+    each = w * H / max(h, 1) / max(1, len(_ABOVE_BELOW.sub("", text)))
+    if not text or each >= NARROW:
+        return crop
+    return cv2.resize(crop, (round(w * min(MOST, WIDE_ENOUGH / each)), h), interpolation=cv2.INTER_CUBIC)
+
+MIXED = 2.0      # what a word of Thai and Latin letters costs a text when two readings of a line are compared (log-probability)
+
+
 class Recognizer:
     """Batches crops of (nearly) equal width only. Right padding changes the SVTR neck's global attention:
     batching unequal widths together costs ~3 points of exact match, so each batch shares one `bucket`-rounded
@@ -267,10 +296,11 @@ class Recognizer:
                  flip_margin: float = 0.05, bucket: int | None = None, rescorer=None, analyzer=None,
                  flip_auto_cconf: float = 0.92, flip_auto_min: float = 0.72, model_name: str = "rec.onnx",
                  second: "Recognizer | None" = None, second_gate: float = 0.98, second_margin: float = 0.0,
-                 second_min: float = 0.8, second_lm: float = 0.1):
+                 second_min: float = 0.6, second_lm: float = 0.1):
         self.sess = session(model_name, device)
         self.input = self.sess.get_inputs()[0].name
         self.chars = json.load(open(model_path("rec_charset.json"), encoding="utf-8"))["chars"]
+        self.clusters = Clusters(self.chars)
         self.gpu = self.sess.get_providers()[0] != "CPUExecutionProvider"
         # On CPU, right-padding to 16px buckets saves ~10ms/page while distorting SVTR global attention
         # on tight crops (e.g. flipping 52% vs 45% Thai clusters). Default to unpadded exact widths on CPU.
@@ -281,7 +311,7 @@ class Recognizer:
         self.analyzer = analyzer   # audit.CTCAnalyzer or None
         # A second recognizer with the same classes, asked about lines this one is unsure of (char_confidence below
         # `second_gate`) and about every line with a digit: a wrong digit is often read with full confidence, and it
-        # costs the most. `_second_wins` says whose reading of the line is kept.
+        # costs the most. `_choose` says what is kept of the two readings.
         self.second, self.second_gate, self.second_margin = second, second_gate, second_margin
         self.second_min, self.second_lm = second_min, second_lm
 
@@ -293,47 +323,91 @@ class Recognizer:
 
     def recognize_detailed(self, crops: list[np.ndarray], collect_audit: bool = True) -> list[tuple[str, float, float, dict | None, bool]]:
         """BGR crops -> [(text, prod_conf, char_conf, raw_audit_or_None, flipped_180)]."""
-        out = self._read(crops, collect_audit)
+        mine: dict[int, Evidence] | None = {} if self.second is not None else None
+        out = self._read(crops, collect_audit, mine)
         ask = []
         if self.second is not None:
-            ask = [i for i, r in enumerate(out) if r[0] and (r[2] < self.second_gate or _DIGIT.search(r[0]))]
+            ask = [i for i, r in enumerate(out) if r[0] and (r[2] < self.second_gate or _DIGIT.search(r[0]) or MIXED_SCRIPT.search(r[0]))]
         if not ask:
             return out
-        turned = [cv2.rotate(crops[i], cv2.ROTATE_180) if out[i][4] else crops[i] for i in ask]
-        for i, b in zip(ask, self.second.recognize_detailed(turned, collect_audit)):
+        turned = [_widened(cv2.rotate(crops[i], cv2.ROTATE_180) if out[i][4] else crops[i], out[i][0]) for i in ask]
+        theirs: dict[int, Evidence] = {}
+        for n, (i, b) in enumerate(zip(ask, self.second._read(turned, collect_audit, theirs))):
             a = out[i]
             # Two readers disagree about a number, and the second is not guessing: have the line checked, whoever wins.
             differ = _numbers(a[0]) != _numbers(b[0]) or self._after_price(a[0], b[0]) == "other"
             doubt = dict(needs_review=True, has_numeric=True) if b[2] >= self.second_min and differ else {}
-            if not self._second_wins(a, b):
+            text = self._choose(a, b, mine.get(i), theirs.get(n))
+            if text == a[0]:
                 if doubt and b[0] and a[3] is not None:
                     a[3].update(doubt, second_reader_differs={"text": b[0], "conf": round(float(b[2]), 4)})
                 continue
-            if b[3] is not None:   # keep the first recognizer's reading on record
-                b[3]["second_reader"] = {"from": a[0], "to": b[0], "conf": round(float(a[2]), 4)}
+            new = b if text == b[0] else self._mixed(text, a, b, mine[i], theirs[n], collect_audit)
+            if new[3] is not None:   # keep the first recognizer's reading on record
+                new[3]["second_reader"] = {"from": a[0], "to": text, "conf": round(float(a[2]), 4)}
+                if text != b[0]:
+                    new[3]["second_reader"].update(second=b[0], second_conf=round(float(b[2]), 4))
                 if doubt:
-                    b[3].update(doubt)
-                    b[3]["second_reader"]["numbers_differ"] = True
-            out[i] = (*b[:4], a[4])
+                    new[3].update(doubt)
+                    new[3]["second_reader"]["numbers_differ"] = True
+            out[i] = (*new[:4], a[4])
         return out
 
-    def _second_wins(self, a, b) -> bool:
-        """Is the second recognizer's reading `b` of a line better than the first one's `a`?
+    def _choose(self, a, b, pa: Evidence | None, pb: Evidence | None) -> str:
+        """The line's text, given the first recognizer's reading `a` and the second one's `b`: one of the two, or a mix.
 
-        Where both are guessing (handwriting) the surer guess is no better, so `b` must be at least `second_min` sure.
-        The language model has a say, weighted by `second_lm`, because a wrong reading is often no word at all (จากัด
-        for จำกัด). It has none about numbers, their points, commas and signs included: when those differ, the surer
-        reading wins."""
+        `b` must be at least `second_min` sure: where both are guessing (handwriting) it is no help. A tax letter after a
+        price stays unless `b` has another letter there and is surer. Else every mix of the two readings is scored by both
+        recognizers on the picture. The numbers of the best one stand, points, commas and signs included. Among the texts with
+        these numbers the language model has a say as well, weighted by `second_lm`, because a wrong reading is often no word
+        at all (จากัด for จำกัด), and Thai letters that no dictionary word covers count against a text; not where the readings
+        differ in an abbreviation or a code (อว, ภ.พ. 20), which are no words. Thai and Latin letters mixed in a word count
+        against a text (`MIXED`) if another one has none, unless that one has a sign there (ห้อง฿12 for ห้องB12).
+        `a` stays unless another text is better by more than `second_margin`."""
         if not b[0] or b[0] == a[0] or b[2] < self.second_min:
-            return False
+            return a[0]
         after = self._after_price(a[0], b[0])
-        if after:
-            return after == "other" and b[2] > a[2] + self.second_margin
-        lm = self.rescorer.lm if self.rescorer is not None and self.second_lm else None
-        if lm is None or _numbers(a[0]) != _numbers(b[0]):
-            return b[2] > a[2] + self.second_margin
-        score = lambda r: math.log(max(r[1], 1e-300)) + self.second_lm * lm.logp(lm.start, r[0])[0]
-        return score(b) > score(a) + self.second_margin
+        pieces = None if after or pa is None or pb is None else [self.clusters.pieces(r[0]) for r in (a, b)]
+        if pieces is None or None in pieces:
+            return b[0] if after != "lost" and b[2] > a[2] + self.second_margin else a[0]
+        texts = mixes(*pieces)
+        words = ["".join(t) for t in texts]
+        speaks = self.rescorer is not None and self.second_lm > 0 and self._short_forms(a[0]) == self._short_forms(b[0])
+        ids = [[self.clusters.index[c] for c in t] for t in texts]
+        score = 0.5 * (log_probabilities(pa.dense(FLOOR), ids) + log_probabilities(pb.dense(FLOOR), ids))
+        mixed = np.array([bool(MIXED_SCRIPT.search(w)) for w in words])
+        if mixed.any() and not mixed.all():
+            signs = np.array([len(_SIGN.findall(w)) for w in words])
+            if (signs[~mixed] <= signs[mixed].min()).any():
+                score -= MIXED * mixed
+            else:                    # a code (ห้องB12): nothing for the language model
+                speaks = False
+        numbers, best = [_numbers(w) for w in words], int(np.argmax(score))
+        mine = np.where([n == _numbers(a[0]) for n in numbers], score, -np.inf)
+        if score[best] <= mine.max() + self.second_margin:           # the first reading's numbers are as good
+            best = int(np.argmax(mine))
+        score[[n != numbers[best] for n in numbers]] = -np.inf
+        if speaks:
+            lm, oov = self.rescorer.lm, self.rescorer.oov
+            score += [self.second_lm * lm.logp(lm.start, _NUMBER.sub("0", w))[0] - min(3.0, self.rescorer.oov_bonus * oov(w.replace(" ", "")))
+                      for w in words]
+        best = int(np.argmax(score))
+        if a[0] in words and score[best] <= score[words.index(a[0])] + self.second_margin:
+            return a[0]
+        return words[best]
+
+    def _mixed(self, text: str, a, b, pa: Evidence, pb: Evidence, collect_audit: bool):
+        """The result for a line whose text is part `a`, part `b`: no surer than the less sure of the two."""
+        audit = None
+        if collect_audit and self.analyzer is not None:
+            ids = [[self.clusters.index[c] for c in self.clusters.split(text)]]
+            likely = max((pa, pb), key=lambda p: log_probabilities(p.dense(FLOOR), ids)[0])
+            audit = self.analyzer.analyze(likely.dense(), text)
+        return text, min(a[1], b[1]), min(a[2], b[2]), audit
+
+    def _short_forms(self, text: str) -> list[str]:
+        """The abbreviations and codes in a text: letters without a vowel that are no word."""
+        return [t for t in _SHORT_FORM.findall(text) if "." in t or t not in self.rescorer.words]
 
     @staticmethod
     def _after_price(a: str, b: str) -> str:
@@ -343,16 +417,38 @@ class Recognizer:
             return ""
         return "lost" if b[len(a) - 1:] in ("", "0", "4", "U") else "other"
 
-    def _read(self, crops: list[np.ndarray], collect_audit: bool) -> list[tuple[str, float, float, dict | None, bool]]:
-        """This recognizer's own reading of every crop."""
+    def read_alone(self, crops: list[np.ndarray]) -> list[tuple[str, float, float]]:
+        """What this recognizer reads without asking the second one."""
+        return [r[:3] for r in self._read(crops, collect_audit=False)]
+
+    def _read(self, crops: list[np.ndarray], collect_audit: bool,
+              evidence: dict[int, Evidence] | None = None) -> list[tuple[str, float, float, dict | None, bool]]:
+        """This recognizer's own reading of every crop; a line of narrow print is read again from a wider picture
+        (`_widened`). Where the dots of a blank or a leader are lost in that reading or have become dashes, it counts only
+        if it is the surer one: dots are narrow by nature. `evidence`, if given, receives the probabilities behind each."""
+        out = self._read_as_it_is(crops, collect_audit, evidence)
+        wide = {i: _widened(crops[i], r[0]) for i, r in enumerate(out)}
+        narrow = [i for i, c in wide.items() if c is not crops[i]]
+        if not narrow:
+            return out
+        again: dict[int, Evidence] | None = None if evidence is None else {}
+        turned = [cv2.rotate(wide[i], cv2.ROTATE_180) if out[i][4] else wide[i] for i in narrow]
+        for k, (i, r) in enumerate(zip(narrow, self._run(turned, collect_audit and self.analyzer is not None, evidence=again))):
+            if r[0] and (r[2] >= out[i][2] or not _dots_lost(out[i][0], r[0])):
+                out[i] = (*r, out[i][4])
+                if again:
+                    evidence[i] = again[k]
+        return out
+
+    def _read_as_it_is(self, crops, collect_audit, evidence):
         if not crops:
             return []
         want_audit = collect_audit and self.analyzer is not None
         if not self.flip:
-            return [(*r, False) for r in self._run(crops, want_audit)]
+            return [(*r, False) for r in self._run(crops, want_audit, evidence=evidence)]
 
         if self.flip == "auto":
-            upright = self._run(crops, want_audit)
+            upright = self._run(crops, want_audit, evidence=evidence)
             need_flip = [
                 i for i, r in enumerate(upright)
                 if not r[0]
@@ -363,18 +459,25 @@ class Recognizer:
             if not need_flip:
                 return out
             flipped_crops = [cv2.rotate(crops[i], cv2.ROTATE_180) for i in need_flip]
-            flipped_res = self._run(flipped_crops, want_audit)
-            for i, b in zip(need_flip, flipped_res):
+            turned: dict[int, Evidence] | None = None if evidence is None else {}
+            flipped_res = self._run(flipped_crops, want_audit, evidence=turned)
+            for k, (i, b) in enumerate(zip(need_flip, flipped_res)):
                 a = upright[i]
                 if self._prefer_flipped(a[0], a[2], b[0], b[2]):
                     out[i] = (*b, True)
+                    if turned:
+                        evidence[i] = turned[k]
             return out
 
         # Full 180° double-pass (flip=True, original 1.0.0 behavior)
         n, out = len(crops), []
-        res = self._run(list(crops) + [cv2.rotate(c, cv2.ROTATE_180) for c in crops], want_audit, pairs=n)
-        for a, b in zip(res[:n], res[n:]):
-            out.append((*b, True) if self._prefer_flipped(a[0], a[2], b[0], b[2]) else (*a, False))
+        both: dict[int, Evidence] | None = None if evidence is None else {}
+        res = self._run(list(crops) + [cv2.rotate(c, cv2.ROTATE_180) for c in crops], want_audit, pairs=n, evidence=both)
+        for k, (a, b) in enumerate(zip(res[:n], res[n:])):
+            flipped = self._prefer_flipped(a[0], a[2], b[0], b[2])
+            out.append((*b, True) if flipped else (*a, False))
+            if both:
+                evidence[k] = both[k + n if flipped else k]
         return out
 
     def _prefer_flipped(self, text, cconf, flipped_text, flipped_cconf) -> bool:
@@ -384,7 +487,7 @@ class Recognizer:
         return bool(flipped_text) and (
             not text or math.log(max(flipped_cconf, 1e-12)) > math.log(max(cconf, 1e-12)) + self.flip_margin)
 
-    def _run(self, crops, want_audit: bool = False, pairs: int = 0):
+    def _run(self, crops, want_audit: bool = False, pairs: int = 0, evidence: dict[int, Evidence] | None = None):
         """-> [(text, product_confidence, char_confidence, raw_audit or None)] per crop.
 
         `pairs` > 0: crops[i] and crops[i + pairs] are the two readings of one line, of which the caller keeps
@@ -437,6 +540,10 @@ class Recognizer:
                     elif level == 2 and shape != "0":   # the recognizer is clear, the picture does not say
                         letter = "V"
                     if letter:
+                        row = _with_tax_letter(row, self.chars, letter, "H" if letter == "N" else "04Uบ")
+                    if evidence is not None:
+                        evidence[k] = Evidence(row)
+                    if letter:
                         out[k] = self._put_tax_letter(row, read, letter, sure, want_audit)
                         continue
                     out[k] = self._settle(row, *read, want_audit)
@@ -447,9 +554,8 @@ class Recognizer:
         return out
 
     def _put_tax_letter(self, p, read, letter, sure, want_audit):
-        """The line with its last character turned into the tax letter, on record in the audit, and up for review
-        unless `sure`."""
-        p = _with_tax_letter(p, self.chars, letter, "H" if letter == "N" else "04Uบ")
+        """The line with its last character turned into the tax letter (as it is in `p`), on record in the audit, and up
+        for review unless `sure`."""
         new = self._decode(p.argmax(-1), p.max(-1))
         out = self._settle(p, *new, want_audit)
         if out[3] is not None:

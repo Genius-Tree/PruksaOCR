@@ -19,6 +19,7 @@ from html.parser import HTMLParser
 from typing import Callable
 
 from . import schema
+from .mdtext import _FIGURE_CELL_RE, hard_breaks, join_blocks, pipe_table, text_block
 
 _HEADING_LABELS = {"doc_title", "paragraph_title", "title"}
 _SAFE_TABLE_TAGS = {"table", "thead", "tbody", "tfoot", "tr", "th", "td", "br"}
@@ -48,7 +49,8 @@ _KIND_LABELS_TH: dict[str, str] = {
     "lm_rescored": "โมเดลภาษาเลือกคำอ่านต่างจากตัวอ่านหลัก",
     "stray_mark": "เครื่องหมายหลุดจากบรรทัด",
     "tax_letter": "ตัวท้ายราคาอ่านใหม่เป็นรหัสภาษี",
-    "second_reader": "ใช้คำอ่านของตัวอ่านที่สองแทนตัวอ่านหลัก",
+    "read_again": "อ่านซ้ำจากภาพที่ตัดกว้างขึ้นแล้วได้คำอ่านใหม่",
+    "second_reader": "ใช้คำอ่านจากตัวอ่านที่สองแทนหรือร่วมกับตัวอ่านหลัก",
     "second_reader_differs": "ตัวอ่านที่สองอ่านตัวเลขได้ต่างออกไป",
     "vlm_cpu_numeric_mismatch": "ตัวเลข VLM ต่างจาก CPU OCR",
     "slip_qr_mismatch": "ข้อมูลไม่ตรงกับ Thai QR",
@@ -360,12 +362,14 @@ class _TableCellHighlighter(HTMLParser):
             raw_txt = "".join(self._cell_chunks)
             matched = self._match_cell_flag(raw_txt)
             attr_s = "".join(f' {k}="{html.escape(v or "", quote=True)}"' for k, v in self._cell_attrs)
+            figure = " pk-num" if self._cell_tag == "td" and _FIGURE_CELL_RE.fullmatch(raw_txt.strip()) else ""
             if matched is not None:
-                cls = "pk-td-high" if matched.severity == "high" else "pk-td-med"
+                cls = ("pk-td-high" if matched.severity == "high" else "pk-td-med") + figure
                 inner = render_highlighted_span(raw_txt.strip() or raw_txt, matched, self._tip_ids)
                 self._out.append(f'<{self._cell_tag}{attr_s} class="{cls}">{inner}</{self._cell_tag}>')
             else:
                 escaped = html.escape(raw_txt).replace("\n", "<br>")
+                attr_s += f' class="{figure.strip()}"' if figure else ""
                 self._out.append(f"<{self._cell_tag}{attr_s}>{escaped}</{self._cell_tag}>")
             self._in_cell = False
             self._cell_chunks = []
@@ -396,6 +400,38 @@ def highlight_html_table(table_html: str, table_flags: list[FlagEntry], tip_ids:
         notes.append(render_highlighted_span(label, e, tip_ids))
     footer = f'<div class="pk-tbl-notes">{" ".join(notes)}</div>'
     return f'<div class="pk-tbl-wrap">{rendered}{footer}</div>'
+
+
+def _receipt_markdown(rows: list, show: Callable[[str], str]) -> str:
+    """Printed rows (text) and item tables (lists of cells) as Markdown: a table is one only with a blank line around it."""
+    parts: list[str] = []
+    lines: list[str] = []
+    for r in [*rows, []]:
+        if isinstance(r, str):
+            lines.append(r)
+            continue
+        if lines:
+            parts.append(show("\n".join(lines)))
+            lines = []
+        if r:
+            parts.append(pipe_table(r, header=False))
+    return join_blocks(parts)
+
+
+def _rows_of_block(b: schema.Block, lines: list[schema.Line]) -> list[list[int]]:
+    """The lines of a block, grouped as they stand on its printed rows. `b.text` holds one row per line, its pieces joined
+    by a space; where the two do not match, each line is a row."""
+    ids = [i for i in b.line_ids if 0 <= i < len(lines) and (lines[i].text or "").strip()]
+    rows, k = [], 0
+    for row in (b.text or "").split("\n"):
+        first, text = k, None
+        while k < len(ids) and (text is None or len(text) < len(row)):
+            text = lines[ids[k]].text if text is None else text + " " + lines[ids[k]].text
+            k += 1
+        if text != row:
+            return [[i] for i in ids]
+        rows.append(ids[first:k])
+    return rows if k == len(ids) else [[i] for i in ids]
 
 
 def _is_receipt_item_cells(cells: list[str], allow_loose_qty: bool = False) -> bool:
@@ -471,7 +507,7 @@ def render_receipt_rows_html(
         row_html_lines.append("".join(parts_html))
 
     html_blocks: list[str] = []
-    raw_blocks: list[str] = []
+    raw_blocks: list[str | list[list[str]]] = []
     i, n = 0, len(rows)
     while i < n:
         if _is_receipt_item_cells(row_cells[i], allow_loose_qty=True):
@@ -502,9 +538,9 @@ def render_receipt_rows_html(
                         st_attr = f' style="{c_styles[col_i]}"' if c_styles[col_i] else ""
                         tds.append(f"<td{st_attr}{cls}>{inner}</td>")
                     trs.append("<tr>" + "".join(tds) + "</tr>")
-                    md_tbl.append(f"| {row_cells[k][0]} | {row_cells[k][1]} | {row_cells[k][2]} |")
+                    md_tbl.append(row_cells[k])
                 html_blocks.append('<div class="pk-tbl-wrap"><table><tbody>' + "".join(trs) + "</tbody></table></div>")
-                raw_blocks.append("\n".join(md_tbl))
+                raw_blocks.append(md_tbl)
                 i = j
                 continue
         html_blocks.append(f'<div class="pk-line">{row_html_lines[i]}</div>')
@@ -521,7 +557,7 @@ def render_receipt_rows_html(
 
     bar = render_flag_summary_strip(flag_index)
     out_html = f'{bar}<div class="pk-doc-view">{"".join(html_blocks)}</div>'
-    return out_html, "\n".join(raw_blocks)
+    return out_html, _receipt_markdown(raw_blocks, text_block)
 
 
 def render_vlm_receipt_html(page: schema.Page, flag_index: FlagIndex) -> tuple[str, str]:
@@ -560,7 +596,7 @@ def render_vlm_receipt_html(page: schema.Page, flag_index: FlagIndex) -> tuple[s
     tip_ids = _TipIdGen()
     parsed = [_VLM_RECEIPT_ITEM_RE.match(ln) for ln in lines_txt]
     html_blocks: list[str] = []
-    raw_blocks: list[str] = []
+    raw_blocks: list[str | list[list[str]]] = []
     i, n = 0, len(lines_txt)
     while i < n:
         if parsed[i]:
@@ -591,9 +627,9 @@ def render_vlm_receipt_html(page: schema.Page, flag_index: FlagIndex) -> tuple[s
                             f'<td>{html.escape(c1)}</td>'
                             f'<td style="text-align:right;font-family:ui-monospace,SFMono-Regular,Menlo,monospace">{html.escape(c2)}</td></tr>'
                         )
-                    md_tbl.append(f"| {c0} | {c1} | {c2} |")
+                    md_tbl.append([c0, c1, c2])
                 html_blocks.append('<div class="pk-tbl-wrap"><table><tbody>' + "".join(trs) + "</tbody></table></div>")
-                raw_blocks.append("\n".join(md_tbl))
+                raw_blocks.append(md_tbl)
                 i = j
                 continue
 
@@ -620,7 +656,7 @@ def render_vlm_receipt_html(page: schema.Page, flag_index: FlagIndex) -> tuple[s
         html_blocks.append(f'<div class="pk-tbl-notes">{" ".join(notes)}</div>')
 
     bar = render_flag_summary_strip(flag_index)
-    return f'{bar}<div class="pk-doc-view">{"".join(html_blocks)}</div>', "\n".join(raw_blocks)
+    return f'{bar}<div class="pk-doc-view">{"".join(html_blocks)}</div>', _receipt_markdown(raw_blocks, hard_breaks)
 
 
 def render_blocks_html(page: schema.Page, flag_index: FlagIndex) -> str:
@@ -657,20 +693,19 @@ def render_blocks_html(page: schema.Page, flag_index: FlagIndex) -> str:
         # Render line-by-line via exact `block.line_ids` when available
         line_htmls: list[str] = []
         if b.line_ids:
-            for lid in b.line_ids:
-                if not (0 <= lid < len(page.lines)):
-                    continue
-                ln_txt = (page.lines[lid].text or "").strip()
-                if not ln_txt:
-                    continue
-                m_hdr = _MD_HEADING_RE.match(ln_txt)
-                clean_txt = m_hdr.group(2) if m_hdr else ln_txt
-                entry = flag_index.by_line_id.get(lid)
-                if entry is not None:
-                    used_nums.add(entry.num)
-                    line_htmls.append(render_highlighted_span(clean_txt, entry, tip_ids))
-                else:
-                    line_htmls.append(html.escape(clean_txt))
+            for row in _rows_of_block(b, page.lines):
+                cells: list[str] = []
+                for lid in row:
+                    ln_txt = page.lines[lid].text.strip()
+                    m_hdr = _MD_HEADING_RE.match(ln_txt)
+                    clean_txt = m_hdr.group(2) if m_hdr else ln_txt
+                    entry = flag_index.by_line_id.get(lid)
+                    if entry is not None:
+                        used_nums.add(entry.num)
+                        cells.append(render_highlighted_span(clean_txt, entry, tip_ids))
+                    else:
+                        cells.append(html.escape(clean_txt))
+                line_htmls.append('<span class="pk-gap"> </span>'.join(cells))
         else:
             for ln_txt in txt.splitlines():
                 s = ln_txt.strip()

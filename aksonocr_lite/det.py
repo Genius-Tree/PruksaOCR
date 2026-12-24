@@ -328,7 +328,26 @@ def _wide_blur(gray, sigma: float) -> np.ndarray:
     return cv2.resize(cv2.GaussianBlur(small, (0, 0), sigma / f), (w, h), interpolation=cv2.INTER_LINEAR)
 
 
-def _marks_top(img_bgr, axes, strip, why=None) -> float | None:
+def _few_marks_on_letters(left, right, top, bot, own, letters, letter_h, x0, x1, h) -> bool:
+    """A short box over one to three letters whose ink all sits right on them: marks, however tall they are stacked.
+
+    A vowel and a tone mark that touch are as tall as a letter, so height says nothing about a box that holds only one or
+    two such pairs. A line of its own would leave a gap above the letters below it: here every piece ends within a fifth
+    of a letter of the top of the letter it stands over, or of a mark that does."""
+    if x1 - x0 > 2.6 * h or not letters.any():
+        return False
+    idx = np.flatnonzero(own)
+    if len(idx) == 0 or (bot[idx] - top[idx]).max() > 1.35 * letter_h:
+        return False
+    seat = letters | own
+    for i in idx:
+        under = seat & (left < right[i] + 0.1 * letter_h) & (right > left[i] - 0.1 * letter_h) & (bot > bot[i] + 0.05 * letter_h)
+        if not under.any() or top[under].min() - bot[i] > 0.2 * letter_h:
+            return False
+    return True
+
+
+def _marks_top(img_bgr, axes, strip, why=None, stacked: bool = True) -> float | None:
     """Top edge, in the line's own frame, of the marks in `strip` if it holds only upper marks of that line.
 
     `strip` is (x0, y0, x1, y1) in the frame of the line (`axes`, see `_line_axes`; y = 0 is the line's top edge).
@@ -385,16 +404,23 @@ def _marks_top(img_bgr, axes, strip, why=None) -> float | None:
         return 0.0 if y0 >= -0.05 * h else no("no marks")
     # Two stacked marks that touch (ื่ ึ้) can be as tall as a letter, a whole row of them cannot.
     full = own & (tall >= 0.85 * letter_h)
-    if full.sum() > 0.5 * own.sum():
+    few = stacked and _few_marks_on_letters(left, right, top, bot, own, letters, letter_h, x0, x1, h)
+    if full.sum() > 0.5 * own.sum() and not few:
         return no(f"own letters {full.sum()}/{own.sum()}")
     # A run of marks is sparse; a line of text fills its width, or packs many small letters into it.
     n_own, aspect = int(own.sum()), (x1 - x0) / max(y1 - y0, 1.0)
     cover = np.zeros(pw, bool)
     for i in np.flatnonzero(own):
         cover[int((left[i] - ax) * k):int((right[i] - ax) * k)] = True
+    if few:
+        n_own = 1              # stacked and broken marks: what counts is on how many letters they sit
+    elif stacked:
+        near = np.convolve(cover, np.ones(max(1, int(0.1 * h * k))), "same") > 0      # pieces of one broken mark run together
+        n_own = min(n_own, int((np.diff(np.r_[False, near].astype(np.int8)) == 1).sum()))
     cover = cover.sum() / k / max(x1 - x0, 1.0)
-    if (cover > 0.7 and aspect > 1.6) or (cover > 0.6 and aspect > 3.5) or (cover > 0.5 and aspect > 6) or (n_own >= 4 and n_own > 2.2 * aspect):
+    if (not few and cover > 0.7 and aspect > 1.6) or (cover > 0.6 and aspect > 3.5) or (cover > 0.5 and aspect > 6) or (n_own >= 4 and n_own > 2.2 * aspect):
         return no(f"dense {cover:.2f} n {n_own} aspect {aspect:.1f}")
+    n_own = int(own.sum())
     if (n_own >= 2 and y1 - y0 < 1.2 * letter_h) or (n_own >= 3 and tall[own].max() < 0.42 * letter_h):
         return no("small print over large print")
     # Marks sit right on a letter or on another mark. The next text line is further away than that.
@@ -409,14 +435,14 @@ def _marks_top(img_bgr, axes, strip, why=None) -> float | None:
     return float(top[own].min()) - 0.12 * letter_h
 
 
-def _is_writing(reader, crop) -> bool:
+def _is_writing(reader, crop, sure: float = 0.9) -> bool:
     """Does a box taken for a row of marks read as writing after all: a word, or a number of three digits or more?
 
     On 1,071 pages rows of marks were read as one or two digits, often with full confidence ("44", "๘"), so those say
     nothing. Two characters with a letter in them ("A4", "มี", "5%") or three of any kind were never above 0.88."""
     text, _, conf = reader([crop])[0]
     n = len("".join(text.split()))
-    return (conf >= 0.9 and (n >= 3 or (n == 2 and bool(_LETTER.search(text))))) or (conf >= 0.7 and bool(_WORD.search(text)))
+    return (conf >= sure and (n >= 3 or (n == 2 and bool(_LETTER.search(text))))) or (conf >= 0.7 and bool(_WORD.search(text)))
 
 
 def absorb_mark_strips(quads, img_bgr: np.ndarray, reader=None):
@@ -444,7 +470,7 @@ def absorb_mark_strips(quads, img_bgr: np.ndarray, reader=None):
         near = (lo[:, 0] <= hi[i, 0]) & (hi[:, 0] >= lo[i, 0]) & (lo[:, 1] - 0.1 * height <= hi[i, 1]) & (hi[:, 1] >= lo[i, 1])
         for j in np.flatnonzero(near):
             o, along, down, w, h = axes[j]
-            if i == j or j in dropped or h < 12 or w < axes[i][3]:
+            if i == j or j in dropped or h < 12 or w < 0.85 * axes[i][3]:
                 continue
             x, y = (q - o) @ along, (q - o) @ down
             x0, x1, y0, y1 = float(x.min()), float(x.max()), float(y.min()), float(y.max())
@@ -456,8 +482,15 @@ def absorb_mark_strips(quads, img_bgr: np.ndarray, reader=None):
         for _, j, strip in sorted(hits)[:2]:
             top = _marks_top(img_bgr, axes[j], strip)
             if top is not None:
-                if reader is not None and _is_writing(reader, crop_quad(img_bgr, q, allow_rot90=False)):
-                    break
+                # What only the count by runs lets through may be a number written across a form: a lower bar keeps it.
+                plain = _marks_top(img_bgr, axes[j], strip, stacked=False) is not None
+                if reader is not None:
+                    cut = crop_quad(img_bgr, q, allow_rot90=False)
+                    if _is_writing(reader, cut, 0.9 if plain else 0.75):
+                        break
+                    # Vowels and tone marks stand on Thai letters only; a quantity stands on the quantity below it.
+                    if not plain and not re.search("[ก-ฮ]", reader([crop_quad(img_bgr, quads[j], allow_rot90=False)])[0][0]):
+                        break
                 dropped.add(i)
                 new_top[j] = min(new_top.get(j, 0.0), max(top, strip[1]))
                 break
