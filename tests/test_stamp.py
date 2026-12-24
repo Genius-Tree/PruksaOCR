@@ -103,7 +103,8 @@ def test_the_page_is_read_without_the_stamp():
         conv._recognize_quads = lambda page, quads, **kw: seen.update(read=page) or given(page, quads, **kw)
         conv.layout = lambda page: seen.update(layout=page) or layout(page)
         page = conv.page(img)
-        assert seen["layout"] is img and conv.picture(img, page) is img         # shown and laid out as it is
+        assert conv.picture(img, page) is img                          # shown as it is
+        assert seen["layout"] is seen["read"]                          # a stamp upsets the order of the blocks round it
         return page
 
     page = read()

@@ -372,7 +372,7 @@ class Converter:
             img, did_warp = flatten(curved, found)
             found = None if did_warp else found
             tick("dewarp")
-        shown = img                              # the page with its stamps: for the layout model and whoever looks at it
+        shown = img                              # the page with its stamps, for whoever looks at it
         img, stamps, left = self._without_stamps(shown)
         if stamps:                               # text lines are found anew where a stamp was, and nowhere else
             quads = self.det(img, unclip_ratio=self.cfg.det_unclip_ratio)
@@ -384,7 +384,7 @@ class Converter:
         # with tight unclip and NEVER OCR'd twice (eliminates full-page double recognition over tables).
         def _run_layout_det_rec(page_img: np.ndarray):
             ph, pw = page_img.shape[:2]
-            blks = [dict(label=b.label, score=b.score, bbox=b.bbox, order=b.order) for b in self.layout(shown)]
+            blks = [dict(label=b.label, score=b.score, bbox=b.bbox, order=b.order) for b in self.layout(page_img)]
             blks = [b for b in blks if b["label"] not in FIGURE_LABELS or not is_stamp(b["bbox"], stamps)]
             blks = [b for b in blks if b["label"] not in TABLE_LABELS or b["score"] >= self.cfg.table_min_score]
             for b in blks:
