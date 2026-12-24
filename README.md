@@ -161,7 +161,7 @@ for page in conv.convert("financial_report.pdf"):
 
 Keyword arguments are the fields of `aksonocr_lite.Config`. Most CLI flags share the field's name; the ones that
 do not are `--cell-recovery` → `table_cell_recovery` (`cell_recovery=True` is accepted as well), `--no-table-cell-det` →
-`table_cell_det=False`, `--no-rotate` → `rotate=False`, `--no-tables` → `tables=False`,
+`table_cell_det=False`, `--no-rotate` → `rotate=False`, `--no-tables` → `tables=False` (`tables="sure"`, for photos: a table only where its rows stand as they are printed),
 `--no-order-guard` → `order_guard=False`, `--no-frame-order` → `frame_order=False`,
 `--no-row-amounts` → `row_amounts=False`, `--no-dotted-blanks` → `dotted_blanks=False`,
 `--keep-stamps` → `skip_stamps=False`, `--no-table-dashes` → `table_dashes=False`, `--no-line-image` → `line_image=False`,

@@ -37,7 +37,7 @@ from .rec import Recognizer
 from .router import decide_layout_order_from_blocks
 from .slip_audit import audit_slip_and_qr, detect_and_decode_qrs
 from .stamp import Stamp, crosses, cut_round, drop_stamp_lines, find_stamps, is_stamp, lift_stamps, shares_ink, touches
-from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, find_lone_dashes, grid_to_html, is_dash_ink, is_likely_chart_crop
+from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, find_lone_dashes, grid_to_html, is_dash_ink, is_likely_chart_crop, rows_as_printed
 
 HEADING_LABELS = {"doc_title", "paragraph_title"}
 TABLE_LABELS = {"table"}
@@ -64,7 +64,8 @@ class Config:
                                          # cannot be had such a page is read unflattened, with a warning.
                                          # True: every page. False: none (`--no-dewarp`)
     mobile_preprocess: bool = False      # Phase 4B: 4-pt card/slip rectification + chroma-safe CIE L*a*b* shadow flatten (Apache-2.0 OpenCV)
-    tables: bool = True                  # table structure (off: tables are emitted as plain OCR text)
+    tables: bool | str = True            # table structure. False: tables are emitted as plain OCR text. "sure" (photos): only
+                                         # when the rows of every table on the page stand as they are printed
     table_model: str = "tatr"            # tatr (default 1.0.0) | wired (OpenCV wired -> TATR) | slanet_plus (7.8MB) | slanet_det (137MB) | slanext (PP-TableMagic) | slanext_wireless
     table_wired_grid: bool = True        # use pixel-exact OpenCV wired-line grid on fully bordered tables (non-tatr modes)
     table_cell_det: bool = True          # fuse SLANeXt/slanet_det topology with RT-DETR-L physical cell bboxes (Apache-2.0)
@@ -164,6 +165,8 @@ class Config:
     def __post_init__(self) -> None:
         if self.figure_text not in ("keep", "confident", "drop"):
             raise ValueError(f"unsupported figure_text: {self.figure_text!r} (expected 'keep', 'confident' or 'drop')")
+        if self.tables not in (True, False, "sure"):
+            raise ValueError(f"unsupported tables: {self.tables!r} (expected True, False or 'sure')")
         if not (isinstance(self.line_flip, bool) or self.line_flip == "auto"):
             # any other string is truthy and would silently mean "always"
             raise ValueError(f"unsupported line_flip: {self.line_flip!r} (expected True, False or 'auto')")
@@ -472,6 +475,8 @@ class Converter:
             effective_cell_recovery = bool(effective_cell_recovery or auto_cell_rec)
 
         tables = [b for b in blocks if b["label"] in TABLE_LABELS] if self.tatr is not None else []
+        if self.cfg.tables == "sure" and not all(self._rows_as_printed(img, b, lines) for b in tables):
+            tables = []                          # one doubtful table: the whole page stays plain lines, in the order they are printed
         lines, empty_drops = recover_table_dashes(img, lines, empty_drops, tables, keep_crops=keep_crops)
         if self.cfg.table_dashes:
             lines = add_lone_dashes(img, lines, tables, keep_crops=keep_crops)
@@ -1111,6 +1116,17 @@ class Converter:
             replaced.add(id(r))
             extra += got
         return [l for i, l in enumerate(lines) if owner.get(i) not in replaced] + extra
+
+    def _rows_as_printed(self, img, block: dict, lines: list[dict]) -> bool:
+        """Whether the grid found for a table block keeps the rows as they are printed (see `rows_as_printed`)."""
+        H, W = img.shape[:2]
+        x0, y0, x1, y1 = [max(0, int(v)) for v in block["bbox"]]
+        x1, y1 = min(W, x1), min(H, y1)
+        if x1 <= x0 or y1 <= y0:
+            return False
+        inside = [dict(text=l["text"], bbox=[l["bbox"][0] - x0, l["bbox"][1] - y0, l["bbox"][2] - x0, l["bbox"][3] - y0])
+                  for l in lines if _inside(_center(l["bbox"]), block["bbox"])]
+        return rows_as_printed(self.tatr(np.ascontiguousarray(img[y0:y1, x0:x1]), inside)[0], inside)
 
     def _table_html(
         self,

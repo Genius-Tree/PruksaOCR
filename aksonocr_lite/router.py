@@ -5,9 +5,11 @@
     Fast visual/cryptographic routing before running heavy OCR:
       1. BOT Slip-Verify Mini-QR -> `bank_slip` (rows, tables=False, mobile_preprocess=False)
       2. Card / tilted document 4-pt quad (`rectify_card_or_doc`) -> `id_card` / `mobile_photo`
-         (mobile_preprocess=True, rows; enables tables if a wired grid is present inside the rectified doc)
+         (mobile_preprocess=True, rows; enables tables if a wired grid is present inside the rectified doc, and on
+         `mobile_photo` also without one where the rows come out as printed: tables="sure")
       3. PromptPay QR (non-table), camera surround (hand-held receipt/card), or narrow mobile screenshot
-         -> `slip_receipt` (rows, tables=False)
+         -> `slip_receipt` (rows, tables=False; tables="sure" on a camera surround, which is as often a photographed
+         invoice as a receipt)
       4. Strong wired table grid -> `table` (rows, tables=True, cell_recovery=True)
       5. Clean flat document -> `auto_layout` (lets PP-DocLayoutV4 decide table-rows vs multi-column D2RO
          in a single pass with zero extra neural inference)
@@ -128,7 +130,7 @@ class PreRouteResult:
     """Fast pre-OCR visual + QR + rectification routing decision."""
     preset_key: str               # slip_receipt | mobile_card | table | auto_layout
     reading_order: str            # rows | auto | layout
-    tables: bool
+    tables: bool | str            # "sure": only when the rows of every table on the page stand as printed (Config.tables)
     mobile_preprocess: bool
     cell_recovery: bool
     pre_doc_hint: str
@@ -341,7 +343,7 @@ def route_document_pre(img_bgr: np.ndarray, *, check_qr: bool = True) -> PreRout
         return PreRouteResult(
             preset_key="mobile_card",
             reading_order="rows",
-            tables=False,
+            tables="sure",
             mobile_preprocess=True,
             cell_recovery=False,
             pre_doc_hint="mobile_photo",
@@ -384,7 +386,7 @@ def route_document_pre(img_bgr: np.ndarray, *, check_qr: bool = True) -> PreRout
         return PreRouteResult(
             preset_key="slip_receipt",
             reading_order="rows",
-            tables=False,
+            tables="sure",
             mobile_preprocess=False,
             cell_recovery=False,
             pre_doc_hint="receipt_photo",
