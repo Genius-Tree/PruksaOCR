@@ -1056,7 +1056,7 @@ def build_demo() -> gr.Blocks:
                 <p class="pk-tagline">อ่านเอกสารไทย พร้อมชี้จุดที่ควรตรวจ</p>
               </div>
               <nav class="pk-links" aria-label="ลิงก์โครงการ">
-                <a href="https://github.com/Genius-Tree/PruksaOCR/blob/main/BENCHMARKS.md" target="_blank" rel="noopener">ผลทดสอบ 87.45%</a>
+                <a href="https://github.com/Genius-Tree/PruksaOCR/blob/main/BENCHMARKS.md" target="_blank" rel="noopener">ผลทดสอบ 90.0%</a>
                 <a href="https://github.com/Genius-Tree/PruksaOCR" target="_blank" rel="noopener">GitHub</a>
               </nav>
             </header>
