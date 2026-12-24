@@ -1075,6 +1075,47 @@ def match_lines_to_cells(cell_boxes, line_boxes):
     return matched
 
 
+_AMOUNT_RE = re.compile(r"[-–−]?[0-9๐-๙][0-9๐-๙,]*[.,][0-9๐-๙]{2}\s?[A-Za-z]?")      # 27.00, 27.00V
+
+
+def _is_number_line(text: str) -> bool:
+    chars = [c for c in (text or "") if c.isalnum()]
+    return bool(chars) and 2 * sum(c.isdigit() for c in chars) >= len(chars)
+
+
+def _same_printed_row(a: list[float], b: list[float]) -> bool:
+    return min(a[3], b[3]) - max(a[1], b[1]) >= 0.5 * min(a[3] - a[1], b[3] - b[1])
+
+
+def rows_as_printed(cells: list[dict], lines: list[dict]) -> bool:
+    """Whether a predicted grid can be trusted with the printed rows (`lines`: text and bbox, in the pixels of the cells).
+
+    On photos the grid often is wrong where the plain lines are right, so a table is only worth having when
+    - its first row names the columns: at least two cells with print and no amount among them. A till receipt starts with an
+      item, and a grid that glues the first item to the header has that item's sum up there;
+    - no cell holds two numbers printed one below the other: two items became one row;
+    - every number begins in the same row as the text printed beside it, else its item has become someone else's."""
+    if len(lines) < 4 or len({c["row"] for c in cells}) < 2 or len({c["col"] for c in cells}) < 2:
+        return False
+    boxes = [l["bbox"] for l in lines]
+    held = match_lines_to_cells([c["bbox"] for c in cells], boxes)
+    top = [ks for j, ks in held.items() if cells[j]["row"] == 0]
+    names = [(lines[k]["text"] or "").strip() for ks in top for k in ks]
+    if len(top) < 2 or any(_AMOUNT_RE.fullmatch(t) or _SUM_RE.fullmatch(t) for t in names):
+        return False
+    home = {k: j for j, ks in held.items() for k in ks}
+    numbers = [k for k in sorted(home) if _is_number_line(lines[k]["text"])]
+    for n, k in enumerate(numbers):
+        if any(home[k] == home[j] and not _same_printed_row(boxes[k], boxes[j]) for j in numbers[:n]):
+            return False
+        beside = {j: max(boxes[k][0] - boxes[j][2], boxes[j][0] - boxes[k][2]) for j in home
+                  if j != k and _same_printed_row(boxes[k], boxes[j])}
+        beside = {j: gap for j, gap in beside.items() if gap >= -2}
+        if beside and cells[home[min(beside, key=beside.get)]]["row"] != cells[home[k]]["row"]:
+            return False
+    return True
+
+
 def is_likely_chart_crop(
     crop_bgr: np.ndarray,
     block_bbox: list[float],
