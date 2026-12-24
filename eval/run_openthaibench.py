@@ -14,7 +14,6 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-import pyarrow.parquet as pq
 
 from aksonocr_lite.mdtext import join_blocks
 from aksonocr_lite.pipeline import Converter, block_markdown, row_major, sort_block_lines
@@ -35,12 +34,13 @@ def main(argv=None) -> int:
     ap.add_argument("--bench-dir", default=".cache/openthaibench_v1")
     ap.add_argument("--out-dir", default=".cache/openthaibench_v1/akson_preds")
     ap.add_argument("--limit", type=int, default=0, help="optional max pages for quick smoke test")
-    ap.add_argument("--verifier", default="akson_num_h64")
+    ap.add_argument("--verifier", default="akson_num_h64", help="none = the published weights alone, as in a fresh installation")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--layout-model", choices=["v3", "v4"], default="v4")
     ap.add_argument("--reading-order", choices=["rows", "layout", "xycut"], default="layout")
     ap.add_argument("--tag", default="akson_v4")
     a = ap.parse_args(argv)
+    import pyarrow.parquet as pq  # only a real run needs it
 
     bench = Path(a.bench_dir)
     out_dir = Path(a.out_dir)
@@ -58,9 +58,9 @@ def main(argv=None) -> int:
         device=a.device,
         layout_model=a.layout_model,
         reading_order=a.reading_order,
-        verifier=a.verifier,
-        numeric_rescue=True,
-        audit=True,
+        verifier=None if a.verifier == "none" else a.verifier,
+        numeric_rescue=a.verifier != "none",
+        audit=a.verifier != "none",  # an audited line can be read again, so the plain run goes without
     )
 
     p_resc_md = out_dir / f"{a.tag}_rescue_md.jsonl"

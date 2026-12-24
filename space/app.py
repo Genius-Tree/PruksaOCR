@@ -44,6 +44,7 @@ from aksonocr_lite.models import session as ort_session
 from aksonocr_lite.orient import rotate
 from aksonocr_lite.mdtext import pipe_tables
 from aksonocr_lite.pipeline import _sort_lines_rows_only
+from aksonocr_lite.rec import Recognizer
 from aksonocr_lite.router import (
     DocumentClassification,
     PreRouteResult,
@@ -62,11 +63,16 @@ except ImportError:      # the Space may start with an older library than this f
 
 SAMPLES_DIR = Path(__file__).resolve().parent / "samples"
 THERMAL_REC_PATH = os.getenv("PRUKSAOCR_THERMAL_REC", "/cache/rec_thermal.onnx")
+# The page recognizer trained again and the second one that reads beside it. Their weights are not published: a server
+# uses them when the files are there, and reads as before when they are not.
+PAGE_REC_PATH = os.getenv("PRUKSAOCR_PAGE_REC", "/cache/rec_page.onnx")
+SECOND_REC_PATH = os.getenv("PRUKSAOCR_SECOND_REC", "/cache/rec_second.onnx")
 VLM_URL = os.getenv("PRUKSAOCR_VLM_URL", "").strip()
 VLM_MODEL = os.getenv("PRUKSAOCR_VLM_MODEL", "typhoon-ocr2-2b").strip()
 VLM_API_KEY = os.getenv("PRUKSAOCR_VLM_API_KEY", "local").strip()
 REC_MODEL_HYBRID = "Hybrid Auto"
 REC_MODEL_VLM = "VLM ตรง"
+REC_MODEL_PAGE = "CPU ใหม่"
 REC_MODEL_THERMAL = "CPU สลิป"
 REC_MODEL_STOCK = "CPU เดิม"
 
@@ -107,6 +113,7 @@ _BASE_TATR = None
 _BASE_PAGE_ORI = None
 _STOCK_REC_SESS = None
 _THERMAL_REC_SESS = None
+_PAGE_REC = None           # (session of the page recognizer, second recognizer)
 _VLM_CONVERTER: VLMConverter | None = None
 _DUAL_VERIFIER: OpenThai22Verifier | None = None
 _BASE_RESCORER = None      # the language model that comes with the library
@@ -114,6 +121,10 @@ _BASE_RESCORER = None      # the language model that comes with the library
 
 def _has_thermal_rec() -> bool:
     return bool(THERMAL_REC_PATH) and Path(THERMAL_REC_PATH).is_file()
+
+
+def _has_page_rec() -> bool:
+    return all(p and Path(p).is_file() for p in (PAGE_REC_PATH, SECOND_REC_PATH))
 
 
 def _has_vlm() -> bool:
@@ -135,6 +146,31 @@ def get_thermal_rec_session():
     if _THERMAL_REC_SESS is None and _has_thermal_rec():
         _THERMAL_REC_SESS = ort_session(THERMAL_REC_PATH, "cpu")
     return _THERMAL_REC_SESS
+
+
+def get_page_rec(conv: Converter):
+    global _PAGE_REC
+    if _PAGE_REC is None and _has_page_rec():
+        second = Recognizer(conv.cfg.small_device, budget=conv.cfg.rec_budget, flip=False, model_name=SECOND_REC_PATH)
+        second.analyzer = conv.rec.analyzer
+        _PAGE_REC = ort_session(PAGE_REC_PATH, "cpu"), second
+    return _PAGE_REC
+
+
+def use_recognizer(conv: Converter, choice: str, thai_lm: bool) -> None:
+    """Set the shared converter to the recognizers of an engine. Hybrid Auto takes the best ones this server has."""
+    second = None
+    if choice in (REC_MODEL_HYBRID, REC_MODEL_PAGE) and _has_page_rec():
+        conv.rec.sess, second = get_page_rec(conv)
+    elif choice in (REC_MODEL_HYBRID, REC_MODEL_THERMAL) and _has_thermal_rec():
+        conv.rec.sess = get_thermal_rec_session()
+    else:
+        conv.rec.sess = _STOCK_REC_SESS
+    conv.rec.rescorer = _BASE_RESCORER if thai_lm else None
+    conv.rec.second = second
+    conv.cfg.second_rec_path = SECOND_REC_PATH if second is not None else None
+    if second is not None:
+        second.rescorer = conv.rec.rescorer
 
 
 def get_converter() -> Converter:
@@ -553,12 +589,9 @@ def run_ocr(
     actual_is_vlm = False
     hybrid_info: dict | None = None
 
-    def _run_cpu_once(*, prefer_thermal: bool, force_audit: bool):
+    def _run_cpu_once(*, force_audit: bool):
         conv = get_converter()
-        if prefer_thermal and _has_thermal_rec():
-            conv.rec.sess = get_thermal_rec_session()
-        else:
-            conv.rec.sess = _STOCK_REC_SESS
+        use_recognizer(conv, rec_model_choice, enable_thai_lm)
         conv.cfg.reading_order = preset["reading_order"]
         conv.cfg.tables = preset["tables"]
         conv.cfg.table_cell_recovery = preset["cell_recovery"]
@@ -566,7 +599,6 @@ def run_ocr(
         conv.cfg.audit = bool(force_audit or enable_audit or enable_dual_verifier)
         conv.tatr = _BASE_TATR if preset["tables"] else None
         conv.page_ori = _BASE_PAGE_ORI if enable_rotate else None
-        conv.rec.rescorer = _BASE_RESCORER if enable_thai_lm else None
         if enable_dual_verifier:
             conv.verifier = get_dual_verifier()
             conv._verifier_label = "OpenThai2.2"
@@ -601,8 +633,8 @@ def run_ocr(
 
     with _LOCK:
         if want_hybrid:
-            # Stage 1: Fast Thermal/Stock CPU pass with Zero-Halu Audit telemetry
-            cpu_page = _run_cpu_once(prefer_thermal=True, force_audit=True)
+            # Stage 1: Fast CPU pass with Zero-Halu Audit telemetry
+            cpu_page = _run_cpu_once(force_audit=True)
             flat_bgr = get_converter().picture(img_bgr, cpu_page) if getattr(cpu_page, "flattened", False) else None
             cpu_total_s = sum(float(v) for v in (cpu_page.timings or {}).values())
             esc = should_escalate_to_vlm(cpu_page)
@@ -653,8 +685,7 @@ def run_ocr(
                 c_cpu.cfg.audit = False
                 c_cpu.tatr = None
                 c_cpu.page_ori = _BASE_PAGE_ORI if enable_rotate else None
-                c_cpu.rec.sess = _STOCK_REC_SESS
-                c_cpu.rec.rescorer = _BASE_RESCORER if enable_thai_lm else None
+                use_recognizer(c_cpu, REC_MODEL_STOCK, enable_thai_lm)
                 cpu_ref = c_cpu.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
                 flat_bgr = c_cpu.picture(img_bgr, cpu_ref) if getattr(cpu_ref, "flattened", False) else None
             try:
@@ -667,10 +698,7 @@ def run_ocr(
             actual_is_vlm = True
             disp_bgr = _build_disp_bgr(page, apply_lab_flatten=False)
         else:
-            page = _run_cpu_once(
-                prefer_thermal=(rec_model_choice in (REC_MODEL_THERMAL, REC_MODEL_HYBRID)),
-                force_audit=False,
-            )
+            page = _run_cpu_once(force_audit=False)
             flat_bgr = get_converter().picture(img_bgr, page) if getattr(page, "flattened", False) else None
             actual_is_vlm = False
             disp_bgr = _build_disp_bgr(page, apply_lab_flatten=True)
@@ -1028,7 +1056,7 @@ def build_demo() -> gr.Blocks:
                 <p class="pk-tagline">อ่านเอกสารไทย พร้อมชี้จุดที่ควรตรวจ</p>
               </div>
               <nav class="pk-links" aria-label="ลิงก์โครงการ">
-                <a href="https://github.com/Genius-Tree/PruksaOCR/blob/main/BENCHMARKS.md" target="_blank" rel="noopener">ผลทดสอบ 87.45%</a>
+                <a href="https://github.com/Genius-Tree/PruksaOCR/blob/main/BENCHMARKS.md" target="_blank" rel="noopener">ผลทดสอบ 90.0%</a>
                 <a href="https://github.com/Genius-Tree/PruksaOCR" target="_blank" rel="noopener">GitHub</a>
               </nav>
             </header>
@@ -1039,6 +1067,8 @@ def build_demo() -> gr.Blocks:
         if _has_vlm():
             rec_choices.append(REC_MODEL_HYBRID)
             rec_choices.append(REC_MODEL_VLM)
+        if _has_page_rec():
+            rec_choices.append(REC_MODEL_PAGE)
         if _has_thermal_rec():
             rec_choices.append(REC_MODEL_THERMAL)
         rec_choices.append(REC_MODEL_STOCK)
@@ -1172,7 +1202,7 @@ if __name__ == "__main__":
     if os.getenv("PRUKSAOCR_PREWARM", "1") == "1":
         def _prewarm() -> None:
             with _LOCK:
-                get_converter()
+                get_page_rec(get_converter())
                 get_thermal_rec_session()
 
         threading.Thread(target=_prewarm, daemon=True).start()

@@ -37,6 +37,7 @@ from .orient import LineOrientation, PageOrientation, level, level_quads, rotate
 from .rec import Recognizer
 from .router import decide_layout_order_from_blocks
 from .slip_audit import audit_slip_and_qr, detect_and_decode_qrs
+from .stamp import Stamp, crosses, cut_round, drop_stamp_lines, find_stamps, is_stamp, lift_stamps, shares_ink, touches
 from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, find_lone_dashes, grid_to_html, is_dash_ink, is_likely_chart_crop
 
 HEADING_LABELS = {"doc_title", "paragraph_title"}
@@ -70,6 +71,8 @@ class Config:
     table_cell_det: bool = True          # fuse SLANeXt/slanet_det topology with RT-DETR-L physical cell bboxes (Apache-2.0)
     table_prune_empty_cols: bool = True  # prune phantom 100%-empty spacer columns in non-tatr modes
     table_cell_recovery: bool = False    # crop & re-read empty table cells that contain dark ink (recovers missed '-' / '0' / short numbers)
+    skip_stamps: bool = True             # leave out the words of a round ink stamp. A coloured stamp is taken out of the
+                                         # picture before the page is read, so print under it is read clean (see stamp.py)
     table_dashes: bool = True            # put back the lone '-' marks of a table that the detector passed over
     dotted_blanks: bool = True           # put back the dotted blanks of a form ("วันที่ ........ เดือน ........") that the
                                          # detector and the recognizer leave out or shorten
@@ -372,6 +375,12 @@ class Converter:
             img, did_warp = flatten(curved, found)
             found = None if did_warp else found
             tick("dewarp")
+        shown = img                              # the page with its stamps, for whoever looks at it
+        img, stamps, left = self._without_stamps(shown)
+        if stamps:                               # text lines are found anew where a stamp was, and nowhere else
+            quads = self.det(img, unclip_ratio=self.cfg.det_unclip_ratio)
+            found = quads if found is None else [q for q in found if not touches(q, stamps)] + [q for q in quads if touches(q, stamps)]
+            tick("det")
         found_img = img
         h, w = img.shape[:2]
         # Phase 4A: Run layout BEFORE text-line recognition so table/chart regions are detected once
@@ -379,6 +388,7 @@ class Converter:
         def _run_layout_det_rec(page_img: np.ndarray):
             ph, pw = page_img.shape[:2]
             blks = [dict(label=b.label, score=b.score, bbox=b.bbox, order=b.order) for b in self.layout(page_img)]
+            blks = [b for b in blks if b["label"] not in FIGURE_LABELS or not is_stamp(b["bbox"], stamps)]
             blks = [b for b in blks if b["label"] not in TABLE_LABELS or b["score"] >= self.cfg.table_min_score]
             for b in blks:
                 if b["label"] in FORMULA_LABELS:
@@ -431,9 +441,10 @@ class Converter:
             if len(sub_lines) >= 4 and (sum(1 for l in sub_lines if l.get("_flipped")) / len(sub_lines)) >= 0.70:
                 if did_warp:                      # the sheet was flattened upside down: flatten it the right way up
                     img = rotate(curved, 180)
-                    img, did_warp = flatten(img, self.det(img, unclip_ratio=self.cfg.det_unclip_ratio))
+                    shown, did_warp = flatten(img, self.det(img, unclip_ratio=self.cfg.det_unclip_ratio))
                 else:
-                    img = rotate(img, 180)
+                    shown = rotate(shown, 180)
+                img, stamps, left = self._without_stamps(shown)
                 angle = (angle + 180) % 360
                 h, w = img.shape[:2]
                 blocks, lines, empty_drops = _run_layout_det_rec(img)
@@ -443,6 +454,8 @@ class Converter:
         lines = mend_thai_page_scraps(lines, log=mended)
         alone = (lambda some: self._read_alone(img, [np.asarray(l["poly"], np.float32) for l in some])) if self.cfg.second_rec_path else None
         lines = drop_scraps(drop_background(img, lines, log=mended, alone=alone), log=mended)
+        if self.cfg.skip_stamps and any(l["char_confidence"] < 0.7 for l in lines):
+            lines = drop_stamp_lines(lines, left + find_stamps(img, dark=True), log=mended)
         if self.cfg.line_image and is_line_image(w, h, lines, empty_drops):
             lines, empty_drops = self._read_line_image(img, lines, empty_drops, keep_crops=keep_crops)
             tick("line_image")
@@ -630,6 +643,11 @@ class Converter:
                     for sp in a.spans:
                         if sp.kind in READING_RECORDS and sp.kind != "tax_letter":
                             audit_issues.append(sp)
+            for st in stamps:
+                audit_issues.append(schema.AuditSpan(
+                    kind="stamp", severity="low", bbox=[round(v, 1) for v in st.bbox], text="",
+                    message="round stamp: taken out before reading, its own words are not in the text",
+                ))
             for m in mended:
                 audit_issues.append(schema.AuditSpan(
                     kind="stray_mark", severity="low", bbox=list(m["bbox"]), text=m["to"],
@@ -704,7 +722,7 @@ class Converter:
             audit_issues.extend(audit_thai_id_and_dates(emitted))
             decoded_qrs: list[dict] = []
             if self.cfg.audit_slip_qr:
-                slip_issues, decoded_qrs = audit_slip_and_qr(img, emitted, blocks=seq)
+                slip_issues, decoded_qrs = audit_slip_and_qr(shown, emitted, blocks=seq)
                 audit_issues.extend(slip_issues)
             audit_issues.sort(key=lambda s: (_SEV_RANK.get(s.severity, 9), s.bbox[1], s.bbox[0]))
             n_lines = len(emitted)
@@ -747,10 +765,26 @@ class Converter:
             blocks=out_blocks, timings=T if self.cfg.timings else {},
             audit_issues=audit_issues, audit_summary=audit_summary,
         )
-        self._last_read = page, img
+        self._last_read = page, shown
         return page
 
     # ---------------------------------------------------------------- stages
+    def _without_stamps(self, img) -> tuple[np.ndarray, list[Stamp], list[Stamp]]:
+        """The page without its coloured round stamps, the stamps taken out, and those left in.
+
+        Where something else stands in the ink of a stamp, what is there is read first: a line of text in that ink that runs
+        out of the stamp is print, and the stamp stays. A signature is no reason to leave it."""
+        stamps, left = [], []
+        for st in find_stamps(img) if self.cfg.skip_stamps else []:
+            (left if shares_ink(img, st) and self._print_crosses(img, st) else stamps).append(st)
+        return lift_stamps(img, stamps), stamps, left
+
+    def _print_crosses(self, img, stamp: Stamp) -> bool:
+        x0, y0, crop = cut_round(img, stamp, 1.8)
+        lines = self._recognize_quads(crop, self.det(crop, unclip_ratio=self.cfg.det_unclip_ratio))
+        return any(crosses(crop, l, Stamp(stamp.x - x0, stamp.y - y0, stamp.r, stamp.ink)) for l in lines
+                   if l["char_confidence"] >= 0.6 and len(l["text"]) >= 4)
+
     def _follow_lines(self, img, quads):
         """Turn a page whose text lines are not level, whatever the page classifier said.
 

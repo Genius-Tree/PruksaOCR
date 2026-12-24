@@ -55,6 +55,9 @@ def main(argv=None):
     ap.add_argument("--no-dotted-blanks", action="store_true",
                     help="leave out the dotted blanks of a form (by default a row of dots to write on is counted in the "
                          "picture and printed as that many full stops)")
+    ap.add_argument("--keep-stamps", action="store_true",
+                    help="read round ink stamps too (by default their words are left out, and a coloured stamp is taken "
+                         "out of the picture so that print under it is read clean)")
     ap.add_argument("--no-table-dashes", action="store_true",
                     help="leave out the lone dashes of a table that the detector passed over (by default they are put "
                          "back where they stand in a column of figures)")
@@ -99,8 +102,9 @@ def main(argv=None):
         table_model=a.table_model, table_cell_det=not a.no_table_cell_det, table_cell_recovery=a.cell_recovery,
         det_model=a.det_model,
         layout_model=a.layout_model, reading_order=a.reading_order, figure_text=a.figure_text, line_flip=flip_val,
-        order_guard=not a.no_order_guard, settle_order=not a.no_settle_order, frame_order=not a.no_frame_order, row_amounts=not a.no_row_amounts,
-        dotted_blanks=not a.no_dotted_blanks, table_dashes=not a.no_table_dashes,
+        order_guard=not a.no_order_guard, settle_order=not a.no_settle_order, frame_order=not a.no_frame_order,
+        row_amounts=not a.no_row_amounts,
+        dotted_blanks=not a.no_dotted_blanks, table_dashes=not a.no_table_dashes, skip_stamps=not a.keep_stamps,
         line_image=not a.no_line_image, line_fallback=not a.no_line_fallback,
         lm=not a.no_lm, lm_path=a.lm_path, second_rec_path=a.second_rec,
         audit=a.audit or (verifier_val is not None), audit_threshold=a.audit_threshold,
