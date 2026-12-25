@@ -848,6 +848,7 @@ CUSTOM_CSS = """
 /* Left: what to read. It stays in view beside a long result */
 .pk-side { background: var(--pk-pane); border-radius: 20px; padding: 16px !important; gap: 14px !important; }
 .pk-side .block { border-radius: 12px; }
+.pk-side:has(.block.fullscreen) { z-index: 1000; }           /* staying in view makes it a layer of its own, under the result: an enlarged picture has to lift it */
 @media (min-width: 900px) { .pk-side { align-self: flex-start; } }
 @media (min-width: 900px) and (min-height: 800px) {          /* not with the settings open: they would reach below the window */
   .pk-side:not(:has(.pk-adv [data-testid="accordion-content"]:not([style*="none"]))) { position: sticky; top: 16px; }

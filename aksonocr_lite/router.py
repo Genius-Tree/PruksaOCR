@@ -480,6 +480,17 @@ def _has_valid_thai_id13(text: str) -> bool:
     return False
 
 
+def _is_prose(lines: list[str]) -> bool:
+    """A page of running text: five lines or more of 40+ letters, and 45% of the page's letters in them.
+
+    A law, memo or report names receipts, transfer fees and ID cards without being one. Of 116 photographed receipts none
+    has more than 3 such lines or 22% in them, two receipts on A4 paper have 41%; the pages wrongly taken for one have 49%+.
+    """
+    n = [len("".join(t.split())) for t in lines]
+    long = [k for k in n if k >= 40]
+    return len(long) >= 5 and sum(long) >= 0.45 * sum(n)
+
+
 def classify_document_post(
     page: schema.Page,
     *,
@@ -496,6 +507,7 @@ def classify_document_post(
     tbl_ratio = _table_area_ratio(page.blocks, page.width, page.height)
     is_multi = is_multicolumn_blocks(page.blocks, page.width, page.height)
     receipt_rows = 0 if has_formal_table else _count_borderless_receipt_rows(page)
+    prose = _is_prose(full_text.splitlines())           # what its words say then tells nothing about the kind of paper it is
 
     def _make(doc_type: str, conf: str, signals: list[str], *, use_rcpt: bool = False) -> DocumentClassification:
         l_th, l_en = DOC_TYPE_LABELS[doc_type]
@@ -513,7 +525,7 @@ def classify_document_post(
     id_strong = [k for k in _THAI_ID_STRONG_MARKERS if k in low]
     id_sup = [k for k in _THAI_ID_SUPPORT_MARKERS if k in low]
     has_id13 = _has_valid_thai_id13(full_text)
-    if id_strong or (len(id_sup) >= 2 and has_id13):
+    if not prose and (id_strong or (len(id_sup) >= 2 and has_id13)):
         sigs: list[str] = []
         if id_strong:
             sigs.append("บัตรประจำตัวประชาชน")
@@ -542,7 +554,7 @@ def classify_document_post(
             sigs.append(slip_hits[0])
         return _make("bank_slip", "high", sigs, use_rcpt=not has_formal_table)
 
-    if not has_formal_table and (
+    if not has_formal_table and not prose and (
         len(slip_hits) >= 2
         or (len(slip_hits) >= 1 and (has_masked_acct or pp_qr is not None))
     ):
@@ -556,7 +568,7 @@ def classify_document_post(
     # 3. Borderless POS / Thermal Receipt (only when NOT a formal full-page HTML tax-invoice table)
     rcpt_strong = [k for k in _RECEIPT_STRONG_MARKERS if k in low]
     rcpt_weak = [k for k in _RECEIPT_WEAK_MARKERS if k in low]
-    if not has_formal_table and (
+    if not has_formal_table and not prose and (
         rcpt_strong
         or receipt_rows >= 2
         or len(rcpt_weak) >= 2
@@ -570,7 +582,7 @@ def classify_document_post(
 
     # 4. Formal Table / Invoice / Accounting Statement
     inv_hits = [k for k in _INVOICE_TABLE_MARKERS if k in low]
-    if has_formal_table or tbl_ratio >= 0.12 or (len(inv_hits) >= 2 and not is_multi):
+    if has_formal_table or tbl_ratio >= 0.12 or (len(inv_hits) >= 2 and not is_multi and not prose):
         sigs = []
         if has_formal_table:
             sigs.append("พบโครงสร้าง <table>")
@@ -592,7 +604,7 @@ def classify_document_post(
         return _make("mobile_card", "medium", sigs, use_rcpt=not has_formal_table)
 
     # 7. Fallback: General document (preserve pre-route receipt/photo hint if camera surround was detected)
-    if pre_route and pre_route.pre_doc_hint == "receipt_photo" and not has_formal_table:
+    if pre_route and pre_route.pre_doc_hint == "receipt_photo" and not has_formal_table and not prose:
         return _make("receipt", "medium", ["ภาพถ่ายสลิป/ใบเสร็จ"], use_rcpt=True)
     return _make("general_doc", "medium", ["เอกสารทั่วไป"])
 
