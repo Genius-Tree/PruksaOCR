@@ -38,6 +38,7 @@ from .router import decide_layout_order_from_blocks
 from .slip_audit import audit_slip_and_qr, detect_and_decode_qrs
 from .stamp import Stamp, crosses, cut_round, drop_stamp_lines, find_stamps, is_stamp, lift_stamps, shares_ink, touches
 from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, find_lone_dashes, grid_to_html, is_dash_ink, is_likely_chart_crop, rows_as_printed
+from .watermark import drop_copies, lift_watermark, put_back
 
 HEADING_LABELS = {"doc_title", "paragraph_title"}
 TABLE_LABELS = {"table"}
@@ -73,6 +74,8 @@ class Config:
     table_cell_recovery: bool = False    # crop & re-read empty table cells that contain dark ink (recovers missed '-' / '0' / short numbers)
     skip_stamps: bool = True             # leave out the words of a round ink stamp. A coloured stamp is taken out of the
                                          # picture before the page is read, so print under it is read clean (see stamp.py)
+    skip_watermark: bool = True          # leave out a phrase printed in pale ink all over the page behind the text. It
+                                         # is taken out of the picture and the page read again (see watermark.py)
     table_dashes: bool = True            # put back the lone '-' marks of a table that the detector passed over
     dotted_blanks: bool = True           # put back the dotted blanks of a form ("วันที่ ........ เดือน ........") that the
                                          # detector and the recognizer leave out or shorten
@@ -448,9 +451,19 @@ class Converter:
                 angle = (angle + 180) % 360
                 h, w = img.shape[:2]
                 blocks, lines, empty_drops = _run_layout_det_rec(img)
+        watermark = None
+        if self.cfg.skip_watermark:
+            img, watermark = lift_watermark(img, lines)
+            if watermark is not None:
+                tick("watermark")
+                first = lines
+                blocks, lines, empty_drops = _run_layout_det_rec(img)
+                lines = put_back(img, first, lines, watermark)
         lines = filter_bad_lines(lines, page_wh=(w, h))
         set_row_boxes(lines)
         mended: list[dict] = []
+        if watermark is not None:
+            lines = drop_copies(img, lines, watermark, log=mended)
         lines = mend_thai_page_scraps(lines, log=mended)
         alone = (lambda some: self._read_alone(img, [np.asarray(l["poly"], np.float32) for l in some])) if self.cfg.second_rec_path else None
         lines = drop_scraps(drop_background(img, lines, log=mended, alone=alone), log=mended)
@@ -647,6 +660,11 @@ class Converter:
                 audit_issues.append(schema.AuditSpan(
                     kind="stamp", severity="low", bbox=[round(v, 1) for v in st.bbox], text="",
                     message="round stamp: taken out before reading, its own words are not in the text",
+                ))
+            if watermark is not None:
+                audit_issues.append(schema.AuditSpan(
+                    kind="watermark", severity="low", bbox=watermark.sample, text="",
+                    message=f"'{watermark.text}' is printed {len(watermark.places)} times in pale ink behind the text: taken out before reading",
                 ))
             for m in mended:
                 audit_issues.append(schema.AuditSpan(
