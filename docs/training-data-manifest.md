@@ -89,6 +89,11 @@ Not useful for this purpose: `pepder/thai-ocr-text-images` (CC-BY-4.0, 13 rows) 
 
 ### Decision on Thai Wikisource (2026-12-11)
 
+> **Update, 2026-12-25.** This decision holds for the weights published so far. Phase 7 has since trained on proofread
+> Wikisource text: 49,772 lines ([report, section 4](phase7-accuracy-report.md)). Those weights are not published, and
+> whether they can be released under Apache-2.0 is open. The development set below is still unseen by them: none of the
+> 49,772 lines stands on its 300 pages (5 short passages of another training set do).
+
 **Evaluation only.** Its proofread pages are not used as training labels. The transcription text is CC-BY-SA-4.0,
 BY-SA is not compatible with Apache-2.0 (only the Free Art License 1.3 and GPLv3 are listed as compatible), and
 whether trained weights count as an adaptation of their training text is unsettled. Keeping it out of training

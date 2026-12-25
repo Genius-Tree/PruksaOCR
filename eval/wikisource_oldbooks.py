@@ -4,7 +4,8 @@ Thai Wikisource pairs page scans of out-of-copyright books with transcriptions t
 ("validated", quality level 4). That is the one open source of old Thai print with reliable text, and old books are
 where this pipeline trails most on OpenThaiOCR-Bench-v1.
 
-The transcriptions are CC-BY-SA-4.0, so they are used to measure, never to train (docs/training-data-manifest.md).
+The transcriptions are CC-BY-SA-4.0. The pages of this set are used to measure, never to train
+(docs/training-data-manifest.md).
 The benchmark's own `old_books` set is 61 of these pages; every book it drew from is left out here, so this set can
 be used freely during development while the benchmark stays the final test.
 
