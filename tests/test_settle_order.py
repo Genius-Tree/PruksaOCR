@@ -1,0 +1,167 @@
+"""Repairs of the layout model's reading order (`Config.settle_order`, see order.py).
+
+The layouts follow pages on which the model went wrong. Pure-python: no model weights needed."""
+import copy
+
+import pytest
+
+from aksonocr_lite.cli import main
+from aksonocr_lite.order import settle_order
+from aksonocr_lite.pipeline import Config
+
+
+def page(*blocks):
+    """Blocks (name, label, line boxes) in the order the model read them -> what settle_order takes."""
+    lines, seq = [], []
+    for name, label, boxes in blocks:
+        ids = list(range(len(lines), len(lines) + len(boxes)))
+        lines += [[float(v) for v in b] for b in boxes]
+        q = boxes or [(0, 0, 10, 10)]
+        seq.append(dict(name=name, label=label, _lines=ids, bbox=[min(b[0] for b in q), min(b[1] for b in q), max(b[2] for b in q), max(b[3] for b in q)]))
+    return seq, lines
+
+
+def column(x0, x1, y0, n, pitch=22, h=18, last=0.6):
+    """`n` lines of a paragraph, all but the last across the whole column."""
+    return [(x0, y0 + k * pitch, x1 if k < n - 1 or n == 1 else x0 + last * (x1 - x0), y0 + k * pitch + h) for k in range(n)]
+
+
+def names(seq):
+    return [b["name"] for b in seq]
+
+
+def settled(*blocks):
+    seq, lines = page(*blocks)
+    settle_order(seq, lambda i: lines[i])
+    return names(seq)
+
+
+# ---------------------------------------------------------------- the lower of two neighbours read first
+def test_a_heading_read_after_its_text_goes_before_it():
+    assert settled(("text", "text", column(324, 569, 200, 9)), ("head", "paragraph_title", [(392, 181, 503, 199)])) == ["head", "text"]
+
+
+def test_words_of_a_list_read_out_of_turn_go_top_down():
+    word = lambda n, y: (n, "text", [(35, y, 140 + 10 * int(n), y + 40)])
+    assert settled(word("1", 0), word("4", 150), word("3", 100), word("2", 50), word("5", 200)) == list("12345")
+
+
+def test_paragraphs_read_from_the_bottom_up_go_top_down():
+    par = lambda n: (str(n), "text", column(80, 320, 100 * n, 4))          # 84 high, 16 apart
+    assert settled(par(3), par(2), par(1)) == list("123")
+    assert settled(par(4), par(3), par(2), par(1)) == list("1234")
+
+
+@pytest.mark.parametrize("below, above", [
+    (("a", "text", column(80, 320, 400, 4)), ("b", "text", column(330, 570, 100, 4))),               # another column
+    (("a", "text", column(80, 320, 400, 4)), ("b", "text", column(80, 320, 100, 4))),                # far apart
+    (("a", "text", column(80, 320, 190, 4)), ("b", "text", column(270, 330, 166, 1))),               # a scrap at the edge
+    (("a", "text", [(40, 60, 90, 78)]), ("b", "text", [(20, 36, 60, 54)])),                          # steps of a stair
+    (("a", "text", column(80, 320, 190, 4)), ("b", "aside_text", column(80, 320, 166, 1))),          # not body text
+    (("a", "table", column(80, 320, 190, 4)), ("b", "text", column(80, 320, 166, 1))),               # a title above its table
+])
+def test_what_is_not_the_line_above_in_the_same_column_stays(below, above):
+    assert settled(below, above) == ["a", "b"]
+
+
+# ---------------------------------------------------------------- a column left half-way
+def two_columns(gap=26, right_x0=324, right_x1=569, n=(8, 8, 8, 8), wide=None):
+    left, right = (77, 322), (right_x0, right_x1)
+    foot = 100 + 22 * (max(n[:2]) - 1) + 18
+    blocks = [("L1", "text", column(*left, 100, n[0])), ("R1", "text", column(*right, 100, n[1])),
+              ("L2", "text", column(*left, foot + gap, n[2])), ("R2", "text", column(*right, foot + gap, n[3]))]
+    return blocks[:2] + ([wide] if wide else []) + blocks[2:]
+
+
+def test_columns_of_running_text_are_read_one_after_the_other():
+    assert settled(*two_columns()) == ["L1", "L2", "R1", "R2"]
+
+
+def test_columns_with_headings_keep_them_with_their_text():
+    left, right = (77, 322), (324, 569)
+    blocks = [("L1", "text", column(*left, 88, 13)), ("hR1", "paragraph_title", [(331, 102, 561, 120)]), ("R1", "text", column(*right, 124, 11)),
+              ("hL2", "paragraph_title", [(86, 386, 308, 404)]), ("L2", "text", column(*left, 418, 8)),
+              ("hR2", "paragraph_title", [(344, 386, 516, 404)]), ("R2", "text", column(*right, 410, 16))]
+    assert settled(*blocks) == ["L1", "hL2", "L2", "hR1", "R1", "hR2", "R2"]
+
+
+@pytest.mark.parametrize("blocks", [
+    two_columns(gap=60),                                                        # a wide space: two rows of the page
+    two_columns(n=(4, 4, 4, 4)),                                                # short pieces: cards or a form
+    two_columns(n=(8, 3, 8, 3)),                                                # the right one ends long before the left
+    two_columns(right_x1=420),                                                  # a narrow column: notes beside the text
+    two_columns(gap=60, wide=("head", "paragraph_title", [(77, 290, 569, 310)])),
+    two_columns(wide=("fig", "chart", [(324, 280, 569, 290)])),
+])
+def test_columns_stay_where_the_page_reads_in_rows(blocks):
+    assert settled(*blocks) == [b[0] for b in blocks]
+
+
+def test_two_narrow_columns_beside_a_wide_one_are_not_one_column():
+    foot = 100 + 22 * 7 + 18
+    blocks = [("L1", "text", column(77, 322, 100, 8)), ("R1", "text", column(330, 440, 100, 8)), ("L2", "text", column(77, 322, foot + 26, 8)),
+              ("R2", "text", column(450, 560, foot + 26, 8))]
+    assert settled(*blocks) == ["L1", "R1", "L2", "R2"]
+
+
+def test_columns_already_read_to_their_end_stay():
+    a, b, c, d = two_columns()
+    assert settled(a, c, b, d) == ["L1", "L2", "R1", "R2"]
+
+
+# ---------------------------------------------------------------- headings in the margin
+def margin_page(label="aside_text", tall=False):
+    note = lambda n, y, x1=130: (n, label, [(0, y, 12, y + 120) if tall else (0, y, x1, y + 30)])
+    return [note("n1", 142), note("n2", 306), note("n2b", 340), ("p0", "text", column(133, 555, 20, 3, 40, 30)),
+            ("p1", "text", column(133, 555, 145, 4, 40, 30)), ("p2", "text", column(133, 555, 308, 4, 40, 30))]
+
+
+def test_margin_headings_go_before_their_paragraphs():
+    assert settled(*margin_page()) == ["p0", "n1", "p1", "n2", "n2b", "p2"]
+
+
+@pytest.mark.parametrize("blocks", [
+    margin_page(tall=True)[:2] + margin_page()[3:],                              # printed up the side of the page
+    margin_page()[:1] + [("n2", "aside_text", [(0, 700, 130, 730)])] + margin_page()[3:],     # level with nothing
+    margin_page()[:1] + margin_page()[3:],                                       # a single note says nothing of a habit
+    margin_page() + [(f"q{x}", "text", column(x, x + 200, 342, 4, 40, 30)) for x in (600, 900)],   # level with two
+])
+def test_margin_text_whose_paragraphs_are_not_clear_stays(blocks):
+    assert settled(*blocks) == [b[0] for b in blocks]
+
+
+# ---------------------------------------------------------------- in general
+def test_no_block_is_lost_and_a_second_pass_changes_nothing():
+    for blocks in (two_columns(), margin_page(), two_columns(gap=60)):
+        seq, lines = page(*blocks)
+        before = copy.deepcopy(seq)
+        settle_order(seq, lambda i: lines[i])
+        once = names(seq)
+        assert sorted(once) == sorted(names(before)) and all(b in before for b in seq)
+        assert settle_order(seq, lambda i: lines[i]) == 0 and names(seq) == once
+
+
+def test_pages_without_text_lines():
+    for blocks in ([], [("fig", "image", [])], [("fig", "image", []), ("t", "text", [(0, 0, 50, 10)])]):
+        seq, lines = page(*blocks)
+        assert settle_order(seq, lambda i: lines[i]) == 0 and names(seq) == [b[0] for b in blocks]
+
+
+def test_option_is_on_by_default_and_the_command_line_turns_it_off(monkeypatch, tmp_path):
+    import aksonocr_lite
+
+    assert Config().settle_order
+    seen = {}
+
+    class Stop(Exception):
+        pass
+
+    def load(**kw):
+        seen.update(kw)
+        raise Stop
+
+    monkeypatch.setattr(aksonocr_lite, "load", load)
+    for args, want in (([], True), (["--no-settle-order"], False)):
+        with pytest.raises(Stop):
+            main([str(tmp_path / "x.png"), "-o", str(tmp_path), *args])
+        assert seen["settle_order"] is want

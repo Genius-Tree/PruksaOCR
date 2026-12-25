@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
+import pytest
 
 from aksonocr_lite import schema
 from aksonocr_lite.vlm import (
@@ -234,6 +235,21 @@ def test_vlm_omitted_numeric_ignores_how_a_number_is_written():
     assert [sp.text for sp in page.audit_issues if sp.kind == "vlm_omitted_numeric"] == []
 
 
+def test_vlm_footnote_mark_beside_a_number_is_no_omission():
+    """The CPU page writes the mark of a footnote as `[๑]` or `¹`, a VLM as `<sup>`: the figure beside it is the same."""
+    fake_vlm_json = (
+        '[{"bbox": [50, 50, 950, 100], "category": "text", "text": "งบประมาณ ๒,๕๖๗<sup>๑</sup> บาท"},'
+        ' {"bbox": [50, 350, 950, 600], "category": "table", "text": '
+        '"<table><tr><td>ก</td><td>1,500.00<sup>1</sup></td></tr></table>"}]'
+    )
+    cpu_ref = _cpu_page([
+        _cpu_line("งบประมาณ ๒,๕๖๗[๑] บาท", [50.0, 40.0, 950.0, 80.0]),
+        _cpu_line("1,500.00¹", [500.0, 300.0, 900.0, 340.0]),
+    ])
+    page = _vlm_page(fake_vlm_json, cpu_ref)
+    assert [(sp.kind, sp.text) for sp in page.audit_issues if sp.kind in ("vlm_omitted_numeric", "vlm_numeric_elsewhere")] == []
+
+
 def test_vlm_omitted_numeric_only_trusts_confident_cpu_numbers():
     """A CPU line the CPU itself doubted, and numbers of fewer than four digits, are no evidence of an omission."""
     fake_vlm_json = '[{"bbox": [50, 50, 950, 100], "category": "text", "text": "หน้าแรก"}]'
@@ -287,3 +303,50 @@ def test_vlm_digit_read_differently_is_caught_by_the_reverse_check():
     page = _vlm_page(fake_vlm_json, cpu_ref)
     omitted = [(sp.severity, sp.text) for sp in page.audit_issues if sp.kind == "vlm_omitted_numeric"]
     assert omitted == [("high", "๔๕.๘๐")]
+
+
+def test_vlm_reads_the_levelled_picture_of_the_cpu_pass():
+    """Numbers can only be compared line by line when both engines read the same picture of a slanted photo."""
+    from aksonocr_lite.orient import level, rotate
+    img = np.full((800, 1000, 3), 250, dtype=np.uint8)
+    frame = level(rotate(img, 90), 7.0)
+    h, w = frame.shape[:2]
+    seen = []
+    conv = VLMConverter(VLMConfig(rotate=True, audit=True, audit_glare=False, audit_slip_qr=False))
+    conv._get_page_ori = lambda: pytest.fail("the CPU pass has already found which way is up")  # type: ignore[method-assign]
+    conv._call_vlm = lambda im, prompt="": seen.append(im.shape[:2]) or (  # type: ignore[method-assign]
+        '[{"bbox": [100, 100, 900, 200], "category": "text", "text": "ยอดรวม 19,974.54"}]')
+    box = [0.1 * w, 0.1 * h, 0.9 * w, 0.2 * h]
+    line = schema.Line(text="ยอดรวม 19,474.54", confidence=0.98, char_confidence=0.98, bbox=box,
+                       poly=[[box[0], box[1]], [box[2], box[1]], [box[2], box[3]], [box[0], box[3]]])
+    cpu = schema.Page(index=0, width=w, height=h, rotation=90, deskew=7.0, dewarped=False, markdown="", blocks=[],
+                      timings={}, lines=[line])
+    page = conv.convert_image(img, cpu_ref_page=cpu)
+    assert seen == [(h, w)] and (page.rotation, page.deskew, page.width, page.height) == (90, 7.0, w, h)
+    assert "vlm_cpu_numeric_mismatch" in {sp.kind for sp in page.audit_issues}
+    assert page.audit_summary["numbers_checked_against_cpu"] is True
+
+    cpu.width += 40                                                 # boxes of some other picture
+    conv._get_page_ori = lambda: None  # type: ignore[method-assign]
+    page = conv.convert_image(img, cpu_ref_page=cpu)
+    assert (page.width, page.height) == (1000, 800) and page.audit_summary["numbers_checked_against_cpu"] is False
+
+
+def test_vlm_reads_the_flat_picture_of_a_photo():
+    """The CPU pass flattens a photographed page. Its boxes then belong to the flat picture, even where that has the size
+    of the photo, so the VLM has to be given it."""
+    img, flat = np.full((800, 1000, 3), 250, dtype=np.uint8), np.full((800, 1000, 3), 200, dtype=np.uint8)
+    seen = []
+    conv = VLMConverter(VLMConfig(rotate=False, audit=True, audit_glare=False, audit_slip_qr=False))
+    conv._call_vlm = lambda im, prompt="": seen.append(int(im[0, 0, 0])) or (  # type: ignore[method-assign]
+        '[{"bbox": [100, 100, 900, 200], "category": "text", "text": "ยอดรวม 19,974.54"}]')
+    line = schema.Line(text="ยอดรวม 19,474.54", confidence=0.98, char_confidence=0.98, bbox=[100, 80, 900, 160],
+                       poly=[[100, 80], [900, 80], [900, 160], [100, 160]])
+    cpu = schema.Page(index=0, width=1000, height=800, rotation=0, dewarped=True, flattened=True, markdown="", blocks=[],
+                      timings={}, lines=[line])
+    page = conv.convert_image(img, cpu_ref_page=cpu, cpu_ref_image=flat)
+    assert page.flattened and page.dewarped and page.audit_summary["numbers_checked_against_cpu"] is True
+    assert "vlm_cpu_numeric_mismatch" in {sp.kind for sp in page.audit_issues}
+    page = conv.convert_image(img, cpu_ref_page=cpu)
+    assert not page.flattened and page.audit_summary["numbers_checked_against_cpu"] is False
+    assert seen == [200, 250]

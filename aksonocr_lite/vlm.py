@@ -39,9 +39,10 @@ from .audit import (
     has_digits,
     strict_num_stream,
 )
+from .mdtext import hard_breaks, table_rows
 from .inputs import load_pages
 from .mobile import detect_glare_occlusion, rectify_card_or_doc
-from .orient import PageOrientation, rotate
+from .orient import PageOrientation, rotate, upright
 from .slip_audit import audit_slip_and_qr
 
 # Official Typhoon OCR V2 (Apache-2.0) doc2json prompt (from typhoon-ai/typhoon-ocr2-2b model card)
@@ -160,6 +161,8 @@ def _omitted_cpu_numbers(
                     candidates=[[cl.text, round(float(cl.char_confidence), 4)]],
                 ))
     return spans
+
+
 _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 _JSON_FENCE_RE = re.compile(r"```(?:json)?\s*\n(.*?)(?:\n```|$)", re.DOTALL | re.IGNORECASE)
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -291,10 +294,10 @@ def elements_to_markdown(elements: list[dict[str, Any]], keep_header_footer: boo
         txt = (e.get("text") or "").strip()
         if not txt or cat in skip:
             continue
-        if cat == "title" and not txt.startswith("#"):
-            parts.append(f"## {txt}")
+        if cat == "title" and not txt.startswith("#") and "<table" not in txt.lower():
+            parts.append("\n".join(f"## {l.strip()}" for l in txt.splitlines() if l.strip()))
         else:
-            parts.append(txt)
+            parts.append(table_rows(hard_breaks(txt)))
     return "\n\n".join(parts)
 
 
@@ -378,8 +381,12 @@ class VLMConverter:
         img_bgr: np.ndarray,
         page_num: int = 1,
         cpu_ref_page: schema.Page | None = None,
+        cpu_ref_image: np.ndarray | None = None,
     ) -> schema.Page:
-        """Parse a single BGR page with the VLM and run PruksaOCR Zero-Halu verification layers."""
+        """Parse a single BGR page with the VLM and run PruksaOCR Zero-Halu verification layers.
+
+        cpu_ref_page: the same page read by a `Converter`, whose numbers are compared with the VLM's. cpu_ref_image:
+        `converter.picture(img_bgr, cpu_ref_page)`, needed where that page was flattened (`cpu_ref_page.flattened`)."""
         timings: dict[str, float] = {}
         t0 = time.perf_counter()
 
@@ -389,13 +396,22 @@ class VLMConverter:
             work, did_rect = rectify_card_or_doc(work)
             timings["mobile"] = round(time.perf_counter() - t0, 4)
 
-        rot = 0
+        rot, deskew = 0, 0.0
+        photo_area = float(work.shape[0] * work.shape[1])
         t_ori = time.perf_counter()
-        ori = self._get_page_ori()
-        if ori is not None:
-            rot = ori(work)
-            if rot:
-                work = rotate(work, rot)
+        seen = cpu_ref_image
+        if seen is None and cpu_ref_page is not None and not cpu_ref_page.flattened:
+            seen = upright(work, cpu_ref_page)
+        same_frame = seen is not None and cpu_ref_page is not None and seen.shape[1::-1] == (cpu_ref_page.width, cpu_ref_page.height)
+        if same_frame:          # read the picture the CPU pass read, so that the numbers can be compared line by line
+            work, rot, deskew = seen, cpu_ref_page.rotation, cpu_ref_page.deskew
+        else:
+            ori = self._get_page_ori()
+            if ori is not None:
+                rot = ori(work)
+                if rot:
+                    work = rotate(work, rot)
+        flattened = same_frame and cpu_ref_page.flattened
         timings["orient"] = round(time.perf_counter() - t_ori, 4)
 
         h, w = work.shape[:2]
@@ -513,7 +529,7 @@ class VLMConverter:
 
             # Layer 4C: Specular Glare Occlusion Detector (catches VLM guessing over flash/hologram glare!)
             if self.cfg.audit_glare:
-                for gsp in detect_glare_occlusion(work, line_dicts):
+                for gsp in detect_glare_occlusion(work, line_dicts, photo_area=photo_area):
                     if gsp.line_id is not None:
                         gsp.block_id = line_to_block.get(gsp.line_id)
                         flagged_lids.add(gsp.line_id)
@@ -530,7 +546,7 @@ class VLMConverter:
                         flagged_lids.add(sp.line_id)
 
             # Layer 5 (Optional): Cross-check VLM numeric lines against confident pure-vision CPU OCR!
-            if cpu_ref_page is not None and cpu_ref_page.width == w and cpu_ref_page.height == h:
+            if same_frame:
                 _num_tok_re = re.compile(r"[0-9๐-๙](?:[0-9๐-๙,./-]|\s+(?=[0-9๐-๙]))*")
 
                 def _num_tokens(txt: str) -> set[str]:
@@ -634,6 +650,7 @@ class VLMConverter:
                 "total_issues": len(audit_issues),
                 "high_severity_issues": sum(1 for s in audit_issues if s.severity == "high"),
                 "issues_by_kind": dict(Counter(s.kind for s in audit_issues)),
+                **({} if cpu_ref_page is None else {"numbers_checked_against_cpu": same_frame}),
                 "qr_codes_decoded": len(decoded_qrs),
                 "qr_codes_crc_verified": sum(1 for q in decoded_qrs if q.get("parsed") and q["parsed"].get("crc_valid")),
             }
@@ -645,7 +662,10 @@ class VLMConverter:
             width=w,
             height=h,
             rotation=rot,
-            dewarped=bool(did_rect),
+            deskew=deskew,
+            dewarped=bool(did_rect or (same_frame and cpu_ref_page.dewarped)),
+            flattened=flattened,
+            rectified=bool(did_rect or (same_frame and cpu_ref_page.rectified)),
             markdown=md,
             blocks=out_blocks,
             lines=out_lines,

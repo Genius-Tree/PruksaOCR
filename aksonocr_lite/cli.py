@@ -16,7 +16,12 @@ def main(argv=None):
     ap.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     ap.add_argument("--dpi", type=int, default=150, help="PDF render resolution")
     ap.add_argument("--max-pages", type=int, default=None)
-    ap.add_argument("--dewarp", action="store_true", help="flatten curled/photographed pages")
+    dw = ap.add_mutually_exclusive_group()
+    dw.add_argument("--dewarp-auto", dest="dewarp", action="store_const", const="auto", default="auto",
+                    help="flatten only the pages whose text lines lean or fan out, as in a phone photo (default; "
+                         "fetches about 290 MB of weights at the first such page)")
+    dw.add_argument("--dewarp", dest="dewarp", action="store_const", const=True, help="try to flatten every page")
+    dw.add_argument("--no-dewarp", dest="dewarp", action="store_const", const=False, help="never flatten a page")
     ap.add_argument("--mobile-preprocess", action="store_true",
                     help="4-pt card/slip perspective rectification + chroma-safe CIE L*a*b* shadow flattening")
     ap.add_argument("--no-rotate", action="store_true", help="skip page orientation correction")
@@ -37,6 +42,31 @@ def main(argv=None):
     ap.add_argument("--no-order-guard", action="store_true",
                     help="keep the layout model's reading order even when it reads most stacked blocks bottom first "
                          "(by default such a page falls back to rows order)")
+    ap.add_argument("--no-settle-order", action="store_true",
+                    help="keep the layout model's reading order where the lines show another (by default a paragraph "
+                         "read before the one above it, a column of running text left half-way and notes in the "
+                         "margin read in one go are put right)")
+    ap.add_argument("--no-frame-order", action="store_true",
+                    help="join rows across drawn boxes (by default the boxes of a flow chart, form or poster are "
+                         "read one at a time)")
+    ap.add_argument("--no-row-amounts", action="store_true",
+                    help="leave sums of money where the layout model put them (by default a sum boxed on its own goes "
+                         "back to the row of its item)")
+    ap.add_argument("--no-dotted-blanks", action="store_true",
+                    help="leave out the dotted blanks of a form (by default a row of dots to write on is counted in the "
+                         "picture and printed as that many full stops)")
+    ap.add_argument("--keep-stamps", action="store_true",
+                    help="read round ink stamps too (by default their words are left out, and a coloured stamp is taken "
+                         "out of the picture so that print under it is read clean)")
+    ap.add_argument("--keep-watermark", action="store_true",
+                    help="read a watermark like any other print (by default a phrase printed in pale ink all over the "
+                         "page behind the text is taken out of the picture, and the page is read again)")
+    ap.add_argument("--no-raised-numbers", action="store_true",
+                    help="read a small raised number (footnote mark, power) as part of the text beside it (by default it is "
+                         "kept apart: <sup>๑๖</sup> in Markdown, [๑๖] in plain text)")
+    ap.add_argument("--no-table-dashes", action="store_true",
+                    help="leave out the lone dashes of a table that the detector passed over (by default they are put "
+                         "back where they stand in a column of figures)")
     ap.add_argument("--no-line-image", action="store_true",
                     help="do not re-read an input that is itself one text line as a whole")
     ap.add_argument("--no-line-fallback", action="store_true",
@@ -51,6 +81,8 @@ def main(argv=None):
     ap.add_argument("--lm-path", default=None,
                     help="your own character n-gram model instead of the bundled one "
                          "(build: python -m aksonocr_lite.lm build corpus.txt model.npz)")
+    ap.add_argument("--second-rec", default=None, metavar="ONNX",
+                    help="weights of a second recognizer, asked about lines the first is unsure of and lines with digits")
     ap.add_argument("--line-flip", choices=["on", "off", "auto"], default="auto",
                     help="180-deg line re-read: auto (uncertain lines only, default), on (always), off")
     ap.add_argument("--audit", action="store_true",
@@ -76,8 +108,12 @@ def main(argv=None):
         table_model=a.table_model, table_cell_det=not a.no_table_cell_det, table_cell_recovery=a.cell_recovery,
         det_model=a.det_model,
         layout_model=a.layout_model, reading_order=a.reading_order, figure_text=a.figure_text, line_flip=flip_val,
-        order_guard=not a.no_order_guard, line_image=not a.no_line_image, line_fallback=not a.no_line_fallback,
-        lm=not a.no_lm, lm_path=a.lm_path,
+        order_guard=not a.no_order_guard, settle_order=not a.no_settle_order, frame_order=not a.no_frame_order,
+        row_amounts=not a.no_row_amounts,
+        dotted_blanks=not a.no_dotted_blanks, table_dashes=not a.no_table_dashes, skip_stamps=not a.keep_stamps,
+        skip_watermark=not a.keep_watermark, raised_numbers=not a.no_raised_numbers,
+        line_image=not a.no_line_image, line_fallback=not a.no_line_fallback,
+        lm=not a.no_lm, lm_path=a.lm_path, second_rec_path=a.second_rec,
         audit=a.audit or (verifier_val is not None), audit_threshold=a.audit_threshold,
         verifier=verifier_val, verifier_dir=a.verifier_dir, numeric_rescue=a.numeric_rescue,
     )

@@ -4,7 +4,8 @@ import numpy as np
 from aksonocr_lite.det import drop_mark_fragments, sorted_boxes
 from aksonocr_lite.layout import Block, fill_missing_order
 from aksonocr_lite.orient import rotate
-from aksonocr_lite.pipeline import assign_lines, block_markdown, filter_bad_lines, format_html_tables, row_major
+from aksonocr_lite.mdtext import table_rows
+from aksonocr_lite.pipeline import assign_lines, block_markdown, filter_bad_lines, row_major
 from aksonocr_lite.rec import Recognizer
 from aksonocr_lite.table import grid_cells, grid_to_html
 
@@ -67,7 +68,7 @@ def test_filter_drops_tiny_nested_mark():
 def test_markdown_rendering():
     assert block_markdown({"label": "paragraph_title", "score": 1}, "หัวข้อ", 1) == "## หัวข้อ"
     assert block_markdown({"label": "image", "score": .95}, "x", 1) == "<figure>\n</figure>"
-    assert format_html_tables("<table><tr><td>a</td></tr></table>") == "<table>\n<tr>\n<td>a</td>\n</tr>\n</table>"
+    assert table_rows("<table><tr><td>a</td></tr></table>") == "<table>\n<tr><td>a</td></tr>\n</table>"      # one printed row, one line
 
 
 def b(label, x0, y0, x1, y1):
@@ -122,7 +123,7 @@ def test_char_confidence_survives_an_underflowing_product():
 def test_block_markdown_can_keep_a_short_caption():
     figure = {"label": "image", "score": .95}
     assert block_markdown(figure, "ข้าวแดงดอย", 1) == "<figure>\n</figure>"
-    assert block_markdown(figure, "ข้าวแดงดอย", 1, True) == "<figure>\n</figure>\nข้าวแดงดอย"
+    assert block_markdown(figure, "ข้าวแดงดอย", 1, True) == "<figure>\n</figure>\n\nข้าวแดงดอย"
 
 
 # ---------------------------------------------------------------- lm rescoring
@@ -361,6 +362,7 @@ def test_table_crops_are_detected_by_the_table_detector_not_the_page_one():
     conv.layout = lambda img: [Block("table", 0.99, [100.0, 200.0, 500.0, 420.0], 1), Block("text", 0.99, [100.0, 40.0, 500.0, 120.0], 0)]
     conv.det, conv.table_det = FakeDet(), FakeDet()
     conv.verifier = conv.page_ori = conv.tatr = conv.dewarper = None
+    conv.rec = None
     conv._last_table_carry = None
     page = conv.page(np.full((600, 640, 3), 255, np.uint8))
 
@@ -391,7 +393,7 @@ def test_auto_flip_rereads_only_the_lines_the_upright_pass_was_unsure_of():
             self.analyzer = None
             self.batches = []
 
-        def _run(self, crops, want_audit=False, pairs=0):
+        def _run(self, crops, want_audit=False, pairs=0, evidence=None):
             self.batches.append([int(c[0, 0, 0]) for c in crops])
             # crop tag 1 reads confidently upright; tag 2 reads poorly upright and well upside down; tag 3 is empty
             # either way. A flipped crop carries its tag in the opposite corner.

@@ -66,6 +66,8 @@ def model_path(name: str) -> str:
         return str(p)
     from huggingface_hub import hf_hub_download
 
+    if name not in MODEL_FILES:
+        raise FileNotFoundError(f"{name}: no such file, and not one of the published weights")
     repo, fname = MODEL_FILES[name]
     return hf_hub_download(repo, fname)
 
@@ -131,8 +133,11 @@ def cpu_threads() -> int:
 
 
 @lru_cache(maxsize=None)
-def session(name: str, device: str = "auto", threads: int = 0) -> ort.InferenceSession:
+def session(name: str, device: str = "auto", threads: int = 0, keep_memory: bool = True) -> ort.InferenceSession:
+    """keep_memory=False: hand the working memory back after every run instead of keeping it for the next one. For a
+    large net that few pages need; the output is the same."""
     so = ort.SessionOptions()
+    so.enable_cpu_mem_arena = so.enable_mem_pattern = keep_memory
     so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     so.intra_op_num_threads = threads or int(os.getenv("AKSONOCR_THREADS", 0)) or min(cpu_threads(), 16)
     so.log_severity_level = 3
