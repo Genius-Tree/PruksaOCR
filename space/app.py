@@ -991,7 +991,7 @@ CUSTOM_CSS = """
   .pk-links { flex-direction: column; gap: 2px; text-align: right; font-size: 0.84rem; }
   .pk-tagline { font-size: 0.84rem; text-wrap: balance; }
   .pk-links a { white-space: nowrap; }
-  .pk-page { height: 440px !important; }
+  .pk-page:not(.fullscreen) { height: 440px !important; }
   .pk-side { padding: 12px !important; border-radius: 16px; }
   .pk-engine-radio .wrap { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)) !important; }
   .pk-engine-radio label { padding: 9px 4px !important; }
