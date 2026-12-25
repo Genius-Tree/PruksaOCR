@@ -250,6 +250,45 @@ def test_classify_post_formal_tax_invoice_table_never_uses_receipt_formatter():
     assert cls.use_receipt_formatter is False
 
 
+_LAW = [
+    "ข้อ ๑๐๕ ให้องค์กรปกครองส่วนท้องถิ่นจัดทำบัญชีโดยระบบบัญชีคอมพิวเตอร์",
+    "(๑) ระบบงบประมาณ ประกอบด้วยการจัดทำข้อบัญญัติงบประมาณรายจ่าย",
+    "(๒) ระบบรายรับ ประกอบด้วยการรับเงินทุกประเภท รวมทั้งการออกใบเสร็จรับเงิน",
+    "(๓) ระบบรายจ่าย ประกอบด้วยการก่อหนี้ผูกพันและการเบิกจ่ายเงิน รวมทั้งการ",
+    "จัดทำฎีการายงานและทะเบียนต่าง ๆ ที่เกี่ยวข้อง",
+    "(๔) ระบบบัญชี ประกอบด้วยการจัดทำบัญชีและทะเบียนต่าง ๆ รวมทั้งการจัดทำ",
+]
+
+
+def _law_page(*more):
+    return _make_page(lines=[_ln(t, [60, 60 + 40 * i, 700, 90 + 40 * i]) for i, t in enumerate([*_LAW, *more])])
+
+
+@pytest.mark.parametrize("more", [
+    (),                                                                                     # names a receipt
+    ("และให้หักค่าธรรมเนียมการโอนเงินผ่านระบบพร้อมเพย์จากผู้รับเงินตามอัตราที่กำหนด",),               # a transfer
+    ("ให้แนบสำเนาบัตรประจำตัวประชาชนของผู้มีสิทธิรับเงินพร้อมลงลายมือชื่อรับรองสำเนาถูกต้อง",),        # an ID card
+    ("ผู้ขายได้ยื่นใบเสนอราคาและใบแจ้งหนี้พร้อมภาษีมูลค่าเพิ่มตามที่ตกลงกันไว้ในสัญญาแล้ว",),              # an invoice
+])
+def test_a_page_of_running_text_is_not_the_paper_it_talks_about(more):
+    cls = classify_document_post(_law_page(*more))
+    assert (cls.doc_type, cls.use_receipt_formatter) == ("general_doc", False)
+
+
+def test_a_photo_of_running_text_is_no_receipt_by_its_dark_surround():
+    pre = PreRouteResult("slip_receipt", "rows", "sure", False, False, "receipt_photo")
+    assert classify_document_post(_law_page(), pre_route=pre).doc_type == "general_doc"
+    assert classify_document_post(_make_page(lines=[_ln("ร้านอาหาร", [60, 60, 300, 90])]), pre_route=pre).doc_type == "receipt"
+
+
+def test_a_receipt_with_a_few_long_lines_stays_one_and_a_slip_code_beats_running_text():
+    items = [f"รายการที่ {i} 25.00" for i in range(30)]
+    receipt = _make_page(lines=[_ln(t, [60, 20 * i, 700, 18 + 20 * i]) for i, t in enumerate([*_LAW, "ใบเสร็จรับเงิน", *items])])
+    assert classify_document_post(receipt).doc_type == "receipt"
+    qr = [{"parsed": {"standard": "bot_slip_verify", "bank_name": "Kasikornbank", "crc_valid": True}}]
+    assert classify_document_post(_law_page(), decoded_qrs=qr).doc_type == "bank_slip"
+
+
 def test_classify_post_multicolumn_and_general_and_mobile_card():
     mc_page = _make_page(
         width=1100,

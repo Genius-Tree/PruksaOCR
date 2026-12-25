@@ -848,6 +848,7 @@ CUSTOM_CSS = """
 /* Left: what to read. It stays in view beside a long result */
 .pk-side { background: var(--pk-pane); border-radius: 20px; padding: 16px !important; gap: 14px !important; }
 .pk-side .block { border-radius: 12px; }
+.pk-side:has(.block.fullscreen) { z-index: 1000; }           /* staying in view makes it a layer of its own, under the result: an enlarged picture has to lift it */
 @media (min-width: 900px) { .pk-side { align-self: flex-start; } }
 @media (min-width: 900px) and (min-height: 800px) {          /* not with the settings open: they would reach below the window */
   .pk-side:not(:has(.pk-adv [data-testid="accordion-content"]:not([style*="none"]))) { position: sticky; top: 16px; }
@@ -990,7 +991,7 @@ CUSTOM_CSS = """
   .pk-links { flex-direction: column; gap: 2px; text-align: right; font-size: 0.84rem; }
   .pk-tagline { font-size: 0.84rem; text-wrap: balance; }
   .pk-links a { white-space: nowrap; }
-  .pk-page { height: 440px !important; }
+  .pk-page:not(.fullscreen) { height: 440px !important; }
   .pk-side { padding: 12px !important; border-radius: 16px; }
   .pk-engine-radio .wrap { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)) !important; }
   .pk-engine-radio label { padding: 9px 4px !important; }
