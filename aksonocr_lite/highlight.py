@@ -56,6 +56,8 @@ _KIND_LABELS_TH: dict[str, str] = {
     "second_reader": "ใช้คำอ่านจากตัวอ่านที่สองแทนหรือร่วมกับตัวอ่านหลัก",
     "second_reader_differs": "ตัวอ่านที่สองอ่านตัวเลขได้ต่างออกไป",
     "vlm_cpu_numeric_mismatch": "ตัวเลข VLM ต่างจาก CPU OCR",
+    "vlm_omitted_numeric": "ตัวเลขที่ CPU OCR อ่านได้ แต่ไม่มีในผล VLM",
+    "vlm_numeric_elsewhere": "ตัวเลขนี้ในผล VLM ไม่ได้อยู่ตรงตำแหน่งที่ CPU OCR อ่านพบ",
     "slip_qr_mismatch": "ข้อมูลไม่ตรงกับ Thai QR",
     "slip_qr_ref_mismatch": "รหัสอ้างอิงไม่ตรงกับ BOT QR",
     "slip_qr_bank_mismatch": "ธนาคารไม่ตรงกับ BOT QR",

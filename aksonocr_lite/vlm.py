@@ -12,7 +12,8 @@ Key differentiator vs standalone VLM OCR:
     - 2D accounting table arithmetic cross-check on VLM-generated HTML tables
     - BOT Slip Mini-QR & PromptPay EMVCo CRC-16 cryptographic cross-verification
     - Specular glare occlusion detection (flags VLM guesses over flash/hologram glare)
-    - Optional CPU CTC numeric cross-check (flags numeric disagreements between VLM & pure-vision OCR)
+    - Optional CPU CTC numeric cross-check, both ways: a VLM number that disagrees with pure-vision OCR, and
+      a number pure-vision OCR read with confidence that the VLM output lacks or has only somewhere else
 """
 from __future__ import annotations
 
@@ -59,6 +60,109 @@ TYPHOON_OCR2_PROMPT = """- Extract layout information from the provided PDF imag
 - Final output must be a single JSON object."""
 
 _SEV_RANK = {"high": 0, "medium": 1, "low": 2}
+
+_THAI_DIGITS_TO_ARABIC = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
+_NUM_RUN_RE = re.compile(r"[0-9][0-9,./-]*")                      # one number as written, no space inside
+_NUM_GROUP_RE = re.compile(r"[0-9](?:[0-9,./-]|\s+(?=[0-9]))*")   # runs joined across spaces: 1 2345 67890 12 1
+_MIN_OMIT_DIGITS = 4   # the forward check's floor: page numbers and list markers are no evidence of an omission
+
+
+def _only_digits(s: str) -> str:
+    return "".join(ch for ch in s if "0" <= ch <= "9")
+
+
+def _number_groups(text: str) -> list[tuple[str, str, list[tuple[str, str]]]]:
+    """Numbers of a line as (written, digits, runs).
+
+    A run is one number with no space inside; a group is one or more runs joined across spaces. `digits` has
+    Thai digits as Arabic and every separator dropped, so `1,234.50`, `1234.50` and `๑,๒๓๔.๕๐` compare equal.
+    """
+    text = text or ""
+    t = text.translate(_THAI_DIGITS_TO_ARABIC)          # one character for one: offsets still fit `text`
+    out = []
+    for m in _NUM_GROUP_RE.finditer(t):
+        runs = [
+            (text[m.start() + r.start():m.start() + r.end()].rstrip(",./-"), _only_digits(r.group(0)))
+            for r in _NUM_RUN_RE.finditer(m.group(0))
+        ]
+        out.append((text[m.start():m.end()].strip().rstrip(",./-"), _only_digits(m.group(0)), runs))
+    return out
+
+
+def _omitted_cpu_numbers(
+    cpu_lines: list[schema.Line],
+    vlm_lines: list[dict[str, Any]],
+    figure_boxes: list[list[float]],
+) -> list[schema.AuditSpan]:
+    """Numbers the CPU read with confidence that the VLM output lacks, reported where the CPU saw them.
+
+    The forward cross-check asks whether each VLM number exists on the CPU side, so a VLM that leaves out an
+    amount column passes it with no finding at all. This is the other direction. Three outcomes:
+
+    - the number is nowhere in the VLM output, because the VLM left it out or read other digits there:
+      `vlm_omitted_numeric`, high;
+    - it is in the VLM output, but not near where the CPU read it (a total kept in a sentence and dropped
+      from its table cell): `vlm_numeric_elsewhere`, medium;
+    - either of the two inside a region the VLM returned as a figure, whose text it leaves out by design: low.
+
+    Numbers are compared as digit strings, so separators, Thai or Arabic digits and grouping do not count as a
+    difference, and cells that one engine put on one line and the other on two are matched run by run.
+    """
+    where: dict[str, list[list[float]]] = {}
+    for ld in vlm_lines:
+        for _written, digits, runs in _number_groups(ld["text"]):
+            for key in {digits, *(d for _w, d in runs)}:
+                where.setdefault(key, []).append(ld["bbox"])
+
+    def status(digits: str, box: list[float]) -> str:
+        boxes = where.get(digits)
+        if not boxes:
+            return "absent"
+        x1, y1, x2, y2 = box
+        m = max(8.0, y2 - y1)   # VLM boxes are whole blocks or even slices of one: allow a line height of slack
+        for ox1, oy1, ox2, oy2 in boxes:
+            if min(x2 + m, ox2) > max(x1 - m, ox1) and min(y2 + m, oy2) > max(y1 - m, oy1):
+                return "here"
+        return "elsewhere"
+
+    spans: list[schema.AuditSpan] = []
+    for cl in cpu_lines:
+        box = [float(v) for v in cl.bbox]
+        cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+        in_figure = any(fx1 <= cx <= fx2 and fy1 <= cy <= fy2 for fx1, fy1, fx2, fy2 in figure_boxes)
+        for written, digits, runs in _number_groups(cl.text):
+            if len(digits) < _MIN_OMIT_DIGITS:
+                continue
+            units = [(written, digits, status(digits, box))]
+            if units[0][2] == "absent" and len(runs) > 1:
+                # the CPU put two cells on one line: judge each number on its own, unless none is found either
+                parts = [(w, d, status(d, box)) for w, d in runs if len(d) >= _MIN_OMIT_DIGITS]
+                if parts and any(st != "absent" for _w, _d, st in parts):
+                    units = parts
+            for w, _d, st in units:
+                if st == "here":
+                    continue
+                conf = f"{cl.char_confidence:.2f}" if cl.char_confidence else "n/a"
+                if st == "absent":
+                    kind, sev = "vlm_omitted_numeric", "high"
+                    msg = f"pure-vision CPU OCR read '{w}' here (confidence {conf}) but the VLM output has no such number"
+                    tail = "dropped here or read as something else; verify pixels"
+                else:
+                    kind, sev = "vlm_numeric_elsewhere", "medium"
+                    msg = (f"pure-vision CPU OCR read '{w}' here (confidence {conf}); the VLM output has this number "
+                           "only in another place")
+                    tail = "it may have been dropped here; verify pixels"
+                if in_figure:
+                    sev = "low"
+                    tail = "inside a region the VLM returned as a figure, whose text it does not transcribe"
+                msg += " — " + tail
+                spans.append(schema.AuditSpan(
+                    kind=kind, severity=sev, bbox=list(cl.bbox), text=w, message=msg,
+                    candidates=[[cl.text, round(float(cl.char_confidence), 4)]],
+                ))
+    return spans
+
+
 _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 _JSON_FENCE_RE = re.compile(r"```(?:json)?\s*\n(.*?)(?:\n```|$)", re.DOTALL | re.IGNORECASE)
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -501,6 +605,11 @@ class VLMConverter:
                                     ))
                                     flagged_lids.add(ld["_line_id"])
                                     break
+
+                # ...and the other direction: confident CPU numbers the VLM output lacks (no VLM line to attach to)
+                audit_issues.extend(_omitted_cpu_numbers(
+                    confident_cpu_lines, line_dicts, [b.bbox for b in out_blocks if b.label == "figure"]
+                ))
 
             # Attach LineAudit objects to out_lines so UI overlays highlight flagged VLM boxes
             spans_by_lid: dict[int, list[schema.AuditSpan]] = {}
