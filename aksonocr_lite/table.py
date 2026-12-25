@@ -15,6 +15,7 @@ import statistics
 import cv2
 import numpy as np
 
+from .mdtext import marked_up
 from .models import session
 
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
@@ -64,7 +65,8 @@ class TableStructure:
         canvas = cv2.copyMakeBorder(crop_bgr, p, p, p, p, cv2.BORDER_CONSTANT, value=(255, 255, 255))
         objs = fit_rows_to_rules(self.detect(canvas), canvas)
         if lines:
-            objs = fit_rows_to_print(objs, [dict(l, bbox=[v + p for v in l["bbox"]]) for l in lines], canvas)
+            placed = [dict(l, bbox=[v + p for v in l["bbox"]]) for l in lines]
+            objs = part_header_from_items(fit_rows_to_print(objs, placed, canvas), placed)
         cells, score = grid_cells(objs)
         for c in cells:
             x0, y0, x1, y1 = c["bbox"]
@@ -131,6 +133,19 @@ def fit_rows_to_rules(objs: list[dict], canvas_bgr: np.ndarray) -> list[dict]:
     return out
 
 
+def _printed_rows(lines: list[dict]) -> tuple[float, list[list[dict]], list[float]]:
+    """The height of a text line, the lines that stand on the same height as one printed row each, and the height of each row."""
+    h = statistics.median(l["bbox"][3] - l["bbox"][1] for l in lines)
+    printed: list[list[dict]] = []
+    for l in sorted(lines, key=lambda l: l["bbox"][1] + l["bbox"][3]):
+        c = (l["bbox"][1] + l["bbox"][3]) / 2
+        if printed and c - statistics.mean((m["bbox"][1] + m["bbox"][3]) / 2 for m in printed[-1]) <= 0.4 * h:
+            printed[-1].append(l)
+        else:
+            printed.append([l])
+    return h, printed, [statistics.mean((m["bbox"][1] + m["bbox"][3]) / 2 for m in p) for p in printed]
+
+
 _SUM_RE = re.compile(r"[-–−+฿$€£ ]*(?:(?:THB|USD)\s*)?[0-9๐-๙]{1,3}(?:,[0-9๐-๙]{3})+(?:\.[0-9๐-๙]+)?(?:\s*(?:บาท|บ\.|THB|USD)|\.?-)?\s*\*{0,2}")
 
 
@@ -146,15 +161,7 @@ def fit_rows_to_print(objs: list[dict], lines: list[dict], canvas_bgr: np.ndarra
     y0, y1 = rows[0]["bbox"][1], rows[-1]["bbox"][3]
     if sum(y0 + 2 < y < y1 - 2 for y in horizontal_rules(canvas_bgr)) >= 2:
         return objs
-    h = statistics.median(l["bbox"][3] - l["bbox"][1] for l in lines)
-    printed: list[list[dict]] = []
-    for l in sorted(lines, key=lambda l: l["bbox"][1] + l["bbox"][3]):
-        c = (l["bbox"][1] + l["bbox"][3]) / 2
-        if printed and c - statistics.mean((m["bbox"][1] + m["bbox"][3]) / 2 for m in printed[-1]) <= 0.4 * h:
-            printed[-1].append(l)
-        else:
-            printed.append([l])
-    mids = [statistics.mean((m["bbox"][1] + m["bbox"][3]) / 2 for m in p) for p in printed]
+    h, printed, mids = _printed_rows(lines)
     if any(b - a < 0.8 * h for a, b in zip(mids, mids[1:])):
         return objs                      # columns that do not share their rows: the print does not say where rows are
     edges = [(a["bbox"][3] + b["bbox"][1]) / 2 for a, b in zip(rows, rows[1:])]
@@ -181,6 +188,52 @@ def fit_rows_to_print(objs: list[dict], lines: list[dict], canvas_bgr: np.ndarra
                 at.append((mids[k] + mids[k + 1]) / 2)
         at.append(b)
         out += [{**o, "bbox": [o["bbox"][0], c, o["bbox"][2], d]} for c, d in zip(at, at[1:])]
+    return out
+
+
+_MONEY = r"(?:[0-9๐-๙]{1,3}(?:,[0-9๐-๙]{3})+(?:\.[0-9๐-๙]+)?|[0-9๐-๙]+\.[0-9๐-๙]{2})(?!\.?[0-9๐-๙])"
+_MONEY_RE = re.compile(rf"[-–−+฿$€£(\s]*(?:(?:THB|USD)\s*)?{_MONEY}\)?(?:\s*(?:บาท|บ\.|THB|USD)|\.?-)?\s*\*{{0,2}}")
+_HOLDS_MONEY_RE = re.compile(_MONEY)
+
+
+def part_header_from_items(objs: list[dict], lines: list[dict]) -> list[dict]:
+    """Make the header a row of its own where the print shows it is one.
+
+    The header is the printed row right above the first one with amounts: several pieces of text, no amount among them or
+    above them, and one of them names the column of an amount. No row, spanning cell or header of the table model holds both
+    of these printed rows: "จำนวนเงิน" over "5,332.80" are two cells. A cell over two header rows has no text level with the
+    amounts and stays whole; where all cells over both rows are such cells, the amounts are a second header row (sizes)."""
+    if len(lines) < 4:
+        return objs
+    h, printed, mids = _printed_rows(lines)
+    bands: list[tuple[list[dict], list[float]]] = []
+    for p, m in zip(printed, mids):      # on a page that leans a little one row stands at two heights
+        if bands and m - bands[-1][1][-1] < 0.8 * h:
+            bands[-1][0].extend(p)
+            bands[-1][1].append(m)
+        else:
+            bands.append((list(p), [m]))
+    k = next((k for k, (p, _) in enumerate(bands) if any(_HOLDS_MONEY_RE.search(m["text"]) for m in p)), 0)
+    if not k or min(len(bands[k - 1][0]), len(bands[k][0])) < 2:
+        return objs
+    (names, above), (item, below) = bands[k - 1], bands[k]
+    sums = [m["bbox"] for m in item if _MONEY_RE.fullmatch(m["text"].strip())]
+    if not any(min(a[2], b["bbox"][2]) > max(a[0], b["bbox"][0]) for a in sums for b in names):
+        return objs                      # the first line of an item over a line with its amounts: nothing stands above them
+    both = [n for n, o in enumerate(objs) if o["bbox"][1] < statistics.mean(above) and statistics.mean(below) < o["bbox"][3]]
+    cells = [n for n in both if objs[n]["label"] in ("table spanning cell", "table projected row header")]
+    glued = [n for n in cells if any(objs[n]["bbox"][0] < (m["bbox"][0] + m["bbox"][2]) / 2 < objs[n]["bbox"][2] for m in item)]
+    if cells and not glued:
+        return objs
+    cut, out = (above[-1] + below[0]) / 2, []
+    for n, o in enumerate(objs):
+        x0, y0, x1, y1 = o["bbox"]
+        if n in glued or n in both and o["label"] in ("table row", "table column header"):
+            out.append({**o, "bbox": [x0, y0, x1, cut]})
+            if o["label"] == "table row":
+                out.append({**o, "bbox": [x0, cut, x1, y1]})
+        else:
+            out.append(o)
     return out
 
 
@@ -1023,6 +1076,47 @@ def match_lines_to_cells(cell_boxes, line_boxes):
     return matched
 
 
+_AMOUNT_RE = re.compile(r"[-–−]?[0-9๐-๙][0-9๐-๙,]*[.,][0-9๐-๙]{2}\s?[A-Za-z]?")      # 27.00, 27.00V
+
+
+def _is_number_line(text: str) -> bool:
+    chars = [c for c in (text or "") if c.isalnum()]
+    return bool(chars) and 2 * sum(c.isdigit() for c in chars) >= len(chars)
+
+
+def _same_printed_row(a: list[float], b: list[float]) -> bool:
+    return min(a[3], b[3]) - max(a[1], b[1]) >= 0.5 * min(a[3] - a[1], b[3] - b[1])
+
+
+def rows_as_printed(cells: list[dict], lines: list[dict]) -> bool:
+    """Whether a predicted grid can be trusted with the printed rows (`lines`: text and bbox, in the pixels of the cells).
+
+    On photos the grid often is wrong where the plain lines are right, so a table is only worth having when
+    - its first row names the columns: at least two cells with print and no amount among them. A till receipt starts with an
+      item, and a grid that glues the first item to the header has that item's sum up there;
+    - no cell holds two numbers printed one below the other: two items became one row;
+    - every number begins in the same row as the text printed beside it, else its item has become someone else's."""
+    if len(lines) < 4 or len({c["row"] for c in cells}) < 2 or len({c["col"] for c in cells}) < 2:
+        return False
+    boxes = [l["bbox"] for l in lines]
+    held = match_lines_to_cells([c["bbox"] for c in cells], boxes)
+    top = [ks for j, ks in held.items() if cells[j]["row"] == 0]
+    names = [(lines[k]["text"] or "").strip() for ks in top for k in ks]
+    if len(top) < 2 or any(_AMOUNT_RE.fullmatch(t) or _SUM_RE.fullmatch(t) for t in names):
+        return False
+    home = {k: j for j, ks in held.items() for k in ks}
+    numbers = [k for k in sorted(home) if _is_number_line(lines[k]["text"])]
+    for n, k in enumerate(numbers):
+        if any(home[k] == home[j] and not _same_printed_row(boxes[k], boxes[j]) for j in numbers[:n]):
+            return False
+        beside = {j: max(boxes[k][0] - boxes[j][2], boxes[j][0] - boxes[k][2]) for j in home
+                  if j != k and _same_printed_row(boxes[k], boxes[j])}
+        beside = {j: gap for j, gap in beside.items() if gap >= -2}
+        if beside and cells[home[min(beside, key=beside.get)]]["row"] != cells[home[k]]["row"]:
+            return False
+    return True
+
+
 def is_likely_chart_crop(
     crop_bgr: np.ndarray,
     block_bbox: list[float],
@@ -1351,7 +1445,7 @@ def grid_to_html(cells, lines, prune_empty_cols: bool = False):
             tag = "th" if cell["is_header"] else "td"
             attrs = (f' rowspan="{cell["rowspan"]}"' if cell["rowspan"] > 1 else "") + \
                     (f' colspan="{cell["colspan"]}"' if cell["colspan"] > 1 else "")
-            parts.append(f"<{tag}{attrs}>{html.escape(text, quote=False)}</{tag}>")
+            parts.append(f"<{tag}{attrs}>{marked_up(html.escape(text, quote=False))}</{tag}>")
             c += cell["colspan"]
         parts.append("</tr>")
     parts.append("</table>")

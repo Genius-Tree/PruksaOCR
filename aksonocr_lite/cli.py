@@ -58,6 +58,12 @@ def main(argv=None):
     ap.add_argument("--keep-stamps", action="store_true",
                     help="read round ink stamps too (by default their words are left out, and a coloured stamp is taken "
                          "out of the picture so that print under it is read clean)")
+    ap.add_argument("--keep-watermark", action="store_true",
+                    help="read a watermark like any other print (by default a phrase printed in pale ink all over the "
+                         "page behind the text is taken out of the picture, and the page is read again)")
+    ap.add_argument("--no-raised-numbers", action="store_true",
+                    help="read a small raised number (footnote mark, power) as part of the text beside it (by default it is "
+                         "kept apart: <sup>๑๖</sup> in Markdown, [๑๖] in plain text)")
     ap.add_argument("--no-table-dashes", action="store_true",
                     help="leave out the lone dashes of a table that the detector passed over (by default they are put "
                          "back where they stand in a column of figures)")
@@ -105,6 +111,7 @@ def main(argv=None):
         order_guard=not a.no_order_guard, settle_order=not a.no_settle_order, frame_order=not a.no_frame_order,
         row_amounts=not a.no_row_amounts,
         dotted_blanks=not a.no_dotted_blanks, table_dashes=not a.no_table_dashes, skip_stamps=not a.keep_stamps,
+        skip_watermark=not a.keep_watermark, raised_numbers=not a.no_raised_numbers,
         line_image=not a.no_line_image, line_fallback=not a.no_line_fallback,
         lm=not a.no_lm, lm_path=a.lm_path, second_rec_path=a.second_rec,
         audit=a.audit or (verifier_val is not None), audit_threshold=a.audit_threshold,

@@ -116,7 +116,7 @@ def test_pre_route_handheld_receipt_surround():
     route = route_document_pre(img, check_qr=False)
     assert route.preset_key == "slip_receipt"
     assert route.reading_order == "rows"
-    assert route.tables is False
+    assert route.tables == "sure"            # a photographed invoice looks the same from here
     assert route.mobile_preprocess is False
     assert route.pre_doc_hint == "receipt_photo"
 

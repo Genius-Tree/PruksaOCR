@@ -86,3 +86,20 @@ def test_small_page_detector_reads_the_page_and_keeps_medium_for_table_crops():
     assert "ภาษาไทยเป็นภาษาราชการ" in text
     assert "ThaiOCR2026" in text
 
+
+@pytest.mark.e2e
+@pytest.mark.skipif(FONT is None, reason="no Thai font installed")
+def test_a_small_raised_number_is_kept_apart_and_other_numbers_stay_whole():
+    img = _page("", "ข้อ ๙๓๑๖ แห่งระเบียบนี้ พ.ศ. ๒๕๕๘", "จำนวนเงิน 1,250.00 บาท")
+    d = ImageDraw.Draw(img)
+    f, small = ImageFont.truetype(FONT, 40), ImageFont.truetype(FONT, 24)
+    d.text((100, 120), "ข้อ ๙๓", font=f, fill="black")
+    x = 100 + d.textlength("ข้อ ๙๓", font=f)
+    d.text((x + 2, 116), "๑๖", font=small, fill="black")
+    d.text((x + 60, 120), "ให้หน่วยงานจัดทำรายงาน", font=f, fill="black")
+    conv = _load()
+    page = next(conv.convert(img))
+    assert "๙๓<sup>๑๖</sup>" in page.markdown and "๙๓[๑๖]" in page.text
+    for whole in ("๙๓๑๖", "๒๕๕๘", "1,250.00"):
+        assert whole in page.text
+    assert page.markdown.count("<sup>") == 1

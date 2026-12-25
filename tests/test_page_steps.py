@@ -31,7 +31,7 @@ def converter(blocks, lines=(), cells=None, **cfg):
     conv.cfg = Config(rotate=False, dewarp=False, tables=cells is not None, audit=False, **cfg)
     conv.layout = lambda img: [Block(label, 0.97, [float(v) for v in box], k) for k, (label, *box) in enumerate(blocks)]
     conv.det = conv.table_det = lambda img, unclip_ratio=None: []
-    conv.verifier = conv.page_ori = conv.dewarper = None
+    conv.verifier = conv.page_ori = conv.dewarper = conv.rec = None
     conv.tatr = cells
     conv._last_table_carry = None
     conv.given = []
@@ -205,7 +205,7 @@ def test_lines_are_looked_at_again_right_after_the_first_reading():
     assert called == [("lower", ["อัตรา ()"]), ("wider", ["อัตรา ()"])]
 
 
-@pytest.mark.parametrize("flags,on,second", [([], True, None), (["--no-dotted-blanks", "--no-table-dashes", "--keep-stamps", "--second-rec", "large.onnx"], False, "large.onnx")])
+@pytest.mark.parametrize("flags,on,second", [([], True, None), (["--no-dotted-blanks", "--no-table-dashes", "--no-raised-numbers", "--keep-stamps", "--keep-watermark", "--second-rec", "large.onnx"], False, "large.onnx")])
 def test_the_flags_of_the_command_line_reach_the_converter(monkeypatch, flags, on, second):
     import aksonocr_lite
     from aksonocr_lite.cli import main
@@ -218,4 +218,4 @@ def test_the_flags_of_the_command_line_reach_the_converter(monkeypatch, flags, o
 
     monkeypatch.setattr(aksonocr_lite, "load", lambda **settings: got.update(settings) or Nothing())
     main(["page.png", "-q", *flags])
-    assert (got["dotted_blanks"], got["table_dashes"], got["skip_stamps"], got["second_rec_path"]) == (on, on, on, second)
+    assert (got["dotted_blanks"], got["table_dashes"], got["raised_numbers"], got["skip_stamps"], got["skip_watermark"], got["second_rec_path"]) == (on, on, on, on, on, second)

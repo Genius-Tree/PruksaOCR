@@ -52,7 +52,20 @@ _TOTAL_KEYWORDS = (
 )
 _SUBTOTAL_KEYWORDS = ("รวมย่อย", "รวมเป็นเงิน", "ราคาก่อนภาษี", "มูลค่าสินค้า", "subtotal", "sub-total")
 _GRAND_TOTAL_KEYWORDS = ("รวมทั้งสิ้น", "รวมทั้งหมด", "รวมสุทธิ", "ยอดรวมทั้งหมด", "grand total", "net total")
-_VAT_KEYWORDS = ("ภาษีมูลค่าเพิ่ม", "vat", "7%", "๗%")
+# VAT itself: "vat" as a word of its own (not "private", nor the note "(VAT included)"), 7% as a rate (not the end
+# of "68.7%")
+_VAT_WORD_RE = re.compile(r"ภาษีมูลค่าเพิ่ม|(?<![a-z(])vat(?![a-z]|\s*incl)")
+_VAT_RATE_RE = re.compile(r"(?<![0-9๐-๙.,])[7๗]\s?%")
+# Sums that name no total word: the amount before VAT, the amount after a deduction
+_SUM_BY_POSITION_RE = re.compile(
+    r"(?:ก่อน|before|excl\w*\.?)\s*(?:ภาษีมูลค่าเพิ่ม|vat)|(?:ราคา|มูลค่า|ยอด|เงิน)ก่อนภาษี|หลังหักส่วนลด|after discount"
+)
+# Printed without a minus sign, yet taken off the sum
+_DEDUCTION_KEYWORDS = ("ส่วนลด", "discount", "หัก ณ ที่จ่าย", "เงินมัดจำ", "withholding", "deposit")
+# "รวม 5 รายการ (รวม 26 หน่วย)": says how many items the amount covers, whether or not they are printed above it
+_COUNTED_TOTAL_RE = re.compile(r"รวม\s*([0-9]+)\s*รายการ")
+_ORDINAL_HEAD_RE = re.compile(r"^(?:ลำดับ(?:ที่)?|ที่|ข้อ(?:ที่)?|no\.?|item(?: no\.?)?|#)$")
+_UNIT_HEAD_RE = re.compile(r"^(?:หน่วย(?:นับ)?|unit)$")
 _QTY_KEYWORDS = ("จำนวน", "qty", "quantity", "หน่วย")
 _PRICE_KEYWORDS = ("ราคาต่อหน่วย", "หน่วยละ", "unit price", "price")
 _AMT_KEYWORDS = ("จำนวนเงิน", "เป็นเงิน", "รวมเงิน", "มูลค่า", "amount", "total")
@@ -60,8 +73,8 @@ _NON_ADDITIVE_COL_KEYWORDS = ("ร้อยละ", "%", "เฉลี่ย", "
 _PCT_COL_KEYWORDS = ("ร้อยละ", "%", "percent")
 _NON_ADDITIVE_ROW_KEYWORDS = ("เฉลี่ย", "average", "mean", "avg")
 _CARRY_KEYWORDS = ("ยอดยกมา", "ยอดยกไป", "(ต่อ)", "ต่อจากหน้า", "brought forward", "carried forward")
-# Footnote markers printed against a figure ('-950.00*', '† 1,200'): the cell is still that number.
-_FOOTNOTE_MARK_RE = re.compile(r"^[*†‡]+\s*|\s*[*†‡]+$")
+# Footnote markers printed against a figure ('-950.00*', '† 1,200', '350¹'): the cell is still that number.
+_FOOTNOTE_MARK_RE = re.compile(r"^[*†‡⁰¹²³⁴-⁹]+\s*|\s*[*†‡⁰¹²³⁴-⁹]+$")
 # A tax letter printed right after a price ("27.00V", "42.50N"; H is an N misread): the cell is still that number.
 # No other letters: "5.50A", "2.35B" and "900.00M" are not prices.
 AFTER_PRICE = r"(?<=\.[0-9]{2})[VNH]"
@@ -826,6 +839,12 @@ def detect_ink_loss(
 
 
 # ------------------------------------------------------------------ Layer 4B: Accounting Table Arithmetic Auditor
+def _span_of(value: str | None) -> int:
+    """A rowspan/colspan as written by a table model or a VLM, which may quote it twice (rowspan="\\"2\\"")."""
+    m = re.search(r"[0-9]+", value or "")
+    return min(max(1, int(m.group())), 1000) if m else 1
+
+
 class _HTMLTableGridParser(HTMLParser):
     """Parse <table> HTML with rowspan/colspan into a 2D grid of cell texts."""
 
@@ -838,25 +857,27 @@ class _HTMLTableGridParser(HTMLParser):
         self._rs = 1
         self._cs = 1
         self._is_th = False
+        self._raised = False         # in <sup>: a footnote's number is no part of the figure beside it
 
     def handle_starttag(self, tag, attrs):
         t = tag.lower()
+        self._raised |= t == "sup"
         if t == "tr":
             self._cur_row = []
         elif t in ("td", "th") and self._cur_row is not None:
             ad = dict(attrs)
             self._in_cell = True
             self._buf = []
-            self._rs = max(1, int(ad.get("rowspan") or 1))
-            self._cs = max(1, int(ad.get("colspan") or 1))
+            self._rs, self._cs = _span_of(ad.get("rowspan")), _span_of(ad.get("colspan"))
             self._is_th = t == "th"
 
     def handle_data(self, data):
-        if self._in_cell:
+        if self._in_cell and not self._raised:
             self._buf.append(data)
 
     def handle_endtag(self, tag):
         t = tag.lower()
+        self._raised &= t not in ("sup", "td", "th")
         if t in ("td", "th") and self._in_cell and self._cur_row is not None:
             self._cur_row.append((html_mod.unescape("".join(self._buf)).strip(), self._rs, self._cs, self._is_th))
             self._in_cell = False
@@ -952,6 +973,128 @@ def parse_percentage_number(cell_text: str) -> float | None:
     return val if 0.0 <= val <= 100.5 else None
 
 
+def _row_labels(row: list[str], figures: list[float | None]) -> list[str]:
+    """The cells that name a row. Beside a row that already has its name, a cell after the last figure is a note
+    about it ('๒ ครั้ง รวมเป็นเงิน ๑๐๐ บาท'); it names the row only when it holds a total word and nothing else."""
+    last = max((c for c, v in enumerate(figures) if v is not None), default=len(row))
+    named = any(figures[c] is None and re.search(r"[^\W\d_]", row[c]) for c in range(min(last, len(row))))
+    return [
+        _norm(t).lower() for c, t in enumerate(row)
+        if c < last or not named or _norm(t).lower().strip(" .:()") in _TOTAL_KEYWORDS
+    ]
+
+
+def _total_and_vat_rows(grid: list[list[str]], nums: list[list[float | None]]) -> tuple[list[int], list[int]]:
+    """Rows that state a sum, and rows that state the VAT."""
+    totals, vats = [], []
+    for r in range(1, len(grid)):
+        labels = _row_labels(grid[r], nums[r])
+        text = " ".join(labels)
+        vat = _VAT_WORD_RE.search(text)
+        if vat is None:
+            for c, t in enumerate(labels):
+                rate = _VAT_RATE_RE.search(t)
+                # A bare "7%" is the rate beside a VAT label, unless it stands in a column of shares
+                if rate and (re.search(r"[^\W\d_]", t) or not any("%" in row[c] for q, row in enumerate(grid) if q != r)):
+                    vat = rate
+                    break
+        word_at = min((text.find(k) for k in _TOTAL_KEYWORDS if k in text), default=-1)
+        by_position = _SUM_BY_POSITION_RE.search(text) is not None
+        if vat is not None and not by_position and 0 <= word_at < vat.start():
+            # 'รวมภาษีมูลค่าเพิ่ม' is printed both for the VAT and for the sum that includes it: the amount tells
+            if any(_is_vat_of(nums[r][c], nums[q][c]) for c in range(len(grid[r])) for q in range(1, r)):
+                word_at = -1
+            else:
+                vat = None
+        if vat is not None and not by_position:
+            vats.append(r)
+        elif (word_at >= 0 or by_position) and not any(k in text for k in _NON_ADDITIVE_ROW_KEYWORDS):
+            totals.append(r)
+    return totals, vats
+
+
+def _qty_and_price_columns(header: list[str], nums: list[list[float | None]]) -> tuple[int | None, int | None]:
+    """The columns of quantity and unit price. 'ราคาต่อหน่วย' names no quantity although it holds 'หน่วย', and one header
+    cell over two columns ('จำนวน ราคาต่อหน่วย') names one after the other."""
+    names = [_norm(t).lower() for t in header]
+    prices = [min((t.find(k) for k in _PRICE_KEYWORDS if k in t), default=-1) for t in names]
+    qtys = []
+    for t in names:
+        for k in _PRICE_KEYWORDS + ("จำนวนเงิน",):
+            t = t.replace(k, " " * len(k))
+        qtys.append(min((t.find(k) for k in _QTY_KEYWORDS if k in t), default=-1))
+    prc_c = next((c for c, at in enumerate(prices) if at >= 0), None)
+    qty_c = next((c for c, at in enumerate(qtys) if at >= 0), None)
+    if prc_c is None or qty_c != prc_c:
+        return qty_c, prc_c
+    after = prc_c + 1
+    if after >= len(names) or names[after] or not any(row[after] is not None for row in nums[1:]):
+        return None, None       # both names, one column: nothing says which figure is which
+    return (prc_c, after) if qtys[prc_c] < prices[prc_c] else (after, prc_c)
+
+
+def _row_depths(grid: list[list[str]], ord_col: int | None) -> list[tuple[int, tuple[int, ...]]]:
+    """How deep each row stands in an outline, by the mark its name begins with: (depth, its dotted number)."""
+    out = []
+    for r, row in enumerate(grid):
+        name = next((_norm(t) for c, t in enumerate(row) if c != ord_col and re.search(r"[^\W\d_]", t)), "")
+        text = f"{_norm(row[ord_col])} {name}" if ord_col is not None and _norm(row[ord_col]) else name
+        text = text.translate(_THAI_TO_ARABIC)
+        m = re.match(r"([0-9]{1,3}(?:\.[0-9]{1,3})*)\.?\s*[^\W\d_]", text)
+        if m:
+            parts = tuple(int(x) for x in m.group(1).split("."))
+            out.append((len(parts), parts))
+        elif re.match(r"\(?[0-9]+(?:\.[0-9]+)*\)", text):
+            out.append((10, ()))
+        elif re.match(r"[-–—•·*]\s*\S", text):
+            out.append((20, ()))
+        else:
+            out.append((0, ()))
+    return out
+
+
+def _is_vat_of(vat: float | None, base: float | None) -> bool:
+    """7% on top of `base`, or the 7% already inside it."""
+    if vat is None or base is None or vat <= 0 or base <= 0:
+        return False
+    return any(abs(vat - x) <= max(0.05, 0.002 * x) for x in (round(base * 0.07, 2), round(base * 7 / 107, 2)))
+
+
+def _headed_by(grid: list[list[str]], pattern: re.Pattern) -> int | None:
+    """The first column with a header (in the top two rows) that matches `pattern`."""
+    return next((c for c in range(len(grid[0])) if any(pattern.match(_norm(row[c]).lower()) for row in grid[:2])), None)
+
+
+def _ordinal_column(
+    grid: list[list[str]], nums: list[list[float | None]], total_rows: list[int],
+) -> tuple[int | None, bool]:
+    """(column of running numbers, whether they show that the table began on an earlier page)."""
+    n_rows, n_cols = len(grid), len(grid[0])
+
+    def _run(c: int) -> list[tuple[int, float]]:
+        return [(r, nums[r][c]) for r in range(n_rows) if nums[r][c] is not None and r not in total_rows]
+
+    col = _headed_by(grid, _ORDINAL_HEAD_RE)
+    if col is None:
+        # No such header: the first column with figures, when it counts 1 by 1 beside a column of names
+        c = next((c for c in range(n_cols - 1) if len(_run(c)) >= 3), None)
+        if c is not None:
+            head, vals = _norm(grid[0][c]).lower(), [v for _, v in _run(c)]
+            steps = [b - a for a, b in zip(vals, vals[1:])]
+            names = sum(1 for r, _ in _run(c) if nums[r][c + 1] is None and re.search(r"[^\W\d_]", grid[r][c + 1]))
+            if (
+                all(s >= 1 for s in steps) and 2 * sum(1 for s in steps if s == 1) > len(steps) and 2 * names > len(vals)
+                and not any(k in head for k in _QTY_KEYWORDS + _PRICE_KEYWORDS + _AMT_KEYWORDS)
+            ):
+                col = c
+    if col is None:
+        return None, False
+    first = _run(col)[:2]
+    # 72, 73, ...: more numbers are missing before the first one than there are rows above it
+    late = len(first) == 2 and first[1][1] - first[0][1] == 1 and first[0][1] - 1 > first[0][0]
+    return col, late
+
+
 def extract_table_continuation_state(
     table_html: str,
     block_bbox: list[float],
@@ -969,14 +1112,8 @@ def extract_table_continuation_state(
             for kw in _NON_ADDITIVE_COL_KEYWORDS
         )
     )
-    total_rows = {
-        r for r in range(1, n_rows)
-        if _row_has_kw(grid[r], _TOTAL_KEYWORDS)
-        and not _row_has_kw(grid[r], _VAT_KEYWORDS)
-        and not _row_has_kw(grid[r], _NON_ADDITIVE_ROW_KEYWORDS)
-    }
-    vat_rows = {r for r in range(1, n_rows) if _row_has_kw(grid[r], _VAT_KEYWORDS)}
     nums = [[parse_accounting_number(grid[r][c]) for c in range(n_cols)] for r in range(n_rows)]
+    total_rows, vat_rows = _total_and_vat_rows(grid, nums)
     # Running sums over data rows since last total row (only meaningful if table hasn't ended with a grand total)
     last_tot = max(total_rows) if total_rows else -1
     ended_with_grand = bool(last_tot == n_rows - 1 and _row_has_kw(grid[last_tot], _GRAND_TOTAL_KEYWORDS))
@@ -994,6 +1131,7 @@ def extract_table_continuation_state(
         "non_additive_cols": non_additive_cols,
         "header_top": [header_grid[0][c] for c in range(n_cols)],
         "running_col_sums": running,
+        "began_earlier": _ordinal_column(grid, nums, total_rows)[1],
         "has_carry_cue": any(_row_has_kw(r, _CARRY_KEYWORDS) for r in grid[-2:]),
     }
 
@@ -1071,13 +1209,7 @@ def audit_table_arithmetic(
 
     # Identify total / VAT rows and non-additive (percentage/average/rate) columns.
     # Exclude average rows (e.g. 'รวมเฉลี่ย', 'average') from additive sums, and propagate colspan headers.
-    total_rows = [
-        r for r in range(1, n_rows)
-        if _row_has_kw(grid[r], _TOTAL_KEYWORDS)
-        and not _row_has_kw(grid[r], _VAT_KEYWORDS)
-        and not _row_has_kw(grid[r], _NON_ADDITIVE_ROW_KEYWORDS)
-    ]
-    vat_rows = [r for r in range(1, n_rows) if _row_has_kw(grid[r], _VAT_KEYWORDS)]
+    total_rows, vat_rows = _total_and_vat_rows(grid, nums)
     non_additive_cols = {
         c for c in range(n_cols)
         if any(
@@ -1091,6 +1223,16 @@ def audit_table_arithmetic(
     carry_active = bool(carry_in and carry_in.get("n_cols") == n_cols)
     if carry_active:
         non_additive_cols |= set(carry_in.get("non_additive_cols", ()))
+    ord_col, began_earlier = _ordinal_column(grid, nums, total_rows)
+    # Rows on earlier pages that nobody added up: a total that reaches back to them cannot be checked here
+    open_top = began_earlier and not (carry_active and not carry_in.get("began_earlier"))
+    unit_col = _headed_by(grid, _UNIT_HEAD_RE)
+    units = [_norm(grid[r][unit_col]).lower() if unit_col is not None else "" for r in range(n_rows)]
+    depths = _row_depths(grid, ord_col)
+    minus_rows = {
+        r for r in range(1, n_rows)
+        if r not in total_rows and _row_has_kw(_row_labels(grid[r], nums[r]), _DEDUCTION_KEYWORDS)
+    }
 
     # 1. Vertical column sum check on explicit Total rows.
     # A mismatch is only reported when the summation itself is established:
@@ -1098,7 +1240,9 @@ def audit_table_arithmetic(
     #     parse ('1,2 34', '12.5 (est.)') makes the sum unknowable, so there is no verdict either way;
     #   - a column whose header says it is derived (ร้อยละ, เฉลี่ย, อัตรา ...) must first be shown to add up:
     #     some other total in that column has to equal the sum of two or more non-zero rows. A percentage of a
-    #     total is a weighted average of its rows, so it never equals their sum by accident.
+    #     total is a weighted average of its rows, so it never equals their sum by accident;
+    #   - the range holds what the total covers: rows in its own unit, no heading beside the items it already
+    #     sums up, as many rows as a 'รวม 5 รายการ' names, and no rows left behind on an earlier page.
     first_num_row = next((r for r in range(n_rows) if any(v is not None for v in nums[r])), n_rows)
 
     def _terms(rows, col: int) -> tuple[list[int], bool]:
@@ -1111,69 +1255,282 @@ def audit_table_arithmetic(
                 complete = False
         return got, complete
 
-    def _sum_hypotheses(tr_idx: int, tr: int, c: int) -> list[tuple[float, list[int], bool, int]]:
-        """Every way row `tr` could be a total in column `c`: (sum, term rows, range fully read, min terms)."""
-        prev_totals = [pr for pr in total_rows if pr < tr]
-        prev_cut = prev_totals[-1] if prev_totals else -1
-        sub_only_rows = [pr for pr in prev_totals if not _row_has_kw(grid[pr], _GRAND_TOTAL_KEYWORDS)]
-        since_rows = [r for r in range(prev_cut + 1, tr) if r not in vat_rows]
-        ranges = [
-            (since_rows, 2),                                                                  # this section
-            ([r for r in range(0, tr) if r not in total_rows and r not in vat_rows], 2),      # every item above
-            (prev_totals, 2),                                                                 # the subtotals
-            (sub_only_rows, 2),
-        ]
-        if vat_rows:
-            ranges.append(([r for r in range(max(prev_cut, 0), tr)], 2))                      # subtotal + VAT
-        out = []
-        for rows, min_terms in ranges:
-            got, complete = _terms(rows, c)
-            if got:
-                out.append((sum(nums[r][c] for r in got), got, complete, min_terms))
-        if carry_active and tr_idx == 0 and c < len(carry_in.get("running_col_sums", [])):
-            carry_v = carry_in["running_col_sums"][c]
-            got, complete = _terms(since_rows, c)
-            if carry_v is not None and got:
-                out.append((carry_v + sum(nums[r][c] for r in got), got, complete, 1))
-        return out
-
     def _tol(v: float) -> float:
         return max(abs_tol, rel_tol * abs(v))
 
+    row_text = [" ".join(_row_labels(grid[r], nums[r])).translate(_THAI_TO_ARABIC) for r in range(n_rows)]
+    grand_rows = {r for r in range(n_rows) if _row_has_kw(grid[r], _GRAND_TOTAL_KEYWORDS)}
+    unit_of = list(units)                       # a row without a unit continues the row above it
+    for r in range(1, n_rows):
+        unit_of[r] = units[r] or unit_of[r - 1]
+    item_units = {units[r] for r in range(n_rows) if r not in total_rows and r not in vat_rows}
+
+    def _summands(tr: int, rows: list[int], c: int) -> list[int]:
+        """`rows` without those in another unit and without those already summed up by a heading above them."""
+        if units[tr] and units[tr] in item_units:
+            rows = [r for r in rows if unit_of[r] == units[tr]]
+        parent: dict[int, int] = {}
+        under: dict[int, list[int]] = {}
+        stack: list[int] = []
+        for r in rows:
+            while stack and depths[stack[-1]][0] >= depths[r][0]:
+                stack.pop()
+            if stack:
+                parent[r] = stack[-1]
+                under.setdefault(stack[-1], []).append(r)
+            stack.append(r)
+        summed_up = set()
+        for p, parts in under.items():
+            number, amount = depths[p][1], nums[p][c]
+            if (number and any(depths[r][1][:len(number)] == number for r in parts)) or (
+                abs(amount) > 1e-6 and abs(sum(nums[r][c] for r in parts) - amount) <= _tol(amount)
+            ):
+                summed_up.add(p)
+        hidden: set[int] = set()
+        for r in rows:                          # a parent always comes before its rows
+            if r in parent and (parent[r] in summed_up or parent[r] in hidden):
+                hidden.add(r)
+        return [r for r in rows if r not in hidden]
+
+    def _telling(v: float) -> bool:
+        """Long enough not to equal some sum by accident, as small counts and round numbers do."""
+        digits = len(str(round(abs(v) * 10000)).rstrip("0"))
+        return digits >= 4 or digits == 3 and abs(v) >= 1000
+
+    def _folded(rows: list[int], c: int) -> list[int]:
+        """`rows` when one that equals the sum of two or more rows right under it is taken for their heading."""
+        vals = [nums[r][c] for r in rows]
+        grows = min(vals) >= 0
+        out, i = [], 0
+        while i < len(rows):
+            out.append(rows[i])
+            if _telling(vals[i]):
+                run, used = 0.0, 0
+                for j in range(i + 1, len(rows)):
+                    run += vals[j]
+                    used += abs(vals[j]) > 1e-6
+                    if used >= 2 and abs(run - vals[i]) <= _tol(vals[i]):
+                        i = j
+                        break
+                    if grows and run > vals[i] + _tol(vals[i]):
+                        break
+            i += 1
+        return out
+
+    def _numbered(rows: list[int]) -> list[int]:
+        """Only the rows numbered at the first level ('1. แผนงาน'), when rows without a number stand between them."""
+        first = min((len(depths[r][1]) for r in rows if depths[r][1]), default=0)
+        return [r for r in rows if first and len(depths[r][1]) == first]
+
+    known_sums: dict[tuple, list[tuple[float, list[int], bool, bool]]] = {}
+
+    def _sum_hypotheses(tr: int, c: int, totals: list[int], value: float) -> list[tuple[float, list[int], bool]]:
+        """Every way `value` in row `tr` could be a total of column `c`: (sum, term rows, whether it can contradict it)."""
+        key = (tr, c, tuple(totals))
+        if key not in known_sums:
+            known_sums[key] = _all_sums(tr, c, totals)
+        # Rows on an earlier page can only add to these: a printed total below the sum is wrong all the same
+        return [(s, rows, solid and (not partial or s > value)) for s, rows, solid, partial in known_sums[key]]
+
+    def _all_sums(tr: int, c: int, totals: list[int]) -> list[tuple[float, list[int], bool, bool]]:
+        prev_totals = [pr for pr in totals if pr < tr]
+        prev_cut = prev_totals[-1] if prev_totals else -1
+        ranges = [
+            ([r for r in range(prev_cut + 1, tr) if r not in vat_rows], not prev_totals),     # this section
+            ([r for r in range(0, tr) if r not in totals and r not in vat_rows], True),       # every item above
+            (prev_totals, True),                                                              # the subtotals
+            ([pr for pr in prev_totals if pr not in grand_rows], True),
+        ]
+        if vat_rows or any(r in minus_rows or (nums[r][c] or 0) < 0 for r in range(prev_cut + 1, tr)):
+            ranges.append((list(range(max(prev_cut, 0), tr)), not prev_totals))               # subtotal + VAT - discount
+        counted = _COUNTED_TOTAL_RE.search(row_text[tr])
+        out = []
+        for rows, from_top in ranges:
+            got, complete = _terms(rows, c)
+            if not got:
+                continue
+            plain = sum(nums[r][c] for r in got)
+            main = _summands(tr, got, c)
+            signed = sum(-nums[r][c] if r in minus_rows and nums[r][c] > 0 else nums[r][c] for r in main)
+            if main != got or abs(signed - plain) > 1e-9:
+                out.append((plain, got, False, False))      # adds up this way too: fine. Does not: says nothing
+            for part in (_folded(got, c), _numbered(got)):
+                if part and part != got:
+                    out.append((sum(nums[r][c] for r in part), part, False, False))
+            if not main:
+                continue
+            if counted and int(counted.group(1)) != len(main):
+                complete = False
+            partial = open_top and from_top
+            if partial and min(nums[r][c] for r in main) < 0:
+                complete = False
+            out.append((signed, main, complete and len(main) >= 2, partial))
+        since, since_complete = _terms(ranges[0][0], c)
+        if carry_active and not prev_totals and since and c < len(carry_in.get("running_col_sums", [])):
+            carry_v = carry_in["running_col_sums"][c]
+            if carry_v is not None:
+                out.append((carry_v + sum(nums[r][c] for r in since), since, since_complete and not open_top, False))
+        return out
+
+    def _adds_up_late(tr: int, c: int, totals: list[int], v: float) -> list[int] | None:
+        """The last few subtotals with what follows them: รวมหนี้สิน = รวมหนี้สินหมุนเวียน + รวมหนี้สินไม่หมุนเวียน,
+        printed below the subtotals of the assets."""
+        prev_totals = [pr for pr in totals if pr < tr]
+        if len(prev_totals) < 2 or not _telling(v):
+            return None
+        got = _terms([r for r in range(prev_totals[-1] + 1, tr) if r not in vat_rows], c)[0]
+        for pr in prev_totals[:0:-1][:6]:
+            if nums[pr][c] is not None:
+                got = [pr] + got
+                if abs(sum(nums[r][c] for r in got) - v) <= _tol(v):
+                    return got
+        return None
+
+    def _adds_up(tr: int, c: int, totals: list[int], value: float | None = None, min_terms: int = 1) -> list[int] | None:
+        """The rows whose sum is the total in row `tr` (`value`: as if it stood in column `c`), or None."""
+        v = nums[tr][c] if value is None else value
+        for s, rows, _ in _sum_hypotheses(tr, c, totals, v):
+            if abs(s - v) <= _tol(v) and sum(1 for r in rows if abs(nums[r][c]) > 1e-6) >= min_terms:
+                return rows
+        late = _adds_up_late(tr, c, totals, v)
+        return late if late and sum(1 for r in late if abs(nums[r][c]) > 1e-6) >= min_terms else None
+
+    # A table model can put a total beside the column it belongs to. If it is the sum of a column that has no
+    # figure in that row, it is read there, and so are the VAT and the totals that follow it in the wrong place.
+    def _belongs_to(tr: int, c: int, f: int) -> bool:
+        """Whether the total printed in cell (tr, c) is the sum of column `f`."""
+        rows = _adds_up(tr, f, total_rows, nums[tr][c], 2)
+        # A small number is soon the sum of some column by accident: '2.00' is not the total of the counts 1 and 1
+        return bool(rows) and (
+            abs(nums[tr][c]) >= 100 or all(("." in grid[r][f]) == ("." in grid[tr][c]) for r in rows)
+        )
+
+    moved: dict[int, int] = {}
+    for tr in sorted(set(total_rows) | set(vat_rows) | minus_rows):
+        cells = [c for c in range(n_cols) if nums[tr][c] is not None and abs(nums[tr][c]) >= 1e-6]
+        to: dict[int, int] = {}
+        if tr in total_rows:
+            free = [c for c in range(n_cols) if c != ord_col and not _norm(grid[tr][c])]
+            cells = [c for c in cells if c == ord_col or _adds_up(tr, c, total_rows) is None]
+            if not cells:
+                moved = {}
+            for c in cells:
+                spot = next((f for f in free if f > max(to.values(), default=-1) and _belongs_to(tr, c, f)), None)
+                if spot is not None:
+                    to[c] = spot
+            if not to and cells == [ord_col]:
+                # The only figure stands among the running numbers and adds up nowhere: hold it against the nearest sum
+                v = nums[tr][ord_col]
+                near = [(abs(s - v), f) for f in free for s, _, solid in _sum_hypotheses(tr, f, total_rows, v) if solid]
+                if near:
+                    to[ord_col] = min(near)[1]
+            if to:
+                moved = dict(to)
+        if not to:
+            to = {c: f for c, f in moved.items() if c in cells and not _norm(grid[tr][f])}
+        for c, f in to.items():
+            nums[tr][f], nums[tr][c], grid[tr][f], grid[tr][c] = nums[tr][c], None, grid[tr][c], ""
+        if to:
+            known_sums.clear()
+
+    # A name can hold a total word without being a total ('ค่าอาหารรวมเครื่องดื่ม'). Such a row is an item when a
+    # later total adds up only with it, and it adds up to nothing itself.
+    unproven = [
+        t for t in total_rows[:-1]
+        if not re.match(r"[^\w]*(?:" + "|".join(map(re.escape, _TOTAL_KEYWORDS)) + ")", row_text[t])
+        and not any(nums[t][c] is not None and c != ord_col and _adds_up(t, c, total_rows, min_terms=2) for c in range(n_cols))
+    ]
+    for tr in total_rows[1:] if unproven else []:
+        for c in range(n_cols):
+            if nums[tr][c] is None or abs(nums[tr][c]) < 1e-6 or c == ord_col or _adds_up(tr, c, total_rows):
+                continue
+            above = [t for t in unproven if t < tr and t in total_rows and nums[t][c] is not None]
+            for group in [[t] for t in above[-8:]] + ([above] if len(above) > 1 else []):
+                rows = _adds_up(tr, c, [t for t in total_rows if t not in group], min_terms=2)
+                if rows and set(group) <= set(rows):
+                    total_rows = [t for t in total_rows if t not in group]
+                    break
+
+    # Some tables print each total above its rows. A total is checked that way round once two others in its column,
+    # or another figure in its row, are shown to be the sum of what stands below them.
+    def _below(tr: int, c: int) -> tuple[list[int], bool]:
+        end = next((t for t in total_rows if t > tr), n_rows)
+        return _terms([r for r in range(tr + 1, end) if r not in vat_rows], c)
+
+    def _heads(tr: int, c: int, min_terms: int = 1) -> list[int] | None:
+        """The rows below total `tr` that add up to it, or None."""
+        got, _ = _below(tr, c)
+        if not got:
+            return None
+        parts = [_summands(tr, got, c), _numbered(got), _folded(got, c)]
+        if abs(nums[got[0]][c] - nums[tr][c]) <= _tol(nums[tr][c]):
+            parts += [got[:1], got[1:]]         # a heading that repeats the total: 'รวมทั้งสิ้น', then 'ส่วนราชการ'
+        for part in parts:
+            if (
+                abs(sum(nums[r][c] for r in part) - nums[tr][c]) <= _tol(nums[tr][c])
+                and sum(1 for r in part if abs(nums[r][c]) > 1e-6) >= min_terms
+            ):
+                return part
+        return None
+
     proven_cols: set[int] = set()
-    for tr_idx, tr in enumerate(total_rows):
+    headed: dict[tuple[int, int], list[int]] = {}
+    for tr in total_rows:
         for c in range(n_cols):
             tot_val = nums[tr][c]
             if tot_val is None or abs(tot_val) < 1e-6:
                 continue
-            for s, rows, complete, _min_terms in _sum_hypotheses(tr_idx, tr, c):
-                if complete and abs(s - tot_val) <= _tol(tot_val) and sum(1 for r in rows if abs(nums[r][c]) > 1e-6) >= 2:
-                    proven_cols.add(c)
-                    break
+            if any(
+                solid and abs(s - tot_val) <= _tol(tot_val) and sum(1 for r in rows if abs(nums[r][c]) > 1e-6) >= 2
+                for s, rows, solid in _sum_hypotheses(tr, c, total_rows, tot_val)
+            ):
+                proven_cols.add(c)
+            elif _adds_up(tr, c, total_rows) is None:
+                part = _heads(tr, c, 2)
+                if part:
+                    headed[tr, c] = part
+
+    def _top_down(tr: int, c: int) -> list[tuple[float, list[int], bool]] | None:
+        """For a total printed above its rows: the sums that can contradict it ([]: none can). None: it is not one."""
+        got, complete = _below(tr, c)
+        beside = [(q, part) for (t, q), part in headed.items() if t == tr and _telling(nums[t][q])]
+        if beside:
+            # The same rows make up the total in this column, if the other one has a figure wherever this one has
+            same = [
+                [r for r in part if nums[r][c] is not None]
+                for q, part in beside if q != c and all(nums[r][q] is not None for r in got)
+            ]
+            return [(sum(nums[r][c] for r in rows), rows, complete and len(rows) >= 2) for rows in same]
+        if c not in proven_cols and sum(1 for t, q in headed if q == c and t != tr) >= 2:
+            rows = _summands(tr, got, c)
+            return [(sum(nums[r][c] for r in rows), rows, complete and len(rows) >= 2)]
+        return None
 
     # column -> (total row, total, best sum, diff, span) for the 2D triangulation below; `col_mismatch_terms`
     # keeps the rows that best sum was made of, per reported span.
     col_mismatches: dict[int, tuple[int, float, float, float, AuditSpan]] = {}
     col_mismatch_terms: list[tuple[int, int, float, list[int], AuditSpan]] = []
-    for tr_idx, tr in enumerate(total_rows):
+    for tr in total_rows:
         for c in range(n_cols):
             tot_val = nums[tr][c]
-            if tot_val is None or abs(tot_val) < 1e-6:
+            if tot_val is None or abs(tot_val) < 1e-6 or c == ord_col:
                 continue
-            hyps = _sum_hypotheses(tr_idx, tr, c)
-            tol = _tol(tot_val)
-            if any(abs(s - tot_val) <= tol for s, _rows, _complete, _min_terms in hyps):
+            if _adds_up(tr, c, total_rows):
                 continue
-            # If this non-grand total's own section contains an unreadable digit cell, its sum is unknowable;
-            # do not fall back to comparing a section subtotal against prior sections' subtotals (prev_totals).
-            prev_totals_tr = [pr for pr in total_rows if pr < tr]
-            prev_cut_tr = prev_totals_tr[-1] if prev_totals_tr else -1
-            since_rows_tr = [r for r in range(prev_cut_tr + 1, tr) if r not in vat_rows]
-            _, since_complete = _terms(since_rows_tr, c)
-            if not since_complete and not _row_has_kw(grid[tr], _GRAND_TOTAL_KEYWORDS):
-                continue
+            hyps = _top_down(tr, c)
+            if hyps is not None:
+                if _heads(tr, c):
+                    continue
+            else:
+                hyps = _sum_hypotheses(tr, c, total_rows, tot_val)
+                # If this non-grand total's own section contains an unreadable digit cell, its sum is unknowable;
+                # do not fall back to comparing a section subtotal against prior sections' subtotals (prev_totals).
+                prev_cut = max((pr for pr in total_rows if pr < tr), default=-1)
+                _, since_complete = _terms([r for r in range(prev_cut + 1, tr) if r not in vat_rows], c)
+                if not since_complete and tr not in grand_rows:
+                    continue
             # Only a sum whose every figure was read, over enough rows, can contradict the printed total
-            usable = [(s, rows) for s, rows, complete, min_terms in hyps if complete and len(rows) >= min_terms]
+            usable = [(s, rows) for s, rows, solid in hyps if solid]
             if not usable:
                 continue
             if (c in non_additive_cols or c in receipt_cols and len(total_rows) > 1) and c not in proven_cols:
@@ -1403,7 +1760,10 @@ def audit_table_arithmetic(
             sub_val = nums[vr - 1][c] if vr >= 1 else None
             if sub_val is not None and sub_val > 0:
                 expected_vat = round(sub_val * 0.07, 2)
-                if abs(vat_val - expected_vat) > max(0.05, 0.002 * expected_vat):
+                # The base may stand higher up (a discount in between), be the sum of the rows above, or include the VAT
+                bases = [sub_val] + [nums[t][c] for t in total_rows]
+                bases += [s for s, _, _ in _sum_hypotheses(vr, c, total_rows, vat_val)]
+                if not any(_is_vat_of(vat_val, b) for b in bases):
                     sbbox, slid = _suspect_bbox_for_col(c)
                     issues.append(AuditSpan(
                         kind="table_vat_mismatch",
@@ -1419,8 +1779,7 @@ def audit_table_arithmetic(
     # 3. Horizontal Qty * Unit Price == Amount check (if header clearly names all three)
     header_row = " | ".join(grid[0]).lower()
     if any(k in header_row for k in _QTY_KEYWORDS) and any(k in header_row for k in _PRICE_KEYWORDS):
-        qty_c = next((c for c in range(n_cols) if any(k in grid[0][c].lower() for k in _QTY_KEYWORDS)), None)
-        prc_c = next((c for c in range(n_cols) if any(k in grid[0][c].lower() for k in _PRICE_KEYWORDS)), None)
+        qty_c, prc_c = _qty_and_price_columns(grid[0], nums)
         amt_c = next((c for c in range(n_cols - 1, -1, -1) if c not in (qty_c, prc_c) and any(k in grid[0][c].lower() for k in _AMT_KEYWORDS)), None)
         if qty_c is not None and prc_c is not None and amt_c is not None:
             for r in range(1, n_rows):

@@ -30,15 +30,17 @@ from .det import TextDetector, crop_quad
 from .frames import find_frames, order_in_frames
 from .inputs import load_pages
 from .layout import LayoutDetector, _row_major_generic, fill_missing_order_dicts
-from .mdtext import heading_block, join_blocks, table_rows, text_block
+from .mdtext import heading_block, join_blocks, plain_text, table_rows, text_block
 from .mobile import detect_glare_occlusion, flatten_illumination_lab, rectify_card_or_doc
 from .order import settle_order
 from .orient import LineOrientation, PageOrientation, level, level_quads, rotate, rotate_quads, text_direction, upright
+from .raised import mark_raised
 from .rec import Recognizer
 from .router import decide_layout_order_from_blocks
 from .slip_audit import audit_slip_and_qr, detect_and_decode_qrs
 from .stamp import Stamp, crosses, cut_round, drop_stamp_lines, find_stamps, is_stamp, lift_stamps, shares_ink, touches
-from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, find_lone_dashes, grid_to_html, is_dash_ink, is_likely_chart_crop
+from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, find_lone_dashes, grid_to_html, is_dash_ink, is_likely_chart_crop, rows_as_printed
+from .watermark import drop_copies, lift_watermark, put_back
 
 HEADING_LABELS = {"doc_title", "paragraph_title"}
 TABLE_LABELS = {"table"}
@@ -65,7 +67,8 @@ class Config:
                                          # cannot be had such a page is read unflattened, with a warning.
                                          # True: every page. False: none (`--no-dewarp`)
     mobile_preprocess: bool = False      # Phase 4B: 4-pt card/slip rectification + chroma-safe CIE L*a*b* shadow flatten (Apache-2.0 OpenCV)
-    tables: bool = True                  # table structure (off: tables are emitted as plain OCR text)
+    tables: bool | str = True            # table structure. False: tables are emitted as plain OCR text. "sure" (photos): only
+                                         # when the rows of every table on the page stand as they are printed
     table_model: str = "tatr"            # tatr (default 1.0.0) | wired (OpenCV wired -> TATR) | slanet_plus (7.8MB) | slanet_det (137MB) | slanext (PP-TableMagic) | slanext_wireless
     table_wired_grid: bool = True        # use pixel-exact OpenCV wired-line grid on fully bordered tables (non-tatr modes)
     table_cell_det: bool = True          # fuse SLANeXt/slanet_det topology with RT-DETR-L physical cell bboxes (Apache-2.0)
@@ -73,6 +76,10 @@ class Config:
     table_cell_recovery: bool = False    # crop & re-read empty table cells that contain dark ink (recovers missed '-' / '0' / short numbers)
     skip_stamps: bool = True             # leave out the words of a round ink stamp. A coloured stamp is taken out of the
                                          # picture before the page is read, so print under it is read clean (see stamp.py)
+    skip_watermark: bool = True          # leave out a phrase printed in pale ink all over the page behind the text. It
+                                         # is taken out of the picture and the page read again (see watermark.py)
+    raised_numbers: bool = True          # keep a small raised number (footnote mark, power) apart from what it follows:
+                                         # "ข้อ ๙๓<sup>๑๖</sup>", not "ข้อ ๙๓๑๖" (see raised.py)
     table_dashes: bool = True            # put back the lone '-' marks of a table that the detector passed over
     dotted_blanks: bool = True           # put back the dotted blanks of a form ("วันที่ ........ เดือน ........") that the
                                          # detector and the recognizer leave out or shorten
@@ -167,6 +174,8 @@ class Config:
     def __post_init__(self) -> None:
         if self.figure_text not in ("keep", "confident", "drop"):
             raise ValueError(f"unsupported figure_text: {self.figure_text!r} (expected 'keep', 'confident' or 'drop')")
+        if self.tables not in (True, False, "sure"):
+            raise ValueError(f"unsupported tables: {self.tables!r} (expected True, False or 'sure')")
         if not (isinstance(self.line_flip, bool) or self.line_flip == "auto"):
             # any other string is truthy and would silently mean "always"
             raise ValueError(f"unsupported line_flip: {self.line_flip!r} (expected True, False or 'auto')")
@@ -330,6 +339,10 @@ class Converter:
                     self.verifier.verify_lines(valid_crops, raw_lines, valid_audits, **vkw)
             for l, a in zip(raw_lines, audits):
                 l["audit"] = a
+        if self.cfg.raised_numbers:
+            raw_lines = mark_raised(img, raw_lines, self.rec)
+            for l in raw_lines:
+                l["text"] = plain_text(l["text"])
         return [schema.Line(**{k: v for k, v in l.items() if not k.startswith("_")}) for l in raw_lines]
 
     def page(self, img: np.ndarray, index: int = 0, _table_carry: dict | None = None) -> schema.Page:
@@ -448,9 +461,19 @@ class Converter:
                 angle = (angle + 180) % 360
                 h, w = img.shape[:2]
                 blocks, lines, empty_drops = _run_layout_det_rec(img)
+        watermark = None
+        if self.cfg.skip_watermark:
+            img, watermark = lift_watermark(img, lines)
+            if watermark is not None:
+                tick("watermark")
+                first = lines
+                blocks, lines, empty_drops = _run_layout_det_rec(img)
+                lines = put_back(img, first, lines, watermark)
         lines = filter_bad_lines(lines, page_wh=(w, h))
         set_row_boxes(lines)
         mended: list[dict] = []
+        if watermark is not None:
+            lines = drop_copies(img, lines, watermark, log=mended)
         lines = mend_thai_page_scraps(lines, log=mended)
         alone = (lambda some: self._read_alone(img, [np.asarray(l["poly"], np.float32) for l in some])) if self.cfg.second_rec_path else None
         lines = drop_scraps(drop_background(img, lines, log=mended, alone=alone), log=mended)
@@ -475,11 +498,16 @@ class Converter:
             effective_cell_recovery = bool(effective_cell_recovery or auto_cell_rec)
 
         tables = [b for b in blocks if b["label"] in TABLE_LABELS] if self.tatr is not None else []
+        if self.cfg.tables == "sure" and not all(self._rows_as_printed(img, b, lines) for b in tables):
+            tables = []                          # one doubtful table: the whole page stays plain lines, in the order they are printed
         lines, empty_drops = recover_table_dashes(img, lines, empty_drops, tables, keep_crops=keep_crops)
         if self.cfg.table_dashes:
             lines = add_lone_dashes(img, lines, tables, keep_crops=keep_crops)
         if self.cfg.dotted_blanks:
             lines = add_dotted_blanks(img, lines, self._read_upright, tables)
+        raised: list[dict] = []
+        if self.cfg.raised_numbers:
+            lines = mark_raised(img, lines, self.rec, log=raised)
         rest = [b for b in blocks if b not in tables]
         table_lines = {id(b): [] for b in tables}
         free = []
@@ -604,8 +632,16 @@ class Converter:
             if md_part:
                 md.append(md_part)
             out_blocks.append(schema.Block(id=k, label=b["label"], bbox=[round(v, 1) for v in b["bbox"]],
-                                           score=round(b["score"], 4), order=b["order"], text=text,
+                                           score=round(b["score"], 4), order=b["order"], text=plain_text(text),
                                            html=b.get("html") or None, line_ids=list(idx)))
+        for l in lines:                          # the Markdown is made: from here on the text is for a reader without markup
+            l["text"] = plain_text(l["text"])
+            a = l.get("_audit")
+            for sp in a.spans if a else ():      # a verifier quotes the text as it stood, with the marks round raised numbers
+                sp.text, sp.message = plain_text(sp.text), plain_text(sp.message)
+                sp.candidates = [[plain_text(t), *more] for t, *more in sp.candidates]
+            if a:
+                a.reasons = [plain_text(r) for r in a.reasons]
         tick("merge")
 
         # Page-level audit aggregation: Layer 1-3 line spans + Layer 4A ink loss + Layer 4B table math + Layer 5 dual
@@ -647,6 +683,17 @@ class Converter:
                 audit_issues.append(schema.AuditSpan(
                     kind="stamp", severity="low", bbox=[round(v, 1) for v in st.bbox], text="",
                     message="round stamp: taken out before reading, its own words are not in the text",
+                ))
+            if watermark is not None:
+                audit_issues.append(schema.AuditSpan(
+                    kind="watermark", severity="low", bbox=watermark.sample, text="",
+                    message=f"'{watermark.text}' is printed {len(watermark.places)} times in pale ink behind the text: taken out before reading",
+                ))
+            for r in raised:
+                audit_issues.append(schema.AuditSpan(
+                    kind="raised_number", severity="low", bbox=list(r["bbox"]), text=r["to"],
+                    message=f"small raised number kept apart from the text beside it: {', '.join(r['numbers'])}",
+                    candidates=[[r["from"], round(r["conf"], 4)]],
                 ))
             for m in mended:
                 audit_issues.append(schema.AuditSpan(
@@ -1116,6 +1163,17 @@ class Converter:
             replaced.add(id(r))
             extra += got
         return [l for i, l in enumerate(lines) if owner.get(i) not in replaced] + extra
+
+    def _rows_as_printed(self, img, block: dict, lines: list[dict]) -> bool:
+        """Whether the grid found for a table block keeps the rows as they are printed (see `rows_as_printed`)."""
+        H, W = img.shape[:2]
+        x0, y0, x1, y1 = [max(0, int(v)) for v in block["bbox"]]
+        x1, y1 = min(W, x1), min(H, y1)
+        if x1 <= x0 or y1 <= y0:
+            return False
+        inside = [dict(text=l["text"], bbox=[l["bbox"][0] - x0, l["bbox"][1] - y0, l["bbox"][2] - x0, l["bbox"][3] - y0])
+                  for l in lines if _inside(_center(l["bbox"]), block["bbox"])]
+        return rows_as_printed(self.tatr(np.ascontiguousarray(img[y0:y1, x0:x1]), inside)[0], inside)
 
     def _table_html(
         self,

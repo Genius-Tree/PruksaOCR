@@ -246,7 +246,8 @@ def test_a_receipt_taken_for_a_table_gets_no_false_alarm():
     receipt = table(*items, ("ส่วนลด", "9.50"), ("รวม", "90.00"), ("เงินสด", "100.00"), ("เงินทอน", "10.00"), ("รวมทั้งสิ้น", "90.00"))
     assert not audit_table_arithmetic(receipt, [0, 0, 100, 100])
     plain = receipt.replace("V<", "<").replace("N<", "<")
-    assert audit_table_arithmetic(plain, [0, 0, 100, 100])                       # a plain table is checked as before
+    assert not audit_table_arithmetic(plain, [0, 0, 100, 100])                   # 27 + 42.50 + 30 - 9.50 = 90
+    assert audit_table_arithmetic(plain.replace("90.00", "95.00", 1), [0, 0, 100, 100])     # a plain table is checked
 
 
 def test_a_wrong_total_under_lettered_prices_is_still_found():
