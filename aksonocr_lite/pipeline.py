@@ -32,6 +32,7 @@ from .inputs import load_pages
 from .layout import LayoutDetector, _row_major_generic, fill_missing_order_dicts
 from .mdtext import heading_block, join_blocks, plain_text, table_rows, text_block
 from .mobile import detect_glare_occlusion, flatten_illumination_lab, rectify_card_or_doc
+from .order import settle_order
 from .orient import LineOrientation, PageOrientation, level, level_quads, rotate, rotate_quads, text_direction, upright
 from .raised import mark_raised
 from .rec import Recognizer
@@ -124,6 +125,8 @@ class Config:
     order_guard: bool = True             # reading_order="layout" only: when the layout model's order reads most
                                          # stacked block pairs bottom block first, the prediction has failed and
                                          # that page falls back to `rows` order (see layout_order_inverted)
+    settle_order: bool = True            # reading_order="layout" only: repair the three mistakes of the layout model's
+                                         # order that the printed lines settle by themselves (see order.py)
     frame_order: bool = True             # a page that draws boxes around groups of lines (flow chart, form, poster) is
                                          # read box by box instead of joining rows across boxes (see frames.py)
     row_amounts: bool = True             # sums of money that the layout model boxed on their own go back to the row of
@@ -618,6 +621,8 @@ class Converter:
         if effective_order != "xycut":
             join_running_head(seq, lines)
             join_row_lists(seq, lines)
+        if effective_order == "layout" and self.cfg.settle_order:
+            settle_order(seq, lambda i: _rb(lines[i]))
         for k, b in enumerate(seq):
             idx = b["_lines"] if any(b is r for r in rest) else ordered(b)
             b["_lines"] = idx

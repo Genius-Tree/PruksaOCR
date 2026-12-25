@@ -42,6 +42,10 @@ def main(argv=None):
     ap.add_argument("--no-order-guard", action="store_true",
                     help="keep the layout model's reading order even when it reads most stacked blocks bottom first "
                          "(by default such a page falls back to rows order)")
+    ap.add_argument("--no-settle-order", action="store_true",
+                    help="keep the layout model's reading order where the lines show another (by default a paragraph "
+                         "read before the one above it, a column of running text left half-way and notes in the "
+                         "margin read in one go are put right)")
     ap.add_argument("--no-frame-order", action="store_true",
                     help="join rows across drawn boxes (by default the boxes of a flow chart, form or poster are "
                          "read one at a time)")
@@ -104,7 +108,8 @@ def main(argv=None):
         table_model=a.table_model, table_cell_det=not a.no_table_cell_det, table_cell_recovery=a.cell_recovery,
         det_model=a.det_model,
         layout_model=a.layout_model, reading_order=a.reading_order, figure_text=a.figure_text, line_flip=flip_val,
-        order_guard=not a.no_order_guard, frame_order=not a.no_frame_order, row_amounts=not a.no_row_amounts,
+        order_guard=not a.no_order_guard, settle_order=not a.no_settle_order, frame_order=not a.no_frame_order,
+        row_amounts=not a.no_row_amounts,
         dotted_blanks=not a.no_dotted_blanks, table_dashes=not a.no_table_dashes, skip_stamps=not a.keep_stamps,
         skip_watermark=not a.keep_watermark, raised_numbers=not a.no_raised_numbers,
         line_image=not a.no_line_image, line_fallback=not a.no_line_fallback,
