@@ -205,7 +205,7 @@ def test_lines_are_looked_at_again_right_after_the_first_reading():
     assert called == [("lower", ["อัตรา ()"]), ("wider", ["อัตรา ()"])]
 
 
-@pytest.mark.parametrize("flags,on,second", [([], True, None), (["--no-dotted-blanks", "--no-table-dashes", "--keep-stamps", "--second-rec", "large.onnx"], False, "large.onnx")])
+@pytest.mark.parametrize("flags,on,second", [([], True, None), (["--no-dotted-blanks", "--no-table-dashes", "--keep-stamps", "--keep-watermark", "--second-rec", "large.onnx"], False, "large.onnx")])
 def test_the_flags_of_the_command_line_reach_the_converter(monkeypatch, flags, on, second):
     import aksonocr_lite
     from aksonocr_lite.cli import main
@@ -218,4 +218,4 @@ def test_the_flags_of_the_command_line_reach_the_converter(monkeypatch, flags, o
 
     monkeypatch.setattr(aksonocr_lite, "load", lambda **settings: got.update(settings) or Nothing())
     main(["page.png", "-q", *flags])
-    assert (got["dotted_blanks"], got["table_dashes"], got["skip_stamps"], got["second_rec_path"]) == (on, on, on, second)
+    assert (got["dotted_blanks"], got["table_dashes"], got["skip_stamps"], got["skip_watermark"], got["second_rec_path"]) == (on, on, on, on, second)
