@@ -417,9 +417,43 @@ class Recognizer:
             return ""
         return "lost" if b[len(a) - 1:] in ("", "0", "4", "U") else "other"
 
-    def read_alone(self, crops: list[np.ndarray]) -> list[tuple[str, float, float]]:
-        """What this recognizer reads without asking the second one."""
-        return [r[:3] for r in self._read(crops, collect_audit=False)]
+    def read_alone(self, crops: list[np.ndarray], upright: bool = False) -> list[tuple[str, float, float]]:
+        """What this recognizer reads without asking the second one. `upright`: and without trying the crops upside down,
+        for a crop of a digit or two, where a 6 is as good as a 9."""
+        return [r[:3] for r in (self._run(crops, False) if upright else self._read(crops, collect_audit=False))]
+
+    def places(self, crop: np.ndarray, text: str) -> list[tuple[str, float]] | None:
+        """Where in the crop each piece (character or cluster) of `text` stands: the middle of it, in pixels. The likeliest way
+        to lay the text over the frames of the line. None if it has a character this recognizer does not know."""
+        pieces = self.clusters.split(text)
+        if not pieces:
+            return None
+        ids = [self.clusters.index[c] for c in pieces]
+        p = self.sess.run(None, {self.input: _prep(crop)[None]})[0][0]
+        states = np.zeros(2 * len(ids) + 1, np.int64)                    # blank, c1, blank, c2, ..., blank
+        states[1::2] = ids
+        if len(p) < len(ids):
+            return None
+        logp, n = np.log(np.maximum(p, 1e-8)), len(states)
+        skip = np.zeros(n, bool)                                         # a blank may be left out between two unlike classes
+        skip[3::2] = states[3::2] != states[1:-2:2]
+        best, came = np.full(n, -np.inf), np.zeros((len(p), n), np.int64)
+        best[:2] = logp[0, states[:2]]
+        for t in range(1, len(p)):
+            ways = np.full((3, n), -np.inf)                              # stay, one state on, two states on
+            ways[0], ways[1, 1:], ways[2, 2:] = best, best[:-1], np.where(skip[2:], best[:-2], -np.inf)
+            came[t] = ways.argmax(0)
+            best = ways.max(0) + logp[t, states]
+        at = n - 1 if best[-1] >= best[-2] else n - 2
+        if not np.isfinite(best[at]):
+            return None
+        path = np.empty(len(p), np.int64)
+        for t in range(len(p) - 1, -1, -1):
+            path[t] = at
+            at -= came[t, at]
+        px = crop.shape[1] / len(p)
+        frames = [np.flatnonzero(path == 2 * k + 1) for k in range(len(ids))]
+        return [(c, float((f[0] + f[-1] + 1) / 2 * px)) for c, f in zip(pieces, frames)]
 
     def _read(self, crops: list[np.ndarray], collect_audit: bool,
               evidence: dict[int, Evidence] | None = None) -> list[tuple[str, float, float, dict | None, bool]]:

@@ -30,9 +30,10 @@ from .det import TextDetector, crop_quad
 from .frames import find_frames, order_in_frames
 from .inputs import load_pages
 from .layout import LayoutDetector, _row_major_generic, fill_missing_order_dicts
-from .mdtext import heading_block, join_blocks, table_rows, text_block
+from .mdtext import heading_block, join_blocks, plain_text, table_rows, text_block
 from .mobile import detect_glare_occlusion, flatten_illumination_lab, rectify_card_or_doc
 from .orient import LineOrientation, PageOrientation, level, level_quads, rotate, rotate_quads, text_direction, upright
+from .raised import mark_raised
 from .rec import Recognizer
 from .router import decide_layout_order_from_blocks
 from .slip_audit import audit_slip_and_qr, detect_and_decode_qrs
@@ -76,6 +77,8 @@ class Config:
                                          # picture before the page is read, so print under it is read clean (see stamp.py)
     skip_watermark: bool = True          # leave out a phrase printed in pale ink all over the page behind the text. It
                                          # is taken out of the picture and the page read again (see watermark.py)
+    raised_numbers: bool = True          # keep a small raised number (footnote mark, power) apart from what it follows:
+                                         # "ข้อ ๙๓<sup>๑๖</sup>", not "ข้อ ๙๓๑๖" (see raised.py)
     table_dashes: bool = True            # put back the lone '-' marks of a table that the detector passed over
     dotted_blanks: bool = True           # put back the dotted blanks of a form ("วันที่ ........ เดือน ........") that the
                                          # detector and the recognizer leave out or shorten
@@ -333,6 +336,10 @@ class Converter:
                     self.verifier.verify_lines(valid_crops, raw_lines, valid_audits, **vkw)
             for l, a in zip(raw_lines, audits):
                 l["audit"] = a
+        if self.cfg.raised_numbers:
+            raw_lines = mark_raised(img, raw_lines, self.rec)
+            for l in raw_lines:
+                l["text"] = plain_text(l["text"])
         return [schema.Line(**{k: v for k, v in l.items() if not k.startswith("_")}) for l in raw_lines]
 
     def page(self, img: np.ndarray, index: int = 0, _table_carry: dict | None = None) -> schema.Page:
@@ -495,6 +502,9 @@ class Converter:
             lines = add_lone_dashes(img, lines, tables, keep_crops=keep_crops)
         if self.cfg.dotted_blanks:
             lines = add_dotted_blanks(img, lines, self._read_upright, tables)
+        raised: list[dict] = []
+        if self.cfg.raised_numbers:
+            lines = mark_raised(img, lines, self.rec, log=raised)
         rest = [b for b in blocks if b not in tables]
         table_lines = {id(b): [] for b in tables}
         free = []
@@ -617,8 +627,16 @@ class Converter:
             if md_part:
                 md.append(md_part)
             out_blocks.append(schema.Block(id=k, label=b["label"], bbox=[round(v, 1) for v in b["bbox"]],
-                                           score=round(b["score"], 4), order=b["order"], text=text,
+                                           score=round(b["score"], 4), order=b["order"], text=plain_text(text),
                                            html=b.get("html") or None, line_ids=list(idx)))
+        for l in lines:                          # the Markdown is made: from here on the text is for a reader without markup
+            l["text"] = plain_text(l["text"])
+            a = l.get("_audit")
+            for sp in a.spans if a else ():      # a verifier quotes the text as it stood, with the marks round raised numbers
+                sp.text, sp.message = plain_text(sp.text), plain_text(sp.message)
+                sp.candidates = [[plain_text(t), *more] for t, *more in sp.candidates]
+            if a:
+                a.reasons = [plain_text(r) for r in a.reasons]
         tick("merge")
 
         # Page-level audit aggregation: Layer 1-3 line spans + Layer 4A ink loss + Layer 4B table math + Layer 5 dual
@@ -665,6 +683,12 @@ class Converter:
                 audit_issues.append(schema.AuditSpan(
                     kind="watermark", severity="low", bbox=watermark.sample, text="",
                     message=f"'{watermark.text}' is printed {len(watermark.places)} times in pale ink behind the text: taken out before reading",
+                ))
+            for r in raised:
+                audit_issues.append(schema.AuditSpan(
+                    kind="raised_number", severity="low", bbox=list(r["bbox"]), text=r["to"],
+                    message=f"small raised number kept apart from the text beside it: {', '.join(r['numbers'])}",
+                    candidates=[[r["from"], round(r["conf"], 4)]],
                 ))
             for m in mended:
                 audit_issues.append(schema.AuditSpan(

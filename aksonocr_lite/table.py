@@ -15,6 +15,7 @@ import statistics
 import cv2
 import numpy as np
 
+from .mdtext import marked_up
 from .models import session
 
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
@@ -1444,7 +1445,7 @@ def grid_to_html(cells, lines, prune_empty_cols: bool = False):
             tag = "th" if cell["is_header"] else "td"
             attrs = (f' rowspan="{cell["rowspan"]}"' if cell["rowspan"] > 1 else "") + \
                     (f' colspan="{cell["colspan"]}"' if cell["colspan"] > 1 else "")
-            parts.append(f"<{tag}{attrs}>{html.escape(text, quote=False)}</{tag}>")
+            parts.append(f"<{tag}{attrs}>{marked_up(html.escape(text, quote=False))}</{tag}>")
             c += cell["colspan"]
         parts.append("</tr>")
     parts.append("</table>")

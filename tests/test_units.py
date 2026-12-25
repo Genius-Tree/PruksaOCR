@@ -362,6 +362,7 @@ def test_table_crops_are_detected_by_the_table_detector_not_the_page_one():
     conv.layout = lambda img: [Block("table", 0.99, [100.0, 200.0, 500.0, 420.0], 1), Block("text", 0.99, [100.0, 40.0, 500.0, 120.0], 0)]
     conv.det, conv.table_det = FakeDet(), FakeDet()
     conv.verifier = conv.page_ori = conv.tatr = conv.dewarper = None
+    conv.rec = None
     conv._last_table_carry = None
     page = conv.page(np.full((600, 640, 3), 255, np.uint8))
 

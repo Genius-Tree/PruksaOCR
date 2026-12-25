@@ -270,3 +270,11 @@ def test_a_page_without_text_still_shows_its_flags():
 def test_the_markdown_of_a_vision_model_keeps_its_blank_lines():
     page = _page([], [], "SHOP\n\nTotal 29.00\n\n---\n\nThank you")
     assert render_vlm_receipt_html(page, build_flag_index(page))[1] == "SHOP\n\nTotal 29.00\n\n---\n\nThank you"
+
+
+def test_a_raised_number_in_a_table_is_not_glued_to_its_cell():
+    table = "<table><tr><th>ทรัพย์สิน<sup>๒</sup></th><td>10<sup>3</sup></td><td>1,200<sup>๑</td></tr></table>"
+    flagged = _ln("ทรัพย์สิน[๒]", [10, 10, 90, 30], needs_review=True)
+    page = _page([flagged], [schema.Block(0, "table", [0, 0, 300, 100], 1, 0, "", table, [0])])
+    html = render_blocks_html(page, build_flag_index(page))
+    assert 'class="pk-td-med"' in html and ">ทรัพย์สิน[๒]</span>" in html and "10³</td>" in html and "1,200๑</td>" in html
