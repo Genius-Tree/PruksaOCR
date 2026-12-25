@@ -1,10 +1,11 @@
-"""Page pipeline: (dewarp) -> page rotation -> layout + text lines -> tables -> reading-order merge -> (audit) -> Markdown."""
+"""Page pipeline: page rotation -> (dewarp) -> layout + text lines -> tables -> reading-order merge -> (audit) -> Markdown."""
 from __future__ import annotations
 
 import math
 import re
 import statistics
 import time
+import warnings
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Iterator
@@ -14,6 +15,7 @@ import numpy as np
 
 from . import schema
 from .audit import (
+    AFTER_PRICE,
     CTCAnalyzer,
     OpenThai22Verifier,
     audit_table_arithmetic,
@@ -22,15 +24,21 @@ from .audit import (
     extract_table_continuation_state,
     materialize_line_audit,
 )
+from .blanks import add_dotted_blanks
+from .cleanup import drop_background, drop_scraps, split_at_gutters
 from .det import TextDetector, crop_quad
+from .frames import find_frames, order_in_frames
 from .inputs import load_pages
 from .layout import LayoutDetector, _row_major_generic, fill_missing_order_dicts
+from .mdtext import heading_block, join_blocks, table_rows, text_block
 from .mobile import detect_glare_occlusion, flatten_illumination_lab, rectify_card_or_doc
-from .orient import LineOrientation, PageOrientation, rotate
+from .orient import LineOrientation, PageOrientation, level, level_quads, rotate, rotate_quads, text_direction, upright
 from .rec import Recognizer
 from .router import decide_layout_order_from_blocks
-from .slip_audit import audit_slip_and_qr
-from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, grid_to_html, is_dash_ink, is_likely_chart_crop
+from .slip_audit import audit_slip_and_qr, detect_and_decode_qrs
+from .stamp import Stamp, crosses, cut_round, drop_stamp_lines, find_stamps, is_stamp, lift_stamps, shares_ink, touches
+from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, find_lone_dashes, grid_to_html, is_dash_ink, is_likely_chart_crop, rows_as_printed
+from .watermark import drop_copies, lift_watermark, put_back
 
 HEADING_LABELS = {"doc_title", "paragraph_title"}
 TABLE_LABELS = {"table"}
@@ -50,15 +58,27 @@ class Config:
                                          # shape for almost every crop width; on CUDA each new shape costs ~50 ms of
                                          # setup, so CPU is several times faster even on a GPU machine.
     dpi: int = 150                       # PDF render resolution
-    rotate: bool = True                  # page orientation correction (0/90/180/270)
-    dewarp: bool = False                 # flatten curled/photographed pages (needs the [dewarp] extra)
+    rotate: bool = True                  # page orientation correction (0/90/180/270), checked against the text lines
+    level_min_deg: float = 5.0           # with `rotate`: also turn a page whose lines lean this much, by the exact angle
+    dewarp: bool | str = "auto"          # flatten curled/photographed pages. "auto": only pages whose text lines lean
+                                         # or fan out; ~290 MB of weights are fetched at the first one, and where they
+                                         # cannot be had such a page is read unflattened, with a warning.
+                                         # True: every page. False: none (`--no-dewarp`)
     mobile_preprocess: bool = False      # Phase 4B: 4-pt card/slip rectification + chroma-safe CIE L*a*b* shadow flatten (Apache-2.0 OpenCV)
-    tables: bool = True                  # table structure (off: tables are emitted as plain OCR text)
+    tables: bool | str = True            # table structure. False: tables are emitted as plain OCR text. "sure" (photos): only
+                                         # when the rows of every table on the page stand as they are printed
     table_model: str = "tatr"            # tatr (default 1.0.0) | wired (OpenCV wired -> TATR) | slanet_plus (7.8MB) | slanet_det (137MB) | slanext (PP-TableMagic) | slanext_wireless
     table_wired_grid: bool = True        # use pixel-exact OpenCV wired-line grid on fully bordered tables (non-tatr modes)
     table_cell_det: bool = True          # fuse SLANeXt/slanet_det topology with RT-DETR-L physical cell bboxes (Apache-2.0)
     table_prune_empty_cols: bool = True  # prune phantom 100%-empty spacer columns in non-tatr modes
     table_cell_recovery: bool = False    # crop & re-read empty table cells that contain dark ink (recovers missed '-' / '0' / short numbers)
+    skip_stamps: bool = True             # leave out the words of a round ink stamp. A coloured stamp is taken out of the
+                                         # picture before the page is read, so print under it is read clean (see stamp.py)
+    skip_watermark: bool = True          # leave out a phrase printed in pale ink all over the page behind the text. It
+                                         # is taken out of the picture and the page read again (see watermark.py)
+    table_dashes: bool = True            # put back the lone '-' marks of a table that the detector passed over
+    dotted_blanks: bool = True           # put back the dotted blanks of a form ("วันที่ ........ เดือน ........") that the
+                                         # detector and the recognizer leave out or shorten
     table_min_score: float = 0.9         # layout confidence a table region needs to be parsed as a table
     table_ocr: bool = True               # re-detect text inside table/chart crops (tighter boxes per cell)
     det_model: str = "medium"            # medium | small | tiny: PP-OCRv6 detector tier for the full-page pass.
@@ -78,6 +98,15 @@ class Config:
                                          # False: upright only
     rec_budget: int = 3_000_000          # recognizer batch size in pixels
     rec_model_path: str | None = None    # optional local drop-in ONNX weights (e.g. thermal-tuned rec.onnx)
+    second_rec_path: str | None = None   # ONNX weights of a second recognizer with the same classes as rec.onnx. It
+                                         # reads the lines the first is unsure of and every line with a digit. Where
+                                         # the two differ in up to six places, both score every mix of their readings on
+                                         # the picture (see Recognizer._choose; audited as `second_reader`)
+    second_rec_gate: float = 0.98        # a line below this char_confidence is read a second time
+    second_rec_margin: float = 0.0       # how much better another text must score to replace the first reading
+    second_rec_min: float = 0.6          # how sure the second reading must be at least: where both guess it is no help
+    second_rec_lm: float = 0.1           # weight of the language model in that score; it has no say about numbers,
+                                         # abbreviations and codes. 0: only what the recognizers see counts
     timings: bool = True
     reading_order: str = "layout"        # layout | rows | xycut | auto.
                                          # layout: PP-DocLayoutV4 D2RO (or V3 + column-aware row-major fill_missing_order).
@@ -92,6 +121,10 @@ class Config:
     order_guard: bool = True             # reading_order="layout" only: when the layout model's order reads most
                                          # stacked block pairs bottom block first, the prediction has failed and
                                          # that page falls back to `rows` order (see layout_order_inverted)
+    frame_order: bool = True             # a page that draws boxes around groups of lines (flow chart, form, poster) is
+                                         # read box by box instead of joining rows across boxes (see frames.py)
+    row_amounts: bool = True             # sums of money that the layout model boxed on their own go back to the row of
+                                         # the item they belong to (see attach_row_amounts; not with xycut)
     row_overlap: float = 0.3             # y-overlap (fraction of the shorter block) to count as the same row
     keep_short_captions: bool = False    # emit a figure's text even when it is a single short line. Off keeps
                                          # 1.0.0 behaviour, which discards it silently.
@@ -135,6 +168,8 @@ class Config:
     def __post_init__(self) -> None:
         if self.figure_text not in ("keep", "confident", "drop"):
             raise ValueError(f"unsupported figure_text: {self.figure_text!r} (expected 'keep', 'confident' or 'drop')")
+        if self.tables not in (True, False, "sure"):
+            raise ValueError(f"unsupported tables: {self.tables!r} (expected True, False or 'sure')")
         if not (isinstance(self.line_flip, bool) or self.line_flip == "auto"):
             # any other string is truthy and would silently mean "always"
             raise ValueError(f"unsupported line_flip: {self.line_flip!r} (expected True, False or 'auto')")
@@ -185,7 +220,15 @@ class Converter:
             budget=c.rec_budget,
             flip=c.line_flip,
             model_name=c.rec_model_path or "rec.onnx",
+            second_gate=c.second_rec_gate,
+            second_margin=c.second_rec_margin,
+            second_min=c.second_rec_min,
+            second_lm=c.second_rec_lm,
         )
+        # How surely marks are read as writing depends on the recognizer: the bars in `det._is_writing` are the first one's.
+        self.det.reader = self.table_det.reader = self.rec.read_alone
+        if c.second_rec_path:
+            self.rec.second = Recognizer(c.small_device, budget=c.rec_budget, flip=False, model_name=c.second_rec_path)
         if c.audit or c.verifier:
             self.rec.analyzer = CTCAnalyzer(self.rec.chars, risk_threshold=c.audit_threshold)
         if c.lm:
@@ -195,6 +238,8 @@ class Converter:
                                              alpha=c.lm_alpha, gate=c.lm_gate, margin=c.lm_margin,
                                              min_thai=c.lm_min_thai,
                                              latin_words=default_latin_document_words() if c.lm_latin else None)
+        if self.rec.second is not None:
+            self.rec.second.analyzer, self.rec.second.rescorer = self.rec.analyzer, self.rec.rescorer
         if c.verifier == "openthai22":
             self.verifier = OpenThai22Verifier(local_dir=c.verifier_dir)
             self._verifier_label = "OpenThai2.2"
@@ -219,10 +264,34 @@ class Converter:
         else:
             self.tatr = None
         self.dewarper = None
-        if c.dewarp:
-            from .dewarp import Dewarper
-            self.dewarper = Dewarper(c.device)
+        if c.dewarp not in (True, False, None, "auto"):
+            raise ValueError(f"dewarp must be True, False or 'auto', not {c.dewarp!r}")
+        if c.dewarp and c.dewarp != "auto":
+            self._flattener()
         self._last_table_carry: dict | None = None
+
+    _dewarp_retry = 0.0                      # when to ask for the flattening weights again after a failure
+    _last_read: tuple | None = None          # the last page and the picture it was read from
+
+    def _flattener(self):
+        """The page flattener. Its weights are loaded, and fetched where they are missing, the first time."""
+        if self.dewarper is None:
+            from .dewarp import Dewarper
+            self.dewarper = Dewarper(self.cfg.device)
+        return self.dewarper
+
+    def _fetch_dewarper(self):
+        """The page flattener, loaded at the first photo, or None while its weights cannot be had: a machine without
+        network access still reads the page. They are asked for again after ten minutes."""
+        if self.dewarper is None and time.monotonic() >= self._dewarp_retry:
+            try:
+                self._flattener()
+            except Exception as e:  # noqa: BLE001 (no network, no such file, disk full, damaged file)
+                self._dewarp_retry = time.monotonic() + 600
+                warnings.warn(f"photographed pages are read without flattening, which is less accurate: its weights could "
+                              f"not be loaded ({type(e).__name__}: {e}). dewarp=False (--no-dewarp) stops the attempt.",
+                              stacklevel=2)
+        return self.dewarper
 
     # ---------------------------------------------------------------- public API
     def convert(self, src, max_pages: int | None = None, pages: list[int] | None = None) -> Iterator[schema.Page]:
@@ -233,6 +302,16 @@ class Converter:
             pg = self.page(img, index=i, _table_carry=prev_carry)
             prev_carry = self._last_table_carry
             yield pg
+
+    def picture(self, img: np.ndarray, page: schema.Page) -> np.ndarray:
+        """The picture that the coordinates of `page` refer to: `img`, the image it was read from, turned and flattened
+        in the same way."""
+        if self._last_read is not None and self._last_read[0] is page:
+            return self._last_read[1]
+        if self.cfg.mobile_preprocess:
+            img = flatten_illumination_lab(rectify_card_or_doc(img)[0])[0]
+        img = upright(img, page)
+        return self._flattener()(img)[0] if page.flattened else img
 
     def ocr(self, img: np.ndarray) -> list[schema.Line]:
         """Text lines only (no layout), in top-to-bottom order."""
@@ -264,37 +343,62 @@ class Converter:
         def tick(name):
             nonlocal t
             now = time.perf_counter()
-            T[name] = round(now - t, 4)
+            T[name] = round(T.get(name, 0.0) + now - t, 4)   # a stage can run twice (page re-read, automatic dewarp)
             t = now
 
-        dewarped = False
+        did_rect = did_warp = False
         if self.cfg.mobile_preprocess:
             img, did_rect = rectify_card_or_doc(img)
             img, did_flat = flatten_illumination_lab(img)
             if did_rect or did_flat:
-                dewarped = dewarped or did_rect
                 tick("mobile")
-        if self.dewarper is not None:
-            img, dewarped = self.dewarper(img)
-            tick("dewarp")
-        angle = 0
+        photo_area = float(img.shape[0] * img.shape[1])
+        angle, deskew, found = 0, 0.0, None      # found: the text lines of `img` as it stands, so they are detected once
         if self.page_ori is not None:
             angle = self.page_ori(img)
             img = rotate(img, angle)
             tick("rotate")
+            found = self.det(img, unclip_ratio=self.cfg.det_unclip_ratio)
+            tick("det")
+            img, turn, deskew, found = self._follow_lines(img, found)
+            angle = (angle + turn) % 360
+            tick("rotate")
+        curved, flatten = img, None              # flatten(picture, its text lines): what flattens this page, if anything
+        if self.cfg.dewarp == "auto":
+            from .dewarp import looks_photographed
+            if found is None:                    # `rotate` is off, so nothing has turned the sheet level
+                found = self.det(img, unclip_ratio=self.cfg.det_unclip_ratio)
+                tick("det")
+            lean = text_direction(found) or 0.0  # a sheet that still lies slanted or on its side would come out bent
+            if (deskew or looks_photographed(found, img.shape[1])) and abs(lean) < self.cfg.level_min_deg:
+                flatten = self._flatten_photo if self._fetch_dewarper() is not None else None
+        elif self.cfg.dewarp:
+            flatten = lambda picture, quads: self._flattener()(picture)
+        if flatten is not None:
+            img, did_warp = flatten(curved, found)
+            found = None if did_warp else found
+            tick("dewarp")
+        shown = img                              # the page with its stamps, for whoever looks at it
+        img, stamps, left = self._without_stamps(shown)
+        if stamps:                               # text lines are found anew where a stamp was, and nowhere else
+            quads = self.det(img, unclip_ratio=self.cfg.det_unclip_ratio)
+            found = quads if found is None else [q for q in found if not touches(q, stamps)] + [q for q in quads if touches(q, stamps)]
+            tick("det")
+        found_img = img
         h, w = img.shape[:2]
         # Phase 4A: Run layout BEFORE text-line recognition so table/chart regions are detected once
         # with tight unclip and NEVER OCR'd twice (eliminates full-page double recognition over tables).
         def _run_layout_det_rec(page_img: np.ndarray):
             ph, pw = page_img.shape[:2]
             blks = [dict(label=b.label, score=b.score, bbox=b.bbox, order=b.order) for b in self.layout(page_img)]
+            blks = [b for b in blks if b["label"] not in FIGURE_LABELS or not is_stamp(b["bbox"], stamps)]
             blks = [b for b in blks if b["label"] not in TABLE_LABELS or b["score"] >= self.cfg.table_min_score]
             for b in blks:
                 if b["label"] in FORMULA_LABELS:
                     b["label"] = "text"
             tick("layout")
 
-            p_quads = self.det(page_img, unclip_ratio=self.cfg.det_unclip_ratio)
+            p_quads = found if found is not None and page_img is found_img else self.det(page_img, unclip_ratio=self.cfg.det_unclip_ratio)
             q_all = p_quads
             if self.cfg.table_ocr:
                 regions = [b for b in blks if b["label"] in TABLE_LABELS | {"chart"}]
@@ -323,6 +427,7 @@ class Converter:
                             extra_q.append(rq + offset)
                         replaced.add(id(r))
                     q_all = [q for i, q in enumerate(p_quads) if owner.get(i) not in replaced] + extra_q
+            q_all = split_at_gutters(q_all, blks, page_img)
             tick("det")
 
             e_drops: list[dict] = []
@@ -337,11 +442,33 @@ class Converter:
         if self.page_ori is not None:
             sub_lines = [l for l in lines if len((l.get("text") or "").strip()) >= 4]
             if len(sub_lines) >= 4 and (sum(1 for l in sub_lines if l.get("_flipped")) / len(sub_lines)) >= 0.70:
-                img = rotate(img, 180)
+                if did_warp:                      # the sheet was flattened upside down: flatten it the right way up
+                    img = rotate(curved, 180)
+                    shown, did_warp = flatten(img, self.det(img, unclip_ratio=self.cfg.det_unclip_ratio))
+                else:
+                    shown = rotate(shown, 180)
+                img, stamps, left = self._without_stamps(shown)
                 angle = (angle + 180) % 360
                 h, w = img.shape[:2]
                 blocks, lines, empty_drops = _run_layout_det_rec(img)
+        watermark = None
+        if self.cfg.skip_watermark:
+            img, watermark = lift_watermark(img, lines)
+            if watermark is not None:
+                tick("watermark")
+                first = lines
+                blocks, lines, empty_drops = _run_layout_det_rec(img)
+                lines = put_back(img, first, lines, watermark)
         lines = filter_bad_lines(lines, page_wh=(w, h))
+        set_row_boxes(lines)
+        mended: list[dict] = []
+        if watermark is not None:
+            lines = drop_copies(img, lines, watermark, log=mended)
+        lines = mend_thai_page_scraps(lines, log=mended)
+        alone = (lambda some: self._read_alone(img, [np.asarray(l["poly"], np.float32) for l in some])) if self.cfg.second_rec_path else None
+        lines = drop_scraps(drop_background(img, lines, log=mended, alone=alone), log=mended)
+        if self.cfg.skip_stamps and any(l["char_confidence"] < 0.7 for l in lines):
+            lines = drop_stamp_lines(lines, left + find_stamps(img, dark=True), log=mended)
         if self.cfg.line_image and is_line_image(w, h, lines, empty_drops):
             lines, empty_drops = self._read_line_image(img, lines, empty_drops, keep_crops=keep_crops)
             tick("line_image")
@@ -361,7 +488,13 @@ class Converter:
             effective_cell_recovery = bool(effective_cell_recovery or auto_cell_rec)
 
         tables = [b for b in blocks if b["label"] in TABLE_LABELS] if self.tatr is not None else []
+        if self.cfg.tables == "sure" and not all(self._rows_as_printed(img, b, lines) for b in tables):
+            tables = []                          # one doubtful table: the whole page stays plain lines, in the order they are printed
         lines, empty_drops = recover_table_dashes(img, lines, empty_drops, tables, keep_crops=keep_crops)
+        if self.cfg.table_dashes:
+            lines = add_lone_dashes(img, lines, tables, keep_crops=keep_crops)
+        if self.cfg.dotted_blanks:
+            lines = add_dotted_blanks(img, lines, self._read_upright, tables)
         rest = [b for b in blocks if b not in tables]
         table_lines = {id(b): [] for b in tables}
         free = []
@@ -397,7 +530,7 @@ class Converter:
             for i, l in enumerate(lines):
                 l["_line_id"] = i
                 raw_a = l.get("_raw_audit")
-                a = materialize_line_audit(raw_a, l["poly"], i, l.get("_flipped", False), self.cfg.audit_threshold) if raw_a else schema.LineAudit(
+                a = materialize_line_audit(raw_a, l.get("_read_poly", l["poly"]), i, l.get("_flipped", False), self.cfg.audit_threshold) if raw_a else schema.LineAudit(
                     risk_score=0.0, needs_review=False, has_numeric=False, min_char_conf=1.0, min_margin=1.0,
                     min_num_conf=1.0, min_num_margin=1.0, min_dotcomma_margin=1.0,
                     max_blank_num_alt=0.0, max_blank_dotcomma_alt=0.0,
@@ -406,13 +539,15 @@ class Converter:
                 line_audits.append(a)
             # Detect specular glare BEFORE verifier so glare-occluded lines block opt-in --numeric-rescue!
             if self.cfg.audit_glare and lines:
-                glare_issues = detect_glare_occlusion(img, lines)
+                glare_issues = detect_glare_occlusion(img, lines, photo_area=None if did_warp else photo_area)
             if self.verifier is not None and lines:
                 before_texts = [l["text"] for l in lines] if self.cfg.numeric_rescue else None
                 vkw = dict(risk_gate=self.cfg.verifier_risk_gate, risk_threshold=self.cfg.audit_threshold)
                 if self.cfg.verifier in ("akson_num_h64", "triple"):
                     vkw["numeric_rescue"] = self.cfg.numeric_rescue
-                self.verifier.verify_lines([l["_crop"] for l in lines], lines, line_audits, **vkw)
+                read = [(l["_crop"], l, a) for l, a in zip(lines, line_audits) if "_crop" in l]      # counted dots were not read
+                if read:
+                    self.verifier.verify_lines(*(list(t) for t in zip(*read)), **vkw)
                 # If opt-in numeric_rescue updated any table cell line, rebuild that table's HTML cleanly!
                 if before_texts is not None:
                     prune = self.cfg.table_prune_empty_cols and self.cfg.table_model != "tatr"
@@ -439,8 +574,26 @@ class Converter:
             blocks.extend(orphan_blocks)
             fill_missing_order_dicts(blocks)
         promote_text_rich_figures(rest, lines, w * h, mode=self.cfg.figure_text, min_conf=self.cfg.figure_text_min_conf)
+        if self.cfg.row_amounts and effective_order != "xycut":
+            attach_row_amounts(rest, lines)
+        frames: list[list[float]] | None = None
+
+        def ordered(b: dict) -> list[int]:
+            nonlocal frames
+            idxs, split = b.get("_lines", []), b["label"] not in TABLE_LABELS
+            if self.cfg.frame_order and split and len(idxs) >= 4:
+                line_h = statistics.median(max(1.0, _rb(l)[3] - _rb(l)[1]) for l in lines)
+                if frames is None:
+                    frames = find_frames(img, line_h)
+                framed = order_in_frames(idxs, lambda i: lines[i]["bbox"], frames,
+                                         lambda sub: sort_block_lines(sub, lines, split_columns=True), line_h,
+                                         figure=lambda i: bool(_FIGURE_RE.fullmatch(lines[i]["text"].strip())))
+                if framed is not None:
+                    return framed
+            return sort_block_lines(idxs, lines, split_columns=split)
+
         for b in rest:
-            b["_lines"] = sort_block_lines(b["_lines"], lines, split_columns=(b["label"] not in TABLE_LABELS))
+            b["_lines"] = ordered(b)
 
         out_blocks, md = [], []
         if effective_order == "layout" and self.cfg.order_guard and layout_order_inverted(blocks):
@@ -452,8 +605,11 @@ class Converter:
         else:
             seq = sorted(blocks, key=lambda b: b["order"] if b.get("order") is not None else 1e9)
 
+        if effective_order != "xycut":
+            join_running_head(seq, lines)
+            join_row_lists(seq, lines)
         for k, b in enumerate(seq):
-            idx = sort_block_lines(b.get("_lines", []), lines, split_columns=(b["label"] not in TABLE_LABELS))
+            idx = b["_lines"] if any(b is r for r in rest) else ordered(b)
             b["_lines"] = idx
             # A muted picture keeps its lines (boxes stay in `line_ids`) but contributes no text
             text = "" if b.get("_mute_text") else block_text(idx, lines, join_rows=b["label"] not in TABLE_LABELS)
@@ -482,9 +638,8 @@ class Converter:
                 if i in muted:
                     continue
                 if a.needs_review:
-                    if a.spans:
-                        audit_issues.extend(a.spans)
-                    else:
+                    audit_issues.extend(a.spans)
+                    if all(sp.kind in READING_RECORDS and sp.severity == "low" for sp in a.spans):   # nothing yet says why
                         audit_issues.append(schema.AuditSpan(
                             kind="low_line_confidence",
                             severity="medium",
@@ -496,10 +651,28 @@ class Converter:
                         ))
                 else:
                     # Keep the low-severity trail of text that is not the recognizer's first reading: opt-in
-                    # numeric_rescued cells and lines the language model re-read
+                    # numeric_rescued cells, lines the language model re-read, lines the second recognizer read.
+                    # Tax letters stay in the line's own audit: a receipt has one on every price, nothing to look at.
                     for sp in a.spans:
-                        if sp.kind in ("numeric_rescued", "lm_rescored"):
+                        if sp.kind in READING_RECORDS and sp.kind != "tax_letter":
                             audit_issues.append(sp)
+            for st in stamps:
+                audit_issues.append(schema.AuditSpan(
+                    kind="stamp", severity="low", bbox=[round(v, 1) for v in st.bbox], text="",
+                    message="round stamp: taken out before reading, its own words are not in the text",
+                ))
+            if watermark is not None:
+                audit_issues.append(schema.AuditSpan(
+                    kind="watermark", severity="low", bbox=watermark.sample, text="",
+                    message=f"'{watermark.text}' is printed {len(watermark.places)} times in pale ink behind the text: taken out before reading",
+                ))
+            for m in mended:
+                audit_issues.append(schema.AuditSpan(
+                    kind="stray_mark", severity="low", bbox=list(m["bbox"]), text=m["to"],
+                    message=(f"'{m['from']}' beside a Thai word taken for the quotation mark {m['to']}" if m["to"] else
+                             f"reading '{m['from']}' left out: a stray mark on a Thai line, a scrap of one, or a pattern printed behind the text"),
+                    candidates=[[m["from"], round(m["conf"], 4)]],
+                ))
             if cell_audit_spans:
                 audit_issues.extend(cell_audit_spans)
             if glare_issues:
@@ -567,7 +740,7 @@ class Converter:
             audit_issues.extend(audit_thai_id_and_dates(emitted))
             decoded_qrs: list[dict] = []
             if self.cfg.audit_slip_qr:
-                slip_issues, decoded_qrs = audit_slip_and_qr(img, emitted, blocks=seq)
+                slip_issues, decoded_qrs = audit_slip_and_qr(shown, emitted, blocks=seq)
                 audit_issues.extend(slip_issues)
             audit_issues.sort(key=lambda s: (_SEV_RANK.get(s.severity, 9), s.bbox[1], s.bbox[0]))
             n_lines = len(emitted)
@@ -604,14 +777,137 @@ class Converter:
             )
             for l in lines
         ]
-        return schema.Page(
-            index=index, width=w, height=h, rotation=angle, dewarped=dewarped,
-            markdown=format_html_tables("\n\n".join(md)), lines=schema_lines,
+        page = schema.Page(
+            index=index, width=w, height=h, rotation=angle, deskew=deskew, dewarped=did_rect or did_warp, flattened=did_warp, rectified=did_rect,
+            markdown=join_blocks(md), lines=schema_lines,
             blocks=out_blocks, timings=T if self.cfg.timings else {},
             audit_issues=audit_issues, audit_summary=audit_summary,
         )
+        self._last_read = page, shown
+        return page
 
     # ---------------------------------------------------------------- stages
+    def _without_stamps(self, img) -> tuple[np.ndarray, list[Stamp], list[Stamp]]:
+        """The page without its coloured round stamps, the stamps taken out, and those left in.
+
+        Where something else stands in the ink of a stamp, what is there is read first: a line of text in that ink that runs
+        out of the stamp is print, and the stamp stays. A signature is no reason to leave it."""
+        stamps, left = [], []
+        for st in find_stamps(img) if self.cfg.skip_stamps else []:
+            (left if shares_ink(img, st) and self._print_crosses(img, st) else stamps).append(st)
+        return lift_stamps(img, stamps), stamps, left
+
+    def _print_crosses(self, img, stamp: Stamp) -> bool:
+        x0, y0, crop = cut_round(img, stamp, 1.8)
+        lines = self._recognize_quads(crop, self.det(crop, unclip_ratio=self.cfg.det_unclip_ratio))
+        return any(crosses(crop, l, Stamp(stamp.x - x0, stamp.y - y0, stamp.r, stamp.ink)) for l in lines
+                   if l["char_confidence"] >= 0.6 and len(l["text"]) >= 4)
+
+    def _follow_lines(self, img, quads):
+        """Turn a page whose text lines are not level, whatever the page classifier said.
+
+        The classifier sees a photo's background too and often calls a sheet lying on its side upright; the lines cannot
+        be mistaken. They do not say which way is up, so some of them are read.
+        -> (image, quarter turn, further degrees, the text lines of that image)."""
+        lean = text_direction(quads)
+        if lean is None or abs(lean) < self.cfg.level_min_deg:
+            return img, 0, 0.0, quads
+        quarter = 90 * round(lean / 90.0)
+        if quarter and self._reads_as_it_lies(img, quads):
+            return img, 0, 0.0, quads
+        rest = round(lean - quarter, 2)
+        if abs(rest) < self.cfg.level_min_deg:
+            rest = 0.0
+        w, h = img.shape[1::-1]
+        turned = rotate(img, quarter)
+        out, quads = turned, rotate_quads(quads, w, h, quarter)
+        if rest:
+            w, h = turned.shape[1::-1]
+            out, quads = level(turned, rest), level_quads(quads, w, h, rest)
+            quads = self._detect_around(out, quads) or quads
+        else:                                  # lines on their side are often missed or merged
+            quads = self.det(out, unclip_ratio=self.cfg.det_unclip_ratio) or quads
+        if self._upside_down(out, quads):
+            quarter, quads = quarter + 180, rotate_quads(quads, *out.shape[1::-1], 180)
+            out = level(rotate(turned, 180), rest)
+        return out, quarter % 360, rest, quads
+
+    def _detect_around(self, img, quads, margin: float = 0.12):
+        """Text lines of the part of a levelled photo that holds the boxes `quads`.
+
+        Turning a photo leaves empty corners. The detector takes those for giant letters and loses real lines, and the
+        page gets smaller in its eyes; looking only where text was seen before avoids both."""
+        p = np.concatenate(quads)
+        lo, hi = p.min(0), p.max(0)
+        m = margin * float((hi - lo).max())
+        x0, y0 = np.maximum(lo - m, 0).astype(int)
+        x1, y1 = np.minimum(np.ceil(hi + m), img.shape[1::-1]).astype(int)
+        part = np.ascontiguousarray(img[y0:y1, x0:x1])
+        return [q + np.float32([x0, y0]) for q in self.det(part, unclip_ratio=self.cfg.det_unclip_ratio)]
+
+    def _reads_as_it_lies(self, img, quads, sample: int = 16) -> bool:
+        """Do the short boxes read better as they are than on their side?
+
+        In a table with its headings set on end, or a chart with its labels so, every long box says the page lies on its
+        side. The figures between them, too short to have a direction, say otherwise when they are read."""
+        crops = [crop_quad(img, q, allow_rot90=False) for q in quads]
+        crops = [c for c in crops if c.shape[0] < 1.5 * c.shape[1] and c.shape[1] < 1.5 * c.shape[0]]
+        crops = crops[::max(1, -(-len(crops) // sample))]
+        if len(crops) < 4:
+            return False
+        lying, turned = self._surest(crops), self._surest([cv2.rotate(c, cv2.ROTATE_90_CLOCKWISE) for c in crops])
+        votes = [a > b for a, b in zip(lying, turned) if abs(a - b) > 0.1]
+        return sum(votes) > 0.5 * len(votes)
+
+    def _flatten_photo(self, img, quads) -> tuple[np.ndarray, bool]:
+        """`dewarp="auto"`: flatten a photo, unless something that can be read would be lost. A page that cannot be
+        flattened, for want of memory say, is still read."""
+        try:
+            # The audit checks a slip against its QR code. Without it the code is not read, and says nothing here.
+            codes = qr_payloads(img) if self.cfg.audit and self.cfg.audit_slip_qr else set()
+            flat, done = self.dewarper(img, quads=quads, wanted=lambda lost: self._can_be_read(img, lost))
+            if done and codes and codes - qr_payloads(flat):
+                return img, False                # a QR code was cut off, or bent until it cannot be read
+            return flat, done
+        except Exception as e:  # noqa: BLE001
+            warnings.warn(f"a photographed page is read without flattening, which failed ({type(e).__name__}: {e})", stacklevel=2)
+            return img, False
+
+    def _can_be_read(self, img, quads) -> bool:
+        """Are these text boxes writing that someone may want: a sure line of Thai, or a third of them sure in any script?
+        Packages, carpets and hands give boxes too, but at most 4 sure readings in 19 of them on 108 photos. Receipts,
+        cards and tickets give 2 in 3 or more."""
+        sure = [l["text"] for l in self._read_alone(img, quads) if l["char_confidence"] >= 0.9 and len("".join(l["text"].split())) >= 3]
+        return any(len(re.findall("[ก-๎]", t)) >= 3 for t in sure) or len(sure) * 3 >= max(3, len(quads))
+
+    def _read_alone(self, img, quads) -> list[dict]:
+        """The lines as the first recognizer reads them. Bars that tell print from scraps and patterns were set with it;
+        the second one is surer of them ("ONX" on a package beside the sheet: 0.68 and 0.92)."""
+        second, self.rec.second = getattr(self.rec, "second", None), None
+        try:
+            return self._recognize_quads(img, quads)
+        finally:
+            self.rec.second = second
+
+    def _surest(self, crops) -> list[float]:
+        """How sure the recognizer is of each crop, upright or upside down, whichever reads better."""
+        return [max(pair) for pair in zip(*self._both_ways(crops))]
+
+    def _both_ways(self, crops) -> tuple[list[float], list[float]]:
+        """The recognizer's confidence in each crop as it is, and turned by 180 degrees."""
+        read = lambda cs: [r[2] if r[0].strip() else 0.0 for r in self.rec.recognize_detailed(cs, collect_audit=False)]
+        return read(crops), read([cv2.rotate(c, cv2.ROTATE_180) for c in crops])
+
+    def _upside_down(self, img, quads, sample: int = 12) -> bool:
+        """Do most of the longest lines read better turned by 180 degrees?"""
+        longest = sorted(quads, key=lambda q: -float(np.linalg.norm(q[1] - q[0])))[:sample]
+        crops = [crop_quad(img, q) for q in longest]
+        if self.cfg.line_flip:                 # the recognizer has already tried the unsure ones both ways
+            flips = [bool(r[4]) for r in self.rec.recognize_detailed(crops, collect_audit=False) if r[0].strip()]
+        else:
+            flips = [b > a for a, b in zip(*self._both_ways(crops)) if a or b]
+        return sum(flips) > 0.5 * len(flips)
+
     def _recognize_quads(self, img, quads, keep_crops: bool = False, empty_drops: list[dict] | None = None):
         if not quads:
             return []
@@ -661,7 +957,123 @@ class Converter:
             if keep_crops:
                 entry["_crop"] = np.ascontiguousarray(crop[::-1, ::-1]) if rflip else crop
             out.append(entry)
+        self._read_again_lower(img, out)
+        self._read_again_wider(img, out)
         return out
+
+    def _read_upright(self, crops) -> list[tuple[str, float]]:
+        """Text and confidence of cuts from lines that are known to stand upright."""
+        keep, self.rec.flip = self.rec.flip, False
+        try:
+            return [(r[0], r[2]) for r in self.rec.recognize_detailed(crops, collect_audit=False)]
+        finally:
+            self.rec.flip = keep
+
+    def _read_again_wider(self, img, lines: list[dict]) -> None:
+        """Read a line again from two wider cuts where its reading cannot be right as it stands, or hangs on one glyph.
+
+        Empty brackets are rare outside tick boxes: "(%)" comes back as "()" from a tight cut and whole from one a few pixels wider.
+        A glyph alone in its box, read with some doubt, has no neighbours to lean on ("ง" read as "6"). A new reading
+        counts only when both wider cuts give it, and for brackets only when it differs by what stands between them."""
+        # On a page whose lines stand upright, a mark or a letter alone in its box is not the one thing printed upside down
+        # ("ง" turned round is a fair "6"): it is read again as it stands.
+        long = [l for l in lines if len(l["text"].strip()) >= 4]
+        upright = len(long) >= 4 and sum(bool(l.get("_flipped")) for l in long) <= 0.1 * len(long)
+
+        def turned(l):
+            return bool(l.get("_flipped")) and upright and len(l["text"].strip()) <= 4
+
+        def suspect(l):
+            t = l["text"].strip()
+            return turned(l) or not l.get("_flipped") and (bool(_EMPTY_BRACKETS_RE.search(t)) or (len(t) == 1 and l["char_confidence"] < 0.92))
+
+        todo = [l for l in lines if suspect(l)]
+        if not todo:
+            return
+        crops = []
+        for l in todo:
+            q = np.asarray(l["poly"], np.float32)
+            a, d = q[1] - q[0], q[3] - q[0]
+            h = max(1.0, float(np.linalg.norm(d)))
+            a, d = a / max(1e-6, float(np.linalg.norm(a))), d / h
+            for g in (0.1 * h, 0.2 * h):
+                crops.append(crop_quad(img, q + np.float32([-a - d, a - d, a + d, -a + d]) * g, allow_rot90=False))
+        keep, self.rec.flip = self.rec.flip, False
+        try:
+            got = self.rec.recognize_detailed(crops, collect_audit=any("_raw_audit" in l for l in todo))
+        finally:
+            self.rec.flip = keep
+        for n, l in enumerate(todo):
+            (t1, p1, c1, raw1, _), (t2, p2, c2, raw2, _) = got[2 * n], got[2 * n + 1]
+            old, new = l["text"].strip(), t1.strip()
+            if not new or new != t2.strip() or new == old:
+                continue
+            upended = turned(l)
+            if upended:
+                good = len(new) <= 5 and min(c1, c2) >= 0.6
+            elif len(old) == 1:
+                good = len(new) == 1 and min(c1, c2) >= 0.75 and (c1 + c2) / 2 > l["char_confidence"] - 0.05
+            else:
+                good = not _EMPTY_BRACKETS_RE.search(new) and _BRACKETS_RE.sub("()", new).replace(" ", "") == _BRACKETS_RE.sub("()", old).replace(" ", "")
+            if good:
+                first = l["char_confidence"]
+                l["text"], l["confidence"], l["char_confidence"] = new, round(min(p1, p2), 4), round(min(c1, c2), 4)
+                l["_flipped"] = l["_flipped"] and not upended
+                less = 2 * n + int(c2 < c1)                  # the less sure of the two cuts speaks for the line
+                if "_raw_audit" in l and got[less][3] is not None:
+                    l["_raw_audit"] = dict(got[less][3], read_again={"from": old, "to": new, "conf": first})
+                if "_crop" in l:
+                    l["_crop"] = crops[less]
+
+    def _read_again_lower(self, img, lines: list[dict]) -> None:
+        """Read a line again from a lower cut where its box takes in the lines above or below it.
+
+        Such a cut shows two or three lines at once. The new one ends a little inside the neighbours, whose boxes hold the
+        marks of this line as well; it counts when the recognizer is surer of it. The box stays: rows are made with it."""
+        todo, crops = [], []
+        quads = [np.asarray(l["poly"], np.float32) for l in lines]
+        size = [(float(np.linalg.norm(q[1] - q[0])), float(np.linalg.norm(q[3] - q[0]))) for q in quads]
+        for i, l in enumerate(lines):
+            q, (w, h) = quads[i], size[i]
+            if h < 8 or w < 1.5 * h or l.get("_flipped"):
+                continue
+            a, d = (q[1] - q[0]) / w, (q[3] - q[0]) / h
+            top, bottom, shared, near = 0.0, h, 0.0, []
+            for j, o in enumerate(quads):
+                wj, hj = size[j]
+                if j == i or wj < 1.2 * hj or hj > h / 1.35 or not l["bbox"][1] - h < lines[j]["bbox"][3] or not lines[j]["bbox"][1] < l["bbox"][3] + h:
+                    continue
+                along, down = (o - q[0]) @ a, (o - q[0]) @ d
+                y0, y1 = float(down[:2].mean()), float(down[2:].mean())
+                over = min(y1, h) - max(y0, 0.0)
+                if over <= 0 or min(along.max(), w) - max(along.min(), 0.0) < 0.4 * min(w, wj):
+                    continue
+                shared += over / hj
+                near.append(hj)
+                if y0 + y1 < h:
+                    top = max(top, y1 - LOWER_CUT_ROOM * hj)
+                else:
+                    bottom = min(bottom, y0 + LOWER_CUT_ROOM * hj)
+            if shared < 0.35 or not 0.7 * statistics.median(near) <= bottom - top <= 0.88 * h:
+                continue
+            new = np.float32([q[0] + d * top, q[1] + d * top, q[1] + d * bottom, q[0] + d * bottom])
+            todo.append(l)
+            crops.append(crop_quad(img, new, allow_rot90=False))
+        if not todo:
+            return
+        keep, self.rec.flip = self.rec.flip, False
+        try:
+            got = self.rec.recognize_detailed(crops, collect_audit=any("_raw_audit" in l for l in todo))
+        finally:
+            self.rec.flip = keep
+        for l, crop, (text, conf, cconf, raw_audit, _) in zip(todo, crops, got):
+            if not text.strip() or len(text.strip()) < 0.6 * len(l["text"].strip()) or cconf < l["char_confidence"] + 0.01:
+                continue
+            l.update(text=text, confidence=round(conf, 4), char_confidence=round(cconf, 4))
+            if "_raw_audit" in l:
+                l["_raw_audit"] = raw_audit
+            if "_crop" in l:
+                l["_crop"] = crop
 
     def _read_line_image(self, img, lines, empty_drops, keep_crops: bool = False):
         """Read a line image (see `is_line_image`) whole and keep the better of that and the detector's crop.
@@ -723,6 +1135,17 @@ class Converter:
             extra += got
         return [l for i, l in enumerate(lines) if owner.get(i) not in replaced] + extra
 
+    def _rows_as_printed(self, img, block: dict, lines: list[dict]) -> bool:
+        """Whether the grid found for a table block keeps the rows as they are printed (see `rows_as_printed`)."""
+        H, W = img.shape[:2]
+        x0, y0, x1, y1 = [max(0, int(v)) for v in block["bbox"]]
+        x1, y1 = min(W, x1), min(H, y1)
+        if x1 <= x0 or y1 <= y0:
+            return False
+        inside = [dict(text=l["text"], bbox=[l["bbox"][0] - x0, l["bbox"][1] - y0, l["bbox"][2] - x0, l["bbox"][3] - y0])
+                  for l in lines if _inside(_center(l["bbox"]), block["bbox"])]
+        return rows_as_printed(self.tatr(np.ascontiguousarray(img[y0:y1, x0:x1]), inside)[0], inside)
+
     def _table_html(
         self,
         img,
@@ -738,9 +1161,9 @@ class Converter:
         if x1 <= x0 or y1 <= y0:
             return "", [], []
         table_crop = np.ascontiguousarray(img[y0:y1, x0:x1])
-        cells, _ = self.tatr(table_crop)
         crop_lines = [dict(text=l["text"], bbox=[l["bbox"][0] - x0, l["bbox"][1] - y0, l["bbox"][2] - x0, l["bbox"][3] - y0])
                       for l in tlines]
+        cells, _ = self.tatr(table_crop, crop_lines)
 
         extra_lines: list[dict] = []
         extra_spans: list[schema.AuditSpan] = []
@@ -847,10 +1270,10 @@ ROW_TILT_MIN_ASPECT = 4.0   # only a line this many times longer than tall gives
 ROW_TILT_MIN_LINES = 3      # ... and at least this many of them
 
 
-def text_tilt(lines: list[dict]) -> float:
+def text_tilt(lines: list[dict], least: float = ROW_TILT_MIN_DEG) -> float:
     """Angle of the page's text lines in radians (positive: a line runs downhill to the right), from the detector's
     quads: the length-weighted median direction of the long lines. 0.0 when the page is level to within
-    `ROW_TILT_MIN_DEG`, tilted beyond `ROW_TILT_MAX_DEG`, or has too few long lines to say."""
+    `least` degrees, tilted beyond `ROW_TILT_MAX_DEG`, or has too few long lines to say."""
     samples: list[tuple[float, float]] = []
     for l in lines:
         q = l.get("poly")
@@ -871,7 +1294,7 @@ def text_tilt(lines: list[dict]) -> float:
         acc += w
         if acc >= half:
             break
-    return ang if math.radians(ROW_TILT_MIN_DEG) <= abs(ang) <= math.radians(ROW_TILT_MAX_DEG) else 0.0
+    return ang if math.radians(least) <= abs(ang) <= math.radians(ROW_TILT_MAX_DEG) else 0.0
 
 
 def set_row_boxes(lines: list[dict]) -> float:
@@ -933,6 +1356,19 @@ def _is_paired_key_value_cols(left: list[int], right: list[int], lines: list[dic
     return False
 
 
+def _stacked(a: list[float], b: list[float]) -> bool:
+    """Do two line boxes lie over one another in a column? They do when they share 30% of the narrower one's width.
+
+    The detector pads its boxes by a good part of a line's height on every side, so a short word at the end of a line
+    overlaps its neighbour by that much. An overlap no longer than half a line is padding when the two are level."""
+    over = min(a[2], b[2]) - max(a[0], b[0])
+    if over < 0.30 * max(1.0, min(a[2] - a[0], b[2] - b[0])):
+        return False
+    ha, hb = max(1.0, a[3] - a[1]), max(1.0, b[3] - b[1])
+    level = min(a[3], b[3]) - max(a[1], b[1]) >= 0.7 * min(ha, hb) and abs(a[1] + a[3] - b[1] - b[3]) <= 0.4 * min(ha, hb)
+    return not (level and over <= 0.5 * min(ha, hb))
+
+
 def _sort_lines_rows_only(idxs: list[int], lines: list[dict]) -> list[int]:
     if len(idxs) <= 1:
         return list(idxs)
@@ -949,11 +1385,7 @@ def _sort_lines_rows_only(idxs: list[int], lines: list[dict]) -> list[int]:
         placed = False
         for r in reversed(rows):
             # Horizontally overlapping lines are vertically stacked (critical on tilted photos!), never same row
-            if any(
-                max(0.0, min(x1, _rb(lines[k])[2]) - max(x0, _rb(lines[k])[0]))
-                >= 0.30 * min(bw, max(1.0, _rb(lines[k])[2] - _rb(lines[k])[0]))
-                for k in r
-            ):
+            if any(_stacked(b, _rb(lines[k])) for k in r):
                 continue
             ry0 = sum(_rb(lines[k])[1] for k in r) / len(r)
             ry1 = sum(_rb(lines[k])[3] for k in r) / len(r)
@@ -1083,8 +1515,242 @@ def assign_lines(lines, idxs, regions, create_orphan_blocks: bool = False) -> li
     return new_blocks
 
 
+# audit spans that only record where a line's text came from
+READING_RECORDS = ("numeric_rescued", "lm_rescored", "tax_letter", "second_reader", "read_again")
+
+
+def qr_payloads(img: np.ndarray) -> set[str]:
+    """What the QR codes of a picture say. Read at reduced size and at full size: on a large photo a small code shows only
+    in the second, and a large one with a coarse or worn print often only in the first."""
+    return {c["payload"] for side in {min(1600, max(img.shape[:2])), max(img.shape[:2])}
+            for c in detect_and_decode_qrs(img, work_max_side=side)}
+
+
 LINE_FALLBACK_MIN_LINES = 6       # fewer lines than this say too little about the layout model's coverage
 LINE_FALLBACK_MAX_COVERED = 0.5   # share of the text lines the layout regions may hold and still count as a miss
+
+
+# "152,165,100 บาท", "1,029.50", "๕,๐๐๐", "15 %": a sum of money or a rate, not a year, a page or a list number
+_AMOUNT_RE = re.compile(
+    r"[-–(]?\s*(?:฿|THB)?\s*(?:[0-9๐-๙]{1,3}(?:[,.][0-9๐-๙]{3})+(?:\.[0-9๐-๙]+)?|[0-9๐-๙]+\.[0-9๐-๙]{2}|[0-9๐-๙]+(?=\s*(?:บาท|%|฿)))"
+    rf"(?:{AFTER_PRICE})?" r"\s*(?:ล้านบาท|พันบาท|บาท|%|฿|THB)?\s*\)?")
+_SUMS_HEADING_RE = re.compile(r"(?:จำนวนเงิน|หน่วย)?\s*[::]?\s*\(?\s*(?:ล้าน|พัน)?บาท\s*\)?|จำนวนเงิน")
+
+
+# A line that is a figure and nothing else: "1", "1.00", "27.00V", "250.-", "๑,๒๐๐ บาท"
+_FIGURE_RE = re.compile(r"[-–(฿ ]*[0-9๐-๙][0-9๐-๙,. ]*" rf"(?:{AFTER_PRICE})?" r"(?:-|%|บาท|฿)?[) ]*")
+
+
+def _lean(lines: list[dict]) -> float:
+    """The slope of the text lines that `set_row_boxes` left in the boxes, because it is too small for it."""
+    return 0.0 if any("_rbox" in l for l in lines) else math.tan(text_tilt(lines, 0.0))
+
+
+def _leans_into(a: list[float], b: list[float], lean: float) -> bool:
+    """Does the box `a`, far to the right, reach into the row of `b` only because the page leans? 900 pixels away 1.2
+    degrees are half a row: the row sorters would put `a` behind `b`, the line above or below its own."""
+    drop, h = lean * (a[0] + a[2] - b[0] - b[2]) / 2, min(a[3] - a[1], b[3] - b[1])
+    return min(a[3], b[3]) - max(a[1], b[1]) >= 0.45 * h and min(a[3] - drop, b[3]) - max(a[1] - drop, b[1]) < 0.3 * h
+
+
+def attach_row_amounts(regions: list[dict], lines: list[dict]) -> int:
+    """Put sums of money that the layout model boxed on their own back on the row of the item they belong to.
+
+    In a budget or a quotation the sums stand far to the right of the items. The layout model makes each one a block,
+    and often orders all of them after the last item, so no sum is next to what it is for. A block that holds nothing
+    but sums, each level with a text line to its left, joins the block of that line. A figure with text of its own right
+    above or below it belongs to that text, in a column of its own, and stays; a heading over the sums ("บาท") is no
+    such text. Returns how many blocks moved."""
+    apart = _NO_ORPHAN_ABSORB_LABELS - {"header", "footer"}   # at the top of a page the model takes items and sums for its head
+    text = [b for b in regions if b["label"] not in TABLE_LABELS | apart and b.get("_lines") and not b.get("_mute_text")]
+    sums = [b for b in text if all(_AMOUNT_RE.fullmatch((lines[i].get("text") or "").strip()) for i in b["_lines"])]
+    ids = {id(b) for b in sums}
+    items = [(i, b) for b in text if id(b) not in ids for i in b["_lines"]]
+    moved, lean = 0, _lean(lines)
+    for b in sums:
+        goes = []
+        for i in b["_lines"]:
+            x0, y0, x1, y1 = _rb(lines[i])
+            left = []
+            for j, owner in items:
+                q = _rb(lines[j])
+                level = min(y1, q[3]) - max(y0, q[1]) >= 0.5 * min(y1 - y0, q[3] - q[1])
+                if level and q[2] <= x0 + 0.3 * (y1 - y0):
+                    left.append((q[2], j, owner))
+            if not left or any(_rb(lines[j])[2] <= x0 and _leans_into(_rb(lines[i]), _rb(lines[j]), lean) for j, _ in items):
+                break
+            edge, _, owner = max(left, key=lambda t: t[0])
+            if any(q[0] >= edge - 0.3 * (y1 - y0) and min(x1, q[2]) - max(x0, q[0]) >= 0.5 * min(x1 - x0, q[2] - q[0])
+                   and max(y0 - q[3], q[1] - y1) <= y1 - y0
+                   for q in (_rb(lines[j]) for j, _ in items
+                             if _rb(lines[j])[3] > (y0 + y1) / 2 or not _SUMS_HEADING_RE.fullmatch(lines[j]["text"].strip()))):
+                break
+            goes.append((i, owner))
+        else:
+            for i, owner in goes:
+                owner["_lines"] = owner["_lines"] + [i]
+                q, r = owner["bbox"], lines[i]["bbox"]
+                owner["bbox"] = [min(q[0], r[0]), min(q[1], r[1]), max(q[2], r[2]), max(q[3], r[3])]
+            b["_lines"] = []
+            moved += 1
+    return moved + _return_stray_sums(text, lines)
+
+
+def _return_stray_sums(text: list[dict], lines: list[dict]) -> int:
+    """The same for a single sum boxed with the text of another row: one that stands alone on its row inside its own
+    block, while a line of another block stands to its left, goes to that block. A figure with text of its own block to
+    its right heads that row (`10.30 พิธีเปิด` in the right column of a programme) and stays, and with it the other figures
+    of its column. Another figure beside it (unit price, then amount) is no such text: the two go together or stay
+    together."""
+    is_sum = lambda j: _AMOUNT_RE.fullmatch((lines[j].get("text") or "").strip())
+    moved, lean = 0, _lean(lines)
+    for b in text:
+        if len(b["_lines"]) < 2:
+            continue
+        stray, fixed = [], []
+        for i in b["_lines"]:
+            if not is_sum(i):
+                continue
+            x0, y0, x1, y1 = _rb(lines[i])
+            left, near = [], False
+            for o in text:
+                for j in o["_lines"]:
+                    if j == i or (o is b and is_sum(j)):
+                        continue
+                    q = _rb(lines[j])
+                    level = min(y1, q[3]) - max(y0, q[1]) >= 0.5 * min(y1 - y0, q[3] - q[1])
+                    if q[2] <= x0 and _leans_into(_rb(lines[i]), q, lean):
+                        near = True        # which row it is on is not sure
+                    elif level and q[2] <= x0 + 0.3 * (y1 - y0):
+                        left.append((q[2], j, o))
+                    elif level and o is b and q[0] >= x1 - 0.3 * (y1 - y0):
+                        near = True        # it heads this row
+                    elif (not is_sum(j) and not _SUMS_HEADING_RE.fullmatch(lines[j]["text"].strip())
+                          and min(x1, q[2]) - max(x0, q[0]) >= 0.5 * min(x1 - x0, q[2] - q[0]) and max(y0 - q[3], q[1] - y1) <= y1 - y0):
+                        near = True        # text right above or below: a column of its own
+            if near or not left:
+                fixed.append(i)
+            elif not any(o is b for _, _, o in left):              # else it stands behind its own item already
+                stray.append((i, max(left, key=lambda t: t[0])[2]))
+        share = lambda i, j, a: (lambda p, q: min(p[a + 2], q[a + 2]) - max(p[a], q[a]) >= 0.5 * min(p[a + 2] - p[a], q[a + 2] - q[a]))(_rb(lines[i]), _rb(lines[j]))
+        stay = fixed + [i for i, _ in stray if any(share(i, j, 0) for j in fixed)]        # its column stays, and so does the row of each
+        for i, owner in stray:
+            if i in stay or any(share(i, j, 1) for j in stay):
+                continue
+            b["_lines"] = [k for k in b["_lines"] if k != i]
+            owner["_lines"] = owner["_lines"] + [i]
+            q, z = owner["bbox"], lines[i]["bbox"]
+            owner["bbox"] = [min(q[0], z[0]), min(q[1], z[1]), max(q[2], z[2]), max(q[3], z[3])]
+            moved += 1
+    return moved
+
+
+_HEAD_LABELS = frozenset({"header", "number", "page_number"})
+
+
+def join_running_head(seq: list[dict], lines: list[dict]) -> int:
+    """The running head of a page is read across, row by row, whatever blocks the layout model cut it into.
+
+    A head often has a page number on its first row and volume, title and date on the next. The model boxes the number
+    with the title under it, so block by block the volume comes before the page number. When the first blocks of the page
+    are head blocks that stand side by side, their lines are read as one block. Returns how many blocks were joined."""
+    head = []
+    for b in seq:
+        if b["label"] not in _HEAD_LABELS or not b.get("_lines"):
+            break
+        head.append(b)
+    if len(head) < 2:
+        return 0
+    boxes = [b["bbox"] for b in head]
+    beside = any(min(p[3], q[3]) - max(p[1], q[1]) >= 0.3 * min(p[3] - p[1], q[3] - q[1]) for n, p in enumerate(boxes) for q in boxes[n + 1:])
+    if not beside:
+        return 0
+    # Two blocks of several rows each are columns (a title on two rows, a journal's name on two), and a number half-way
+    # between two rows belongs to neither. Only a head whose pieces stand on the rows of one block is read across.
+    level = lambda i, j: abs(_rb(lines[i])[1] + _rb(lines[i])[3] - _rb(lines[j])[1] - _rb(lines[j])[3]) <= 0.35 * (_rb(lines[i])[3] - _rb(lines[i])[1] + _rb(lines[j])[3] - _rb(lines[j])[1])
+    tallest = max(head, key=lambda b: sum(not any(level(i, j) for j in b["_lines"][:n]) for n, i in enumerate(b["_lines"])))
+    for b in head:
+        if b is not tallest and not all(level(i, b["_lines"][0]) for i in b["_lines"]):
+            return 0
+        if b is not tallest and not any(level(b["_lines"][0], j) for j in tallest["_lines"]):
+            return 0
+    head[0]["_lines"] = _sort_lines_rows_only([i for b in head for i in b["_lines"]], lines)
+    head[0]["bbox"] = [min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)]
+    for b in head[1:]:
+        b["_lines"] = []
+    return len(head) - 1
+
+
+_NAME_RE = re.compile(r"\s*(?:[0-9๐-๙]{1,3}[.)]\s*)?(?:นางสาว|นาย|นาง|น\.\s?ส\.|ดร\.|ด\.\s?[ชญ]\.|เด็กชาย|เด็กหญิง|(?:Mr|Mrs|Ms|Miss|Dr)\b\.?)\s*[เแโใไ]?")
+_LIST_LABELS = ("text", "content", "abstract", "reference")
+_ITEM_NUMBER_RE = re.compile(r"\s*([0-9๐-๙]{1,3})\s*[.)]")
+
+
+def _counts_up(texts: list[str]) -> bool:
+    """Do the numbers these lines begin with go up one by one?"""
+    found = [int(m.group(1)) for m in map(_ITEM_NUMBER_RE.match, texts) if m]
+    return len(found) >= 3 and sum(y == x + 1 for x, y in zip(found, found[1:])) >= 0.6 * (len(found) - 1)
+
+
+def _beside_in_list(left: dict, right: dict, lines: list[dict]) -> bool:
+    """Are these two blocks neighbouring columns of one list of people (name, then post)?
+
+    All of this must hold: at least three lines on each side, one line per row, nine in ten lines of the shorter side level
+    with a line of the other, a gap after the left entries of at least a quarter of the distance between the columns, and
+    entries that begin with a title (นาย, นาง, นางสาว): seven in ten on each side, the first one among them. Names in
+    alphabetical order down both columns are read down, and so are names numbered down both columns."""
+    if len(left["_lines"]) < 3 or len(right["_lines"]) < 3:
+        return False
+    L, R = [[_rb(lines[i]) for i in t["_lines"]] for t in (left, right)]
+    lx, rx = statistics.median(q[0] for q in L), statistics.median(q[0] for q in R)
+    h = statistics.median(q[3] - q[1] for q in L + R)
+    single = all(min(p[3], q[3]) - max(p[1], q[1]) < 0.45 * min(p[3] - p[1], q[3] - q[1]) for S in (L, R) for m, p in enumerate(S) for q in S[m + 1:])
+    if not single or max(q[2] for q in L) >= min(q[0] for q in R):
+        return False
+    few, many = (L, R) if len(L) <= len(R) else (R, L)
+    level = sum(any(abs((p[1] + p[3]) - (q[1] + q[3])) <= 0.5 * h for q in many) for p in few)
+    if level < 0.9 * len(few) or len(many) - len(few) > 0.34 * len(many) or statistics.median(rx - q[2] for q in L) < 0.25 * (rx - lx):
+        return False
+    down = [[lines[i]["text"] for i in sorted(t["_lines"], key=lambda i: _rb(lines[i])[1])] for t in (left, right)]
+    if all(any(map(_ITEM_NUMBER_RE.match, side)) for side in down) and any(_counts_up(side) for side in down):
+        return False
+    names = [[_NAME_RE.sub("", t, count=1).strip() if _NAME_RE.match(t) else None for t in side] for side in down]
+    if any(side[0] is None or sum(n is None for n in side) > 0.3 * len(side) for side in names):
+        return False
+    return not all(side == sorted(side) for side in ([n for n in s if n] for s in names))
+
+
+def _stands_apart(b: dict, left: dict, right: dict, lines: list[dict]) -> bool:
+    """Is block `b` a further column beside these two, or a heading of the right one alone (ผู้ไม่มาประชุม)?"""
+    q, p, r = b["bbox"], left["bbox"], right["bbox"]
+    h = statistics.median(_rb(lines[i])[3] - _rb(lines[i])[1] for i in right["_lines"])
+    top, foot = min(p[1], r[1]), max(p[3], r[3])
+    if min(q[3], foot) - max(q[1], top) >= 0.5 * (foot - top) and (q[0] >= r[2] or q[2] <= p[0]):
+        return True
+    return -2 * h <= q[3] - r[1] <= 0.5 * h and q[0] >= r[0] - h
+
+
+def join_row_lists(seq: list[dict], lines: list[dict]) -> int:
+    """Two blocks side by side that are one list of people set in two columns are read row by row (see `_beside_in_list`).
+
+    Columns of running text, of an index or of a price list are read one after the other, and so are two lists that each
+    have a heading of their own, and lists of three columns. Returns how many blocks were joined."""
+    joined = 0
+    for a, b in zip(seq, seq[1:]):
+        if not all(c["label"] in _LIST_LABELS and c.get("_lines") for c in (a, b)):
+            continue
+        left, right = sorted((a, b), key=lambda t: t["bbox"][0])
+        if not _beside_in_list(left, right, lines) or any(_stands_apart(c, left, right, lines) for c in seq if c is not a and c is not b and c.get("_lines")):
+            continue
+        boxes = [a["bbox"], b["bbox"]]
+        a["_lines"] = _sort_lines_rows_only(a["_lines"] + b["_lines"], lines)
+        a["bbox"] = [min(q[0] for q in boxes), min(q[1] for q in boxes), max(q[2] for q in boxes), max(q[3] for q in boxes)]
+        b["_lines"] = []
+        joined += 1
+    return joined
+
+
+_EMPTY_BRACKETS_RE, _BRACKETS_RE = re.compile(r"\(\s*\)"), re.compile(r"\([^()]*\)")
 
 
 def layout_misses_lines(lines: list[dict], idxs: list[int], regions: list[dict]) -> bool:
@@ -1301,33 +1967,21 @@ def xy_cut_order(blocks: list[dict], min_y_gap: float = 4.0, min_x_gap: float = 
 
 def block_markdown(b, text, n_lines, keep_short_captions=False):
     label = b["label"]
-    if label in TABLE_LABELS:
-        return b.get("html") or text
+    if label in TABLE_LABELS and b.get("html"):
+        return table_rows(b["html"])
     if label in FIGURE_LABELS:
         marker = "<figure>\n</figure>"
         if text and (keep_short_captions or n_lines >= 2 or len(text) >= 40 or b["score"] < 0.85):
-            return marker + "\n" + text
+            return marker + "\n\n" + text_block(text)
         return marker
-    if not text:
-        return ""
-    if label in HEADING_LABELS:
-        return "## " + text
-    return text
-
-
-_TABLE_TAG_RE = re.compile(r"(<table\b[^>]*>|</table>|<tr\b[^>]*>|</tr>|<t[dh]\b[^>]*>.*?</t[dh]>)\s*", re.I | re.S)
-
-
-def format_html_tables(md):
-    if "<table" in md.lower():
-        md = _TABLE_TAG_RE.sub(lambda m: m.group(1).strip() + "\n", md)
-    return "\n".join(l for l in md.splitlines() if l.strip())
+    return heading_block(text) if label in HEADING_LABELS else text_block(text)
 
 
 # -------------------------------------------------------------------- line images
 LINE_IMAGE_MAX_H = 256        # px. A taller input is a page or a photo, not a crop of one line
 LINE_IMAGE_MIN_ASPECT = 1.5   # width / height. Squarer inputs are icons, stamps or single glyphs
 LINE_IMAGE_MIN_COVER = 0.6    # the one detected line must span this share of the width to be "the" line
+LOWER_CUT_ROOM = 0.3         # share of a neighbour's height left in the lower second cut of a line
 LINE_IMAGE_MIN_CONF = 0.80    # char_confidence the whole-picture reading needs when there is nothing to beat
 
 
@@ -1442,6 +2096,91 @@ def recover_table_dashes(img, lines, empty_drops, tables, keep_crops: bool = Fal
         else:
             out_drops.append(ed)
     return out_lines, out_drops
+
+
+def add_lone_dashes(img, lines, tables, keep_crops: bool = False):
+    """Lines plus one '-' line for every lone dash printed in a table that no text line covers (see find_lone_dashes)."""
+    if not tables or len(lines) < 3:
+        return lines
+    line_h = statistics.median(max(1.0, l["bbox"][3] - l["bbox"][1]) for l in lines)
+    H, W = img.shape[:2]
+    pad, out = max(2, int(round(0.12 * line_h))), list(lines)
+    for t in tables:
+        x0, y0, x1, y1 = max(0, int(t["bbox"][0])), max(0, int(t["bbox"][1])), min(W, int(t["bbox"][2])), min(H, int(t["bbox"][3]))
+        if x1 <= x0 or y1 <= y0:
+            continue
+        inside = [dict(text=l["text"], bbox=[l["bbox"][0] - x0, l["bbox"][1] - y0, l["bbox"][2] - x0, l["bbox"][3] - y0])
+                  for l in out if _inside(_center(l["bbox"]), t["bbox"])]
+        for b in find_lone_dashes(img[y0:y1, x0:x1], inside, line_h):
+            q = [max(0.0, b[0] + x0 - pad), max(0.0, b[1] + y0 - pad), min(float(W), b[2] + x0 + pad), min(float(H), b[3] + y0 + pad)]
+            entry = dict(text="-", confidence=0.75, char_confidence=0.75, bbox=q, _flipped=False,
+                         poly=[[q[0], q[1]], [q[2], q[1]], [q[2], q[3]], [q[0], q[3]]],
+                         _raw_audit={
+                             "risk_score": 0.15, "needs_review": False, "has_numeric": False,
+                             "min_char_conf": 0.75, "min_margin": 0.75, "min_num_conf": 1.0,
+                             "min_num_margin": 1.0, "min_dotcomma_margin": 1.0,
+                             "max_blank_num_alt": 0.0, "max_blank_dotcomma_alt": 0.0,
+                             "reasons": ["dash_shape_recovered"], "suggested_fix": None, "raw_spans": [],
+                         })
+            if keep_crops:
+                entry["_crop"] = np.ascontiguousarray(img[int(q[1]):int(np.ceil(q[3])), int(q[0]):int(np.ceil(q[2]))])
+            out.append(entry)
+    return out
+
+
+_SCRAP_RE = re.compile(r"[A-Za-z0-9 ()'.,%]{1,4}")
+_SCRAP_MAX_CONF = 0.75      # a mark or a speck read as a letter is never read with more certainty than this
+
+
+def mend_thai_page_scraps(lines: list[dict], log: list[dict] | None = None) -> list[dict]:
+    """On a page printed in Thai letters and Thai digits, settle the boxes that were read as a few Latin characters.
+
+    Letterpress sets “ ” apart from the word, so they get a box of their own and are read as 66 and 99; and a tone mark
+    that sticks out of its line is read as "8" or "44". Where the box stands tells them from print: a quotation mark
+    hangs in the upper half of a row, right next to a Thai word, and a stray mark lies in the upper or lower part of a Thai line.
+    A page where more than 2% of the characters are Arabic digits or Latin letters is left alone. What was changed or
+    left out goes to `log`, for the audit."""
+    texts = [(l.get("text") or "").strip() for l in lines]
+    scraps = {i for i, t in enumerate(texts) if t and re.search(r"[A-Za-z0-9]", t) and _SCRAP_RE.fullmatch(t)}
+    if not scraps:
+        return lines
+    rest = "".join(t for i, t in enumerate(texts) if i not in scraps)
+    if len(re.findall(r"[ก-ฮ]", rest)) < 100 or len(re.findall(r"[A-Za-z0-9]", rest)) > 0.02 * len(rest):
+        return lines
+    hosts = [_rb(l) for i, l in enumerate(lines) if i not in scraps and len(re.findall(r"[ก-ฮ]", texts[i])) >= 2]
+    drop: set[int] = set()
+
+    def note(i: int, to: str) -> None:
+        if log is not None:
+            log.append({"from": texts[i], "to": to, "bbox": lines[i]["bbox"], "conf": float(lines[i].get("char_confidence", 0.0))})
+
+    for i in scraps:
+        x0, y0, x1, y1 = _rb(lines[i])
+        h = max(1.0, y1 - y0)
+        if texts[i] in ("66", "99"):
+            # the row it hangs in: a Thai line beside it, its centre lower than the centre of the box
+            gaps = {"left": [], "right": []}
+            for a, b, c, d in hosts:
+                hh = d - b
+                if h < hh and y1 <= b + 0.62 * hh and min(y1, d) - max(y0, b) >= 0.4 * h and 0.1 * hh <= (b + d) / 2 - (y0 + y1) / 2 <= 0.6 * hh:
+                    gaps["left"].append(max(0.0, x0 - c) if c < x1 else math.inf)
+                    gaps["right"].append(max(0.0, a - x1) if a > x0 else math.inf)
+            left, right = min(gaps["left"], default=math.inf), min(gaps["right"], default=math.inf)
+            if min(left, right) <= 2.0 * h:
+                lines[i]["text"] = "“" if right < left else "”"
+                note(i, lines[i]["text"])
+                continue
+        if lines[i].get("char_confidence", 1.0) >= _SCRAP_MAX_CONF:
+            continue
+        for a, b, c, d in hosts:
+            # a number written into the blank of a printed line sits in the middle of it, a mark above or below the letters
+            aside = y1 <= b + 0.6 * (d - b) or y0 >= b + 0.6 * (d - b)
+            if (aside and h < 0.95 * (d - b) and min(x1, c) - max(x0, a) >= 0.8 * (x1 - x0)
+                    and min(y1, d) - max(y0, b) >= 0.2 * h):
+                drop.add(i)
+                note(i, "")
+                break
+    return [l for i, l in enumerate(lines) if i not in drop]
 
 
 def filter_bad_lines(lines, overlap_min=0.5, band=0.45, page_wh: tuple[int, int] | None = None):

@@ -1,4 +1,5 @@
 """Unit tests for the Verifiable Thai OCR evaluation metrics."""
+from eval import run_openthaibench
 from eval.metrics import (
     classify_numeric_errors,
     evaluate_predictions,
@@ -81,3 +82,12 @@ def test_evaluate_predictions_hallucination():
     assert ev["numeric_error_breakdown"]["dot_to_comma"] == 1
     assert ev["loop_count"] == 1
     assert ev["hallucination_rate_pct"] > 0
+
+
+def test_benchmark_runner_starts(capsys):
+    """BENCHMARKS.md tells readers to run it; an import of a removed function once kept it from starting."""
+    try:
+        run_openthaibench.main(["--help"])
+    except SystemExit as e:
+        assert e.code == 0
+    assert "--verifier" in capsys.readouterr().out

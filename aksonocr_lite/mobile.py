@@ -248,12 +248,16 @@ def detect_glare_occlusion(
     img_bgr: np.ndarray,
     lines: list[dict],
     work_max_side: int = 1200,
+    photo_area: float | None = None,
 ) -> list[AuditSpan]:
     """Detect localized specular glare hotspots intersecting or truncating OCR text lines.
 
     Uses a chromatic/dark halo contrast gate around `(V >= 245 & S <= 20)` blobs so white paper scans
     produce ZERO false positives while glossy plastic ID cards/slips with flash/overhead glare fire accurately.
     Also sets `l["_glare_occluded"] = True` on affected lines so opt-in `--numeric-rescue` refuses to guess!
+
+    `photo_area`: pixels of the photo itself when `img_bgr` is larger because a slanted photo was levelled. White paper is
+    told from glare by its share of the photo, and the added corners would make that share too small.
     """
     if img_bgr is None or img_bgr.size == 0 or img_bgr.ndim != 3 or not lines:
         return []
@@ -267,7 +271,8 @@ def detect_glare_occlusion(
     bright = ((V >= 245) & (S <= 20)).astype(np.uint8) * 255
 
     # Fast exit: if > 55% of the page is bright low-saturation white paper, skip immediately (scanned/digital doc)
-    if float((bright > 0).mean()) > 0.55:
+    page_area = float(H * W) if photo_area is None else min(float(H * W), photo_area * scale * scale)
+    if float((bright > 0).sum()) > 0.55 * page_area:
         return []
 
     bright = cv2.morphologyEx(bright, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)))
@@ -277,7 +282,6 @@ def detect_glare_occlusion(
         return []
 
     glare_mask = np.zeros((H, W), dtype=np.uint8)
-    page_area = float(H * W)
     halo_r = max(9, int(round(0.018 * min(H, W))) | 1)
     halo_k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (halo_r, halo_r))
 

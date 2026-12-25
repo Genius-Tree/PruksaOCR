@@ -73,13 +73,17 @@ class Page:
     width: int
     height: int
     rotation: int                # counter-clockwise rotation applied before OCR (0/90/180/270)
-    dewarped: bool
+    dewarped: bool               # `rectified` or `flattened`
     markdown: str
     lines: list[Line]
     blocks: list[Block]
     timings: dict
     audit_issues: list[AuditSpan] = field(default_factory=list)
     audit_summary: dict = field(default_factory=dict)
+    deskew: float = 0.0          # further counter-clockwise degrees applied after `rotation` to level a slanted photo
+    flattened: bool = False      # a photographed page flattened after those turns (Config.dewarp). The coordinates refer to
+                                 # the flat picture, which `Converter.picture(image, page)` returns
+    rectified: bool = False      # a card cut out of its photo and squared up by `mobile_preprocess`
 
     @property
     def text(self) -> str:
