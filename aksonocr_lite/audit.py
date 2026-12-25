@@ -73,8 +73,8 @@ _NON_ADDITIVE_COL_KEYWORDS = ("ร้อยละ", "%", "เฉลี่ย", "
 _PCT_COL_KEYWORDS = ("ร้อยละ", "%", "percent")
 _NON_ADDITIVE_ROW_KEYWORDS = ("เฉลี่ย", "average", "mean", "avg")
 _CARRY_KEYWORDS = ("ยอดยกมา", "ยอดยกไป", "(ต่อ)", "ต่อจากหน้า", "brought forward", "carried forward")
-# Footnote markers printed against a figure ('-950.00*', '† 1,200'): the cell is still that number.
-_FOOTNOTE_MARK_RE = re.compile(r"^[*†‡]+\s*|\s*[*†‡]+$")
+# Footnote markers printed against a figure ('-950.00*', '† 1,200', '350¹'): the cell is still that number.
+_FOOTNOTE_MARK_RE = re.compile(r"^[*†‡⁰¹²³⁴-⁹]+\s*|\s*[*†‡⁰¹²³⁴-⁹]+$")
 # A tax letter printed right after a price ("27.00V", "42.50N"; H is an N misread): the cell is still that number.
 # No other letters: "5.50A", "2.35B" and "900.00M" are not prices.
 AFTER_PRICE = r"(?<=\.[0-9]{2})[VNH]"
@@ -857,9 +857,11 @@ class _HTMLTableGridParser(HTMLParser):
         self._rs = 1
         self._cs = 1
         self._is_th = False
+        self._raised = False         # in <sup>: a footnote's number is no part of the figure beside it
 
     def handle_starttag(self, tag, attrs):
         t = tag.lower()
+        self._raised |= t == "sup"
         if t == "tr":
             self._cur_row = []
         elif t in ("td", "th") and self._cur_row is not None:
@@ -870,11 +872,12 @@ class _HTMLTableGridParser(HTMLParser):
             self._is_th = t == "th"
 
     def handle_data(self, data):
-        if self._in_cell:
+        if self._in_cell and not self._raised:
             self._buf.append(data)
 
     def handle_endtag(self, tag):
         t = tag.lower()
+        self._raised &= t not in ("sup", "td", "th")
         if t in ("td", "th") and self._in_cell and self._cur_row is not None:
             self._cur_row.append((html_mod.unescape("".join(self._buf)).strip(), self._rs, self._cs, self._is_th))
             self._in_cell = False

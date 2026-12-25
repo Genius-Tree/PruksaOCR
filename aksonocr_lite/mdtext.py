@@ -21,7 +21,24 @@ _PIPE_RULE_RE = re.compile(r"\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*")
 _OWN_LINE_RE = re.compile(r"\s*(?:#{1,6}\s|</?(?:table|thead|tbody|tfoot|tr|td|th|div|p|ul|ol|li|h[1-6]|hr|pre)\b)", re.I)
 _IN_ROW_RE = re.compile(r"<t[rdh]\b", re.I)
 _TABLE_TAG_RE = re.compile(r"(<table\b[^>]*>|</table>|<tr\b[^>]*>|</tr>|<t[dh]\b[^>]*>.*?</t[dh]>)\s*", re.I | re.S)
+OPEN, CLOSE = "\ue010", "\ue011"                  # round a raised number (see raised.py): private characters, never printed or read
+_RAISED_RE = re.compile(f"{OPEN}([^{CLOSE}]*){CLOSE}")
+_RAISED_DIGITS = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 _FIGURE_CELL_RE = re.compile(r"[-+(]?[฿$€£]?\s?\d[\d,]*(?:\.\d+)?\s?%?[)A-Za-z]?|[-–—]")
+
+
+def _raised(text: str, before: str, after: str) -> str:
+    return _RAISED_RE.sub(lambda m: m[1].translate(_RAISED_DIGITS) if m[1].isascii() else before + m[1] + after, text) if OPEN in text else text
+
+
+def plain_text(text: str) -> str:
+    """Raised numbers for a reader without markup: 10³, ข้อ ๙๓[๑๖]. Unicode has no raised Thai digits."""
+    return _raised(text, "[", "]")
+
+
+def marked_up(text: str) -> str:
+    """Raised numbers for Markdown and HTML, once everything else in the text is escaped: 10³, ข้อ ๙๓<sup>๑๖</sup>."""
+    return _raised(text, "<sup>", "</sup>")
 
 
 def _escape_pairs(text: str) -> str:
@@ -41,7 +58,7 @@ def _escape_pairs(text: str) -> str:
 
 
 def _lines(text: str) -> list[str]:
-    out = (l.strip() for l in _TAG_OR_LINK_RE.sub(lambda m: "\\" + m.group(), text).splitlines())
+    out = (l.strip() for l in marked_up(_TAG_OR_LINK_RE.sub(lambda m: "\\" + m.group(), text)).splitlines())
     return [_WIDE_ITEM_RE.sub(r"\1 ", l) for l in out if l]
 
 

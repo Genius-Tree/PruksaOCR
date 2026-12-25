@@ -153,7 +153,7 @@ def test_an_unsure_first_reading_stands_only_against_a_less_sure_second():
 def converter(first, second, img, **cfg):
     """A Converter that reads `first` on the page `img` and `second` on any other picture."""
     conv = object.__new__(Converter)
-    conv.cfg = Config(rotate=False, dewarp=False, tables=False, lm=False, dotted_blanks=False, audit_ink_loss=False, audit_glare=False,
+    conv.cfg = Config(rotate=False, dewarp=False, tables=False, lm=False, dotted_blanks=False, raised_numbers=False, audit_ink_loss=False, audit_glare=False,
                       audit_slip_qr=False, **cfg)
     conv.layout = lambda page: [Block("text", 0.97, [0.0, 0.0, 900.0, 1000.0], 0)]
     conv.det = conv.table_det = lambda page, unclip_ratio=None: []
