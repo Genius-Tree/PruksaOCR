@@ -10,6 +10,7 @@ Runs the exact production Python engine (`aksonocr_lite.Converter`):
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import inspect
 import json
@@ -17,6 +18,7 @@ import os
 import re
 import sys
 import threading
+import time
 from pathlib import Path
 
 import cv2
@@ -54,6 +56,7 @@ from aksonocr_lite.router import (
 )
 from aksonocr_lite.slip_audit import audit_slip_and_qr
 from aksonocr_lite.vlm import VLMConfig, VLMConverter
+import site_data
 
 try:
     from aksonocr_lite.orient import upright
@@ -61,7 +64,9 @@ except ImportError:      # the Space may start with an older library than this f
     def upright(img, page):
         return rotate(img, page.rotation) if page.rotation else img
 
+STARTED = time.time()
 SAMPLES_DIR = Path(__file__).resolve().parent / "samples"
+gr.set_static_paths([SAMPLES_DIR])     # served from here: a copy among the temporary files would be deleted with them
 THERMAL_REC_PATH = os.getenv("PRUKSAOCR_THERMAL_REC", "/cache/rec_thermal.onnx")
 # The page recognizer trained again and the second one that reads beside it. Their weights are not published: a server
 # uses them when the files are there, and reads as before when they are not.
@@ -763,6 +768,49 @@ def run_ocr(
     return overlay_rgb, banner_html, doc_preview_html, audit_html, raw_text, json_text
 
 
+def _is_sample(image_path: str | None) -> bool:
+    digest = lambda p: hashlib.sha256(Path(p).read_bytes()).digest()
+    return bool(image_path) and digest(image_path) in {digest(p) for p in SAMPLES_DIR.glob("*.png")}
+
+
+def _reader(source: str):
+    """`run_ocr` for the site's button ("web") or for its samples and API ("api"), with the reading counted.
+
+    Only the button passes `contribute`: who calls the API has not seen the box, so nothing of theirs is kept.
+    """
+    def read(image_path, pdf_file, pdf_page_num, preset_name, rec_model_choice, enable_audit, enable_rotate, enable_thai_lm,
+             enable_dual_verifier, show_blocks, contribute=False):
+        args = (image_path, pdf_file, pdf_page_num, preset_name, rec_model_choice, enable_audit, enable_rotate, enable_thai_lm,
+                enable_dual_verifier, show_blocks)
+        if not site_data.enabled() or not (image_path or pdf_file):
+            return run_ocr(*args)
+        sample = not pdf_file and _is_sample(image_path)
+        count = dict(source="sample" if sample else f"{source}_{'pdf' if pdf_file else 'image'}", engine=rec_model_choice)
+        start = time.perf_counter()
+        try:
+            result = run_ocr(*args)
+        except Exception as exc:
+            site_data.count_read(seconds=time.perf_counter() - start, error=type(exc.__cause__ or exc).__name__, **count)
+            raise
+        seconds = time.perf_counter() - start
+        reading = json.loads(result[-1])
+        kept = False
+        if contribute and not sample:
+            # Written anew from the pixels: the visitor's file can hold a place, a name and the other pages of a PDF
+            ok, jpeg = cv2.imencode(".jpg", _load_bgr_page(image_path, pdf_file, pdf_page_num)[0], [cv2.IMWRITE_JPEG_QUALITY, 95])
+            kept = ok and site_data.keep_page(jpeg.tobytes(), reading)
+        site_data.count_read(seconds=seconds, reading=reading, contributed=kept, **count)
+        if kept:
+            gr.Info("เก็บหน้านี้ไว้ปรับปรุงการอ่านแล้ว ขอบคุณครับ", duration=4)
+        return result
+    return read
+
+
+def _count_visit(request: gr.Request) -> None:
+    address = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "")
+    site_data.count_visit(address, request.headers.get("user-agent", ""))
+
+
 EMPTY_BANNER_HTML = """
 <section class="pk-empty-state">
   <div class="pk-slip" aria-hidden="true">
@@ -850,9 +898,12 @@ CUSTOM_CSS = """
 .pk-side .block { border-radius: 12px; }
 .pk-side:has(.block.fullscreen) { z-index: 1000; }           /* staying in view makes it a layer of its own, under the result: an enlarged picture has to lift it */
 @media (min-width: 900px) { .pk-side { align-self: flex-start; } }
-@media (min-width: 900px) and (min-height: 800px) {          /* not with the settings open: they would reach below the window */
+@media (min-width: 900px) and (min-height: 880px) {          /* not with the settings open: they would reach below the window */
   .pk-side:not(:has(.pk-adv [data-testid="accordion-content"]:not([style*="none"]))) { position: sticky; top: 16px; }
 }
+.pk-contribute { background: transparent !important; border: 0 !important; padding: 0 2px !important; overflow: visible !important; }
+.pk-contribute label span { font-size: 0.92rem; font-weight: 600; color: var(--pk-ink); }
+.pk-contribute label + * { margin-top: 4px; font-size: 0.84rem; line-height: 1.55; color: var(--pk-soft); }
 .pk-run-btn { min-height: 52px !important; font-size: 1.05rem !important; font-weight: 600 !important; }
 .pk-engine-radio { background: transparent !important; border: 0 !important; padding: 0 !important; }
 .pk-engine-radio .wrap {
@@ -1044,7 +1095,8 @@ def build_theme() -> gr.themes.ThemeClass:
 
 
 def build_demo() -> gr.Blocks:
-    with gr.Blocks(title="PruksaOCR — Verifiable, Zero-Hallucination Thai OCR") as demo:
+    # Uploads and results go an hour after they were made; without this Gradio keeps them until the server is set up anew
+    with gr.Blocks(title="PruksaOCR — Verifiable, Zero-Hallucination Thai OCR", delete_cache=(600, 3600)) as demo:
         gr.HTML(
             """
             <header class="pk-header">
@@ -1096,6 +1148,16 @@ def build_demo() -> gr.Blocks:
                             precision=0,
                             label="หน้า PDF (เริ่มจาก 1)",
                         )
+
+                contribute_in = None
+                if site_data.enabled():
+                    contribute_in = gr.Checkbox(
+                        value=True,
+                        label="ร่วมพัฒนา: ให้เก็บหน้านี้ไว้ปรับปรุงการอ่าน",
+                        info="เก็บภาพหน้าที่อ่านกับข้อความที่ได้ ถ้าเป็นเอกสารส่วนตัว ให้เอาเครื่องหมายออกก่อนกดอ่าน",
+                        container=False,
+                        elem_classes=["pk-contribute"],
+                    )
 
                 run_btn = gr.Button(
                     "อ่านเอกสาร",
@@ -1168,27 +1230,42 @@ def build_demo() -> gr.Blocks:
         }"""
         for btn in (run_btn, ex_inv_btn, ex_slip_btn, ex_mc_btn):
             btn.click(fn=None, js=to_result)
-        run_btn.click(fn=run_ocr, inputs=ocr_inputs, outputs=ocr_outputs)
+        # The button's own endpoint is private: the public one is `run_ocr` below, which keeps no page
+        run_btn.click(
+            fn=_reader("web"), inputs=ocr_inputs + ([contribute_in] if contribute_in else []), outputs=ocr_outputs,
+            api_visibility="private",
+        )
+        if contribute_in:
+            # A visitor who said no once is not asked to say it again on the next visit
+            demo.load(fn=None, js="() => localStorage.getItem('pk-contribute') !== 'no'", outputs=contribute_in)
+            contribute_in.input(fn=None, js="v => { localStorage.setItem('pk-contribute', v ? 'yes' : 'no'); }", inputs=contribute_in)
+            demo.load(fn=_count_visit, api_visibility="private", show_progress="hidden")
 
         # One-click sample chips: load image & immediately run Auto-Detect OCR
         def _load_sample(fname: str):
             return str(SAMPLES_DIR / fname), None, 1, PRESET_AUTO
 
-        for btn, fname in (
-            (ex_inv_btn, "invoice.png"),
-            (ex_slip_btn, "slip_qr.png"),
-            (ex_mc_btn, "multicolumn.png"),
+        for btn, fname, visibility in (
+            (ex_inv_btn, "invoice.png", "public"),
+            (ex_slip_btn, "slip_qr.png", "private"),
+            (ex_mc_btn, "multicolumn.png", "private"),
         ):
             btn.click(
                 fn=lambda f=fname: _load_sample(f),
                 inputs=[],
                 outputs=[img_in, pdf_in, pdf_page, preset_in],
-            ).then(fn=run_ocr, inputs=ocr_inputs, outputs=ocr_outputs)
+                api_visibility="private",
+            ).then(
+                fn=_reader("api"), inputs=ocr_inputs, outputs=ocr_outputs, api_visibility=visibility,
+                api_name="run_ocr" if visibility == "public" else None,
+            )
 
+        counted = "<span>เว็บนี้นับจำนวนการใช้งาน โดยไม่เก็บชื่อไฟล์หรือที่อยู่ IP</span>" if site_data.enabled() else ""
         gr.HTML(
-            """
+            f"""
             <footer class="pk-footer">
               <span>โอเพนซอร์ส (Apache-2.0) โดย <a href="https://github.com/Genius-Tree/PruksaOCR" target="_blank" rel="noopener">Genius-Tree</a></span>
+              {counted}
               <a href="https://genius-tree.github.io/PruksaOCR/wasm.html" target="_blank" rel="noopener">ใช้แบบออฟไลน์ในเบราว์เซอร์</a>
             </footer>
             """
@@ -1199,6 +1276,8 @@ def build_demo() -> gr.Blocks:
 demo = build_demo()
 
 if __name__ == "__main__":
+    if site_data.enabled():       # a server of the site's own; elsewhere the folder may hold files of other Gradio programs
+        site_data.clear_old_uploads(demo.GRADIO_CACHE, before=STARTED)
     # Pre-warm ONNX Runtime sessions + the language model in background so first visitor is instant
     if os.getenv("PRUKSAOCR_PREWARM", "1") == "1":
         def _prewarm() -> None:
