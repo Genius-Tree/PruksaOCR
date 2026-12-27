@@ -16,10 +16,14 @@ services:
       - PRUKSAOCR_VLM_URL=${PRUKSAOCR_VLM_URL:-}
       - PRUKSAOCR_VLM_MODEL=${PRUKSAOCR_VLM_MODEL:-typhoon-ocr2-2b}
       - PRUKSAOCR_VLM_API_KEY=${PRUKSAOCR_VLM_API_KEY:-local}
+      # Where the site keeps its statistics and the pages visitors contribute, such as /cache/site. Empty: it keeps nothing.
+      # The counts: docker exec pruksaocr python site_data.py
+      - PRUKSAOCR_DATA_DIR=${PRUKSAOCR_DATA_DIR:-}
     volumes:
       - pruksaocr_cache:/cache
       - ../aksonocr_lite:/app/aksonocr_lite:ro
       - ./app.py:/app/app.py:ro
+      - ./site_data.py:/app/site_data.py:ro
       - ./samples:/app/samples:ro
     mem_limit: 8g
 
