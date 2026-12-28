@@ -392,7 +392,7 @@ class VLMConverter:
 
         work = img_bgr
         did_rect = False
-        if self.cfg.mobile_preprocess:
+        if self.cfg.mobile_preprocess and (cpu_ref_page is None or cpu_ref_page.rectified):    # that pass saw whether text is lost
             work, did_rect = rectify_card_or_doc(work)
             timings["mobile"] = round(time.perf_counter() - t0, 4)
 

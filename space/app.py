@@ -64,6 +64,8 @@ except ImportError:      # the Space may start with an older library than this f
     def upright(img, page):
         return rotate(img, page.rotation) if page.rotation else img
 
+_ROUTER_LOOKS = "look" in inspect.signature(route_document_pre).parameters      # not in an older library either
+
 STARTED = time.time()
 SAMPLES_DIR = Path(__file__).resolve().parent / "samples"
 gr.set_static_paths([SAMPLES_DIR])     # served from here: a copy among the temporary files would be deleted with them
@@ -576,8 +578,16 @@ def run_ocr(
     base_preset = PRESETS.get(preset_name, next(iter(PRESETS.values())))
     is_auto = bool(base_preset.get("auto"))
     pre_route: PreRouteResult | None = None
+
+    def _look(img, outline):
+        """What the text says of the outline of a card (`Converter.look_at_outline`), as this engine reads it."""
+        with _LOCK:
+            conv = get_converter()
+            use_recognizer(conv, rec_model_choice, enable_thai_lm)
+            return conv.look_at_outline(img, outline)
+
     if is_auto:
-        pre_route = route_document_pre(img_bgr, check_qr=True)
+        pre_route = route_document_pre(img_bgr, check_qr=True, **({"look": _look} if _ROUTER_LOOKS else {}))
         preset = dict(
             reading_order=pre_route.reading_order,
             tables=pre_route.tables,
@@ -620,7 +630,8 @@ def run_ocr(
         disp = img_bgr
         if preset["mobile_preprocess"]:
             from aksonocr_lite.mobile import flatten_illumination_lab, rectify_card_or_doc
-            disp, _ = rectify_card_or_doc(disp)
+            if getattr(page_obj, "rectified", page_obj.dewarped):
+                disp, _ = rectify_card_or_doc(disp)
             if apply_lab_flatten:
                 disp, _ = flatten_illumination_lab(disp)
         return upright(disp, page_obj)
@@ -719,14 +730,10 @@ def run_ocr(
         page.timings["route"] = round(pre_route.elapsed_ms / 1000.0, 4)
 
     has_formal_table = "<table" in (page.markdown or "").lower()
-    if is_auto and pre_route and pre_route.preset_key == "auto_layout" and has_formal_table:
-        effective_preset_label = PRESET_TABLE
-    doc_cls = classify_document_post(
-        page,
-        pre_route=pre_route,
-        decoded_qrs=decoded_qrs,
-        resolved_preset=effective_preset_label.split(" (")[0],
-    )
+    doc_cls = classify_document_post(page, pre_route=pre_route, decoded_qrs=decoded_qrs)
+    if is_auto and pre_route and pre_route.reading_order == "auto":       # what is on the page decided, not the route
+        effective_preset_label = PRESET_TABLE if has_formal_table else PRESET_SLIP if doc_cls.use_receipt_formatter else PRESET_GENERAL
+    doc_cls.resolved_preset = effective_preset_label.split(" (")[0]
 
     flag_index = build_flag_index(page)
     overlay_rgb = _draw_overlay(disp_bgr, page, decoded_qrs, flag_index=flag_index, show_blocks=show_blocks)
@@ -740,10 +747,7 @@ def run_ocr(
         is_vlm=actual_is_vlm,
         hybrid_info=hybrid_info,
     )
-    want_receipt_fmt = (
-        not has_formal_table
-        and (preset["reading_order"] == "rows" or (is_auto and doc_cls.use_receipt_formatter))
-    )
+    want_receipt_fmt = not has_formal_table and (doc_cls.use_receipt_formatter if is_auto else preset["reading_order"] == "rows")
     if actual_is_vlm:
         if want_receipt_fmt:
             doc_preview_html, raw_text = render_vlm_receipt_html(page, flag_index)

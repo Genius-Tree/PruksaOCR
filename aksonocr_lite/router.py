@@ -4,12 +4,12 @@
   Stage 1 (`route_document_pre`, ~5-20 ms):
     Fast visual/cryptographic routing before running heavy OCR:
       1. BOT Slip-Verify Mini-QR -> `bank_slip` (rows, tables=False, mobile_preprocess=False)
-      2. Card / tilted document 4-pt quad (`rectify_card_or_doc`) -> `id_card` / `mobile_photo`
+      2. Card / tilted document 4-pt quad (`card_outline`) -> `id_card` / `mobile_photo`
          (mobile_preprocess=True, rows; enables tables if a wired grid is present inside the rectified doc, and on
-         `mobile_photo` also without one where the rows come out as printed: tables="sure")
-      3. PromptPay QR (non-table), camera surround (hand-held receipt/card), or narrow mobile screenshot
-         -> `slip_receipt` (rows, tables=False; tables="sure" on a camera surround, which is as often a photographed
-         invoice as a receipt)
+         `mobile_photo` also without one where the rows come out as printed: tables="sure").
+         Not where cutting it out would lose text; and a sheet with small print is no card -> `sheet_photo`, read whole
+      3. PromptPay QR (non-table) or narrow mobile screenshot -> `slip_receipt` (rows, tables=False); camera surround
+         -> `slip_receipt` (auto, tables="sure"), which is as often a photographed page as a receipt: what is on it decides
       4. Strong wired table grid -> `table` (rows, tables=True, cell_recovery=True)
       5. Clean flat document -> `auto_layout` (lets PP-DocLayoutV4 decide table-rows vs multi-column D2RO
          in a single pass with zero extra neural inference)
@@ -25,14 +25,14 @@ import re
 import statistics
 import time
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 import cv2
 import numpy as np
 
 from . import schema
 from .audit import _THAI_TO_ARABIC, validate_thai_13digit_id
-from .mobile import rectify_card_or_doc
+from .mobile import card_outline, cut_out
 from .slip_audit import detect_and_decode_qrs
 
 DOC_TYPE_LABELS: dict[str, tuple[str, str]] = {
@@ -49,6 +49,9 @@ _TEXT_COL_LABELS = {"text", "paragraph_title", "doc_title", "list"}
 _VLM_RECEIPT_ITEM_RE = re.compile(r"^(\d{1,3})\s+(.+?)\s+(-?\d[\d,]*\.\d{2}[A-Za-z]?)$")
 _RECEIPT_QTY_RE = re.compile(r"^\d{1,3}$")
 _RECEIPT_AMT_RE = re.compile(r"^-?\d[\d,]*\.\d{2}[A-Za-z]?$")
+_SUM_RE = re.compile(r"(?:^|\s)[-฿]?\d[\d,]*(?:\.\d{2}\s*[A-Za-z]{0,2}|\s*(?:บาท|฿|บ\.|\.-|,-))$")
+_BARE_NUMBER_RE = re.compile(r"^[-฿]?\d[\d,]{0,8}$")
+_CARD_PRINT = 0.052            # height of the print by the short side of the paper: see `Converter.look_at_outline`
 _MASKED_ACCT_RE = re.compile(r"(?:[xX*]{1,4}[- ]){1,4}[0-9xX*-]{3,10}")
 _ID13_GROUPED_RE = re.compile(r"(?<![0-9๐-๙])([0-9๐-๙]\s*[0-9๐-๙]{4}\s*[0-9๐-๙]{5}\s*[0-9๐-๙]{2}\s*[0-9๐-๙])(?![0-9๐-๙])")
 
@@ -277,8 +280,16 @@ def _surround_brightness_stats(img_bgr: np.ndarray) -> tuple[float, float, float
     return float(np.median(bdr)), float(np.median(lr)), float(np.median(ctr))
 
 
-def route_document_pre(img_bgr: np.ndarray, *, check_qr: bool = True) -> PreRouteResult:
-    """Fast (~5-20 ms) pre-OCR visual + QR + rectification router."""
+def route_document_pre(
+    img_bgr: np.ndarray,
+    *,
+    check_qr: bool = True,
+    look: Callable[[np.ndarray, np.ndarray], tuple[bool, float]] | None = None,
+) -> PreRouteResult:
+    """Fast (~5-20 ms) pre-OCR visual + QR + rectification router.
+
+    look: `Converter.look_at_outline`, asked where the picture has the outline of a card. It takes one more pass of the text
+    detector. Without it every such outline is taken for a card, and what lies beside it is cut away."""
     t0 = time.perf_counter()
     if img_bgr is None or img_bgr.size == 0:
         return PreRouteResult(
@@ -309,11 +320,25 @@ def route_document_pre(img_bgr: np.ndarray, *, check_qr: bool = True) -> PreRout
             )
 
     # 2. Photographed card / tilted sheet on contrasting surface (safety-gated against full-frame docs)
-    rect_img, did_rect = rectify_card_or_doc(img_bgr)
-    if did_rect:
+    outline = card_outline(img_bgr)
+    loses_text, print_height = look(img_bgr, outline) if outline is not None and look is not None else (False, 1.0)
+    if outline is not None and not loses_text:
+        rect_img = cut_out(img_bgr, outline)
         rh, rw = rect_img.shape[:2]
         ar = max(rw, rh) / max(1.0, float(min(rw, rh)))
         rect_grid, _, _, n_inter = has_wired_table_grid(rect_img)
+        if print_height < _CARD_PRINT and not rect_grid:
+            return PreRouteResult(
+                preset_key="auto_layout",
+                reading_order="auto",
+                tables="sure",
+                mobile_preprocess=False,     # the flattening of photographed pages does better by a large sheet
+                cell_recovery=False,
+                pre_doc_hint="sheet_photo",
+                signals=["Photographed sheet (small print)"],
+                elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 1),
+                decoded_qrs=qrs,
+            )
         if 1.35 <= ar <= 1.85 and not rect_grid:
             return PreRouteResult(
                 preset_key="mobile_card",
@@ -385,7 +410,7 @@ def route_document_pre(img_bgr: np.ndarray, *, check_qr: bool = True) -> PreRout
     if not has_grid and is_camera_surround:
         return PreRouteResult(
             preset_key="slip_receipt",
-            reading_order="rows",
+            reading_order="auto",
             tables="sure",
             mobile_preprocess=False,
             cell_recovery=False,
@@ -472,6 +497,20 @@ def _count_borderless_receipt_rows(page: schema.Page) -> int:
     return max(md_hits, row_hits)
 
 
+def _has_priced_rows(lines: list[schema.Line]) -> bool:
+    """Two rows or more that end in a sum: "25.00", "25 บาท", or a bare number at the right of words. All of 86 photographed
+    receipts have 4 or more. Of 44 photographed pages without running text 5 have, photos of two pages with a table of figures."""
+    n = 0
+    for l in lines:
+        text, (x0, y0, _, y1) = l.text.strip(), l.bbox
+        if _SUM_RE.search(text):
+            n += 1
+        elif _BARE_NUMBER_RE.match(text):
+            row = [o for o in lines if o is not l and min(o.bbox[3], y1) - max(o.bbox[1], y0) > 0.5 * min(y1 - y0, o.bbox[3] - o.bbox[1])]
+            n += bool(row) and all(o.bbox[0] < x0 for o in row) and any(re.search("[ก-ฮA-Za-z]{2}", o.text) for o in row)
+    return n >= 2
+
+
 def _has_valid_thai_id13(text: str) -> bool:
     for m in _ID13_GROUPED_RE.finditer(text):
         raw = re.sub(r"\s+", "", m.group(1)).translate(_THAI_TO_ARABIC)
@@ -480,7 +519,7 @@ def _has_valid_thai_id13(text: str) -> bool:
     return False
 
 
-def _is_prose(lines: list[str]) -> bool:
+def is_prose(lines: list[str]) -> bool:
     """A page of running text: five lines or more of 40+ letters, and 45% of the page's letters in them.
 
     A law, memo or report names receipts, transfer fees and ID cards without being one. Of 116 photographed receipts none
@@ -507,7 +546,12 @@ def classify_document_post(
     tbl_ratio = _table_area_ratio(page.blocks, page.width, page.height)
     is_multi = is_multicolumn_blocks(page.blocks, page.width, page.height)
     receipt_rows = 0 if has_formal_table else _count_borderless_receipt_rows(page)
-    prose = _is_prose(full_text.splitlines())           # what its words say then tells nothing about the kind of paper it is
+    prose = is_prose(full_text.splitlines())            # what its words say then tells nothing about the kind of paper it is
+    # The route took the page for a slip or card, and nothing on it says otherwise: it is shown row by row.
+    as_rows = (pre_route is not None and pre_route.preset_key in ("slip_receipt", "mobile_card") and pre_route.reading_order == "rows"
+               and not prose and not has_formal_table)
+    priced_photo = (pre_route is not None and pre_route.pre_doc_hint in ("receipt_photo", "sheet_photo")
+                    and not prose and not has_formal_table and _has_priced_rows(page.lines))
 
     def _make(doc_type: str, conf: str, signals: list[str], *, use_rcpt: bool = False) -> DocumentClassification:
         l_th, l_en = DOC_TYPE_LABELS[doc_type]
@@ -592,21 +636,24 @@ def classify_document_post(
             sigs.append(inv_hits[0])
         if pp_qr is not None:
             sigs.append("PromptPay QR")
-        return _make("invoice_table", "high" if (has_formal_table or tbl_ratio >= 0.12) else "medium", sigs)
+        # Its table was missed, or refused as unsure: shown row by row, every price stands beside its item.
+        table_missed = not has_formal_table and pre_route is not None and pre_route.preset_key == "table"
+        return _make("invoice_table", "high" if (has_formal_table or tbl_ratio >= 0.12) else "medium", sigs,
+                     use_rcpt=as_rows or table_missed or priced_photo)
 
     # 5. Multi-column document / article
     if is_multi:
-        return _make("multicolumn_doc", "high", ["พบข้อความหลายคอลัมน์ (PP-DocLayoutV4 D²RO)"])
+        return _make("multicolumn_doc", "high", ["พบข้อความหลายคอลัมน์ (PP-DocLayoutV4 D²RO)"], use_rcpt=as_rows)
 
     # 6. Rectified mobile card / photo (e.g. driver's license, passport, business card)
-    if page.rectified or (pre_route is not None and pre_route.preset_key == "mobile_card"):
+    if not prose and (page.rectified or (pre_route is not None and pre_route.preset_key == "mobile_card")):
         sigs = list(pre_route.signals[:2]) if pre_route else ["Mobile Rectified"]
         return _make("mobile_card", "medium", sigs, use_rcpt=not has_formal_table)
 
-    # 7. Fallback: General document (preserve pre-route receipt/photo hint if camera surround was detected)
-    if pre_route and pre_route.pre_doc_hint == "receipt_photo" and not has_formal_table and not prose:
+    # 7. Fallback: General document (a photo with prices on it is a receipt)
+    if priced_photo:
         return _make("receipt", "medium", ["ภาพถ่ายสลิป/ใบเสร็จ"], use_rcpt=True)
-    return _make("general_doc", "medium", ["เอกสารทั่วไป"])
+    return _make("general_doc", "medium", ["เอกสารทั่วไป"], use_rcpt=as_rows)
 
 
 _CRITICAL_ESCALATION_KINDS: tuple[str, ...] = (

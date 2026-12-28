@@ -51,13 +51,26 @@ def rectify_card_or_doc(
 ) -> tuple[np.ndarray, bool]:
     """Detect and 4-point perspective-rectify a photographed card/slip on a contrasting surface.
 
-    Safety-gated so full-frame A4 scans / digital PDFs return `(img_bgr, False)` completely untouched.
+    Safety-gated so full-frame A4 scans / digital PDFs return `(img_bgr, False)` completely untouched. Text beside the
+    outline is lost: a dark picture on a white page has one too. `Converter.look_at_outline` tells.
     """
-    if img_bgr is None or img_bgr.size == 0 or img_bgr.ndim != 3:
+    outline = card_outline(img_bgr, min_area_ratio, max_area_ratio)
+    if outline is None:
         return img_bgr, False
+    return cut_out(img_bgr, outline, min_short_side), True
+
+
+def card_outline(
+    img_bgr: np.ndarray,
+    min_area_ratio: float = 0.15,
+    max_area_ratio: float = 0.88,
+) -> np.ndarray | None:
+    """The corners (4, 2) of a card or sheet on a contrasting surface, from the top left clockwise, or None."""
+    if img_bgr is None or img_bgr.size == 0 or img_bgr.ndim != 3:
+        return None
     H0, W0 = img_bgr.shape[:2]
     if min(H0, W0) < 200:
-        return img_bgr, False
+        return None
 
     scale = min(1.0, 800.0 / max(H0, W0))
     W, H = max(1, int(round(W0 * scale))), max(1, int(round(H0 * scale)))
@@ -154,7 +167,7 @@ def rectify_card_or_doc(
                     break
 
     if best_quad is None:
-        return img_bgr, False
+        return None
 
     # Do not perspective-crop close-up / edge-touching receipts (e.g. hand-held thermal slip filling the frame):
     # if >= 2 corners sit on the image border, approximating curved paper with a straight quad clips edge digits.
@@ -163,7 +176,7 @@ def rectify_card_or_doc(
         if px <= bx_tol or px >= W - 1 - bx_tol or py <= by_tol or py >= H - 1 - by_tol
     )
     if border_corners >= 2:
-        return img_bgr, False
+        return None
 
     # Verify real card-vs-background contrast (avoid false triggers on internal table frames on white paper)
     poly_mask = np.zeros((H, W), dtype=np.uint8)
@@ -171,17 +184,26 @@ def rectify_card_or_doc(
     in_px = gray[poly_mask > 0]
     out_px = gray[poly_mask == 0]
     if in_px.size < 100 or out_px.size < 100:
-        return img_bgr, False
+        return None
     if abs(float(np.median(in_px)) - float(np.median(out_px))) < 18.0:
-        return img_bgr, False
+        return None
 
     # Map quad back to full-res image coordinates
     quad_full = best_quad / scale
-    tl, tr, br, bl = quad_full
-    w_est = max(float(np.linalg.norm(tr - tl)), float(np.linalg.norm(br - bl)))
-    h_est = max(float(np.linalg.norm(bl - tl)), float(np.linalg.norm(br - tr)))
-    if w_est < 120 or h_est < 120:
-        return img_bgr, False
+    return quad_full if min(outline_size(quad_full)) >= 120 else None
+
+
+def outline_size(outline: np.ndarray) -> tuple[float, float]:
+    """Width and height of a card given by its corners."""
+    tl, tr, br, bl = outline
+    return (max(float(np.linalg.norm(tr - tl)), float(np.linalg.norm(br - bl))),
+            max(float(np.linalg.norm(bl - tl)), float(np.linalg.norm(br - tr))))
+
+
+def cut_out(img_bgr: np.ndarray, outline: np.ndarray, min_short_side: int = 640) -> np.ndarray:
+    """The card or sheet inside `outline`, squared up."""
+    H0, W0 = img_bgr.shape[:2]
+    w_est, h_est = outline_size(outline)
 
     # Gently snap near-CR80 Thai ID card proportions (1.586:1 or 1:1.586) while preserving min_short_side
     ar = w_est / h_est
@@ -204,9 +226,8 @@ def rectify_card_or_doc(
         out_w, out_h = int(round(out_w * s_cl)), int(round(out_h * s_cl))
 
     dst = np.array([[0, 0], [out_w - 1, 0], [out_w - 1, out_h - 1], [0, out_h - 1]], dtype=np.float32)
-    M = cv2.getPerspectiveTransform(quad_full, dst)
-    warped = cv2.warpPerspective(img_bgr, M, (out_w, out_h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-    return warped, True
+    M = cv2.getPerspectiveTransform(outline, dst)
+    return cv2.warpPerspective(img_bgr, M, (out_w, out_h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
 
 
 def flatten_illumination_lab(

@@ -115,8 +115,7 @@ def test_pre_route_handheld_receipt_surround():
     img = _make_handheld_receipt_image()
     route = route_document_pre(img, check_qr=False)
     assert route.preset_key == "slip_receipt"
-    assert route.reading_order == "rows"
-    assert route.tables == "sure"            # a photographed invoice looks the same from here
+    assert (route.reading_order, route.tables) == ("auto", "sure")      # a photographed book or invoice looks the same from here
     assert route.mobile_preprocess is False
     assert route.pre_doc_hint == "receipt_photo"
 
@@ -276,9 +275,10 @@ def test_a_page_of_running_text_is_not_the_paper_it_talks_about(more):
 
 
 def test_a_photo_of_running_text_is_no_receipt_by_its_dark_surround():
-    pre = PreRouteResult("slip_receipt", "rows", "sure", False, False, "receipt_photo")
+    pre = PreRouteResult("slip_receipt", "auto", "sure", False, False, "receipt_photo")
     assert classify_document_post(_law_page(), pre_route=pre).doc_type == "general_doc"
-    assert classify_document_post(_make_page(lines=[_ln("ร้านอาหาร", [60, 60, 300, 90])]), pre_route=pre).doc_type == "receipt"
+    meal = [_ln("ร้านอาหาร", [60, 60, 300, 90]), _ln("ข้าวผัด", [60, 100, 300, 130]), _ln("60", [400, 100, 440, 130]), _ln("น้ำเปล่า 10 บาท", [60, 140, 440, 170])]
+    assert classify_document_post(_make_page(lines=meal), pre_route=pre).doc_type == "receipt"
 
 
 def test_a_receipt_with_a_few_long_lines_stays_one_and_a_slip_code_beats_running_text():
