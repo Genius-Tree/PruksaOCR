@@ -114,7 +114,7 @@ Instead of silently guessing when OCR is uncertain, `--audit` pinpoints the exac
 - **Dash Cells:** A lone `-` that the detector boxed inside a table but the recognizer left blank (or guessed a glyph for at `p < 0.5`) is read from its shape (one short, solid, horizontal bar); any other mark is left as it was read. This is always on. A lone dash that the detector passed over is also put back when it stands alone in a column of figures, level with the text of its row (`--no-table-dashes` turns that off). `--cell-recovery` goes further and searches every empty cell for ink the detector missed.
 - **Markdown That Shows as Printed:** in a Markdown viewer every printed line stays on its own line, text after a table stays text, and characters that Markdown takes for commands (`2*3*4`, a dash alone on a line, `9.` followed by `5.`) are shown as they were read; where that needs it, a backslash stands before the character. Tables are HTML, one printed row on one line. `aksonocr_lite.mdtext.pipe_tables(page.markdown)` turns those without merged cells into pipe tables, as the live demo does.
 - **Text Inside Pictures (`--figure-text`):** `keep` (default) emits it, which suits slides, screenshots and infographics. `confident` emits it only when it reads like print, and `drop` never does — use one of these when pages carry product or site photographs, whose packaging and signage otherwise come out as noise.
-- **Mobile Photo Rectification (`--mobile-preprocess`):** 4-point card/slip perspective rectification + chroma-preserving CIE L\*a\*b\* shadow flattening that keeps colored ink on Thai ID cards and pastel bank slips crisp.
+- **Mobile Photo Rectification (`--mobile-preprocess`):** 4-point card/slip perspective rectification + chroma-preserving CIE L\*a\*b\* shadow flattening that keeps colored ink on Thai ID cards and pastel bank slips crisp. Nothing is cut out where text that can be read lies beside it.
 
 ---
 
@@ -165,7 +165,7 @@ for page in conv.convert("financial_report.pdf"):
 
 Keyword arguments are the fields of `aksonocr_lite.Config`. Most CLI flags share the field's name; the ones that
 do not are `--cell-recovery` → `table_cell_recovery` (`cell_recovery=True` is accepted as well), `--no-table-cell-det` →
-`table_cell_det=False`, `--no-rotate` → `rotate=False`, `--no-tables` → `tables=False` (`tables="sure"`, for photos: a table only where its rows stand as they are printed),
+`table_cell_det=False`, `--no-rotate` → `rotate=False`, `--no-tables` → `tables=False` (`tables="sure"`, for photos: a table only where its rows stand as they are printed, or where the page is running text),
 `--no-order-guard` → `order_guard=False`, `--no-settle-order` → `settle_order=False`, `--no-frame-order` → `frame_order=False`,
 `--no-row-amounts` → `row_amounts=False`, `--no-dotted-blanks` → `dotted_blanks=False`, `--no-raised-numbers` → `raised_numbers=False`,
 `--keep-stamps` → `skip_stamps=False`, `--keep-watermark` → `skip_watermark=False`,

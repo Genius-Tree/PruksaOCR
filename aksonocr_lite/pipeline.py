@@ -31,12 +31,12 @@ from .frames import find_frames, order_in_frames
 from .inputs import load_pages
 from .layout import LayoutDetector, _row_major_generic, fill_missing_order_dicts
 from .mdtext import heading_block, join_blocks, plain_text, table_rows, text_block
-from .mobile import detect_glare_occlusion, flatten_illumination_lab, rectify_card_or_doc
+from .mobile import card_outline, cut_out, detect_glare_occlusion, flatten_illumination_lab, outline_size, rectify_card_or_doc
 from .order import settle_order
 from .orient import LineOrientation, PageOrientation, level, level_quads, rotate, rotate_quads, text_direction, upright
 from .raised import mark_raised
 from .rec import Recognizer
-from .router import decide_layout_order_from_blocks
+from .router import decide_layout_order_from_blocks, is_prose
 from .slip_audit import audit_slip_and_qr, detect_and_decode_qrs
 from .stamp import Stamp, crosses, cut_round, drop_stamp_lines, find_stamps, is_stamp, lift_stamps, shares_ink, touches
 from .table import HybridTableStructure, TableStructure, find_empty_ink_cells, find_lone_dashes, grid_to_html, is_dash_ink, is_likely_chart_crop, rows_as_printed
@@ -68,7 +68,8 @@ class Config:
                                          # True: every page. False: none (`--no-dewarp`)
     mobile_preprocess: bool = False      # Phase 4B: 4-pt card/slip rectification + chroma-safe CIE L*a*b* shadow flatten (Apache-2.0 OpenCV)
     tables: bool | str = True            # table structure. False: tables are emitted as plain OCR text. "sure" (photos): only
-                                         # when the rows of every table on the page stand as they are printed
+                                         # when the rows of every table on the page stand as they are printed, or the page
+                                         # is running text, which no receipt or bill is
     table_model: str = "tatr"            # tatr (default 1.0.0) | wired (OpenCV wired -> TATR) | slanet_plus (7.8MB) | slanet_det (137MB) | slanext (PP-TableMagic) | slanext_wireless
     table_wired_grid: bool = True        # use pixel-exact OpenCV wired-line grid on fully bordered tables (non-tatr modes)
     table_cell_det: bool = True          # fuse SLANeXt/slanet_det topology with RT-DETR-L physical cell bboxes (Apache-2.0)
@@ -278,6 +279,7 @@ class Converter:
 
     _dewarp_retry = 0.0                      # when to ask for the flattening weights again after a failure
     _last_read: tuple | None = None          # the last page and the picture it was read from
+    _last_look: tuple | None = None          # the last photo with a card on it, and what `look_at_outline` said of it
 
     def _flattener(self):
         """The page flattener. Its weights are loaded, and fetched where they are missing, the first time."""
@@ -315,7 +317,7 @@ class Converter:
         if self._last_read is not None and self._last_read[0] is page:
             return self._last_read[1]
         if self.cfg.mobile_preprocess:
-            img = flatten_illumination_lab(rectify_card_or_doc(img)[0])[0]
+            img = flatten_illumination_lab(rectify_card_or_doc(img)[0] if page.rectified else img)[0]
         img = upright(img, page)
         return self._flattener()(img)[0] if page.flattened else img
 
@@ -358,7 +360,9 @@ class Converter:
 
         did_rect = did_warp = False
         if self.cfg.mobile_preprocess:
-            img, did_rect = rectify_card_or_doc(img)
+            outline = card_outline(img)
+            if outline is not None and not self.look_at_outline(img, outline)[0]:
+                img, did_rect = cut_out(img, outline), True
             img, did_flat = flatten_illumination_lab(img)
             if did_rect or did_flat:
                 tick("mobile")
@@ -498,7 +502,7 @@ class Converter:
             effective_cell_recovery = bool(effective_cell_recovery or auto_cell_rec)
 
         tables = [b for b in blocks if b["label"] in TABLE_LABELS] if self.tatr is not None else []
-        if self.cfg.tables == "sure" and not all(self._rows_as_printed(img, b, lines) for b in tables):
+        if self.cfg.tables == "sure" and not is_prose([l["text"] for l in lines]) and not all(self._rows_as_printed(img, b, lines) for b in tables):
             tables = []                          # one doubtful table: the whole page stays plain lines, in the order they are printed
         lines, empty_drops = recover_table_dashes(img, lines, empty_drops, tables, keep_crops=keep_crops)
         if self.cfg.table_dashes:
@@ -901,6 +905,23 @@ class Converter:
         except Exception as e:  # noqa: BLE001
             warnings.warn(f"a photographed page is read without flattening, which failed ({type(e).__name__}: {e})", stacklevel=2)
             return img, False
+
+    def look_at_outline(self, img, outline) -> tuple[bool, float]:
+        """What the text of a photo says of a card found on it by its outline (`mobile.card_outline`).
+
+        Whether text would be lost by cutting the card out: a picture printed on a page, or one half of a folded sheet, has
+        an outline too. And the height of the print as a share of the card's short side: 0.054 or more on 22 receipts and
+        28 made-up cards and slips, 0.051 or less on 17 of 20 larger sheets, the others being two picture books and a magazine."""
+        if self._last_look is not None and self._last_look[0] is img:    # the router has asked the same just before
+            return self._last_look[1]
+        inside, beside = [], []
+        for q in self.det(img, unclip_ratio=self.cfg.det_unclip_ratio):
+            x, y = q.mean(0)
+            (inside if cv2.pointPolygonTest(np.float32(outline), (float(x), float(y)), False) >= 0 else beside).append(q)
+        heights = [min(np.linalg.norm(q[1] - q[0]), np.linalg.norm(q[3] - q[0])) for q in inside]
+        said = bool(beside) and self._can_be_read(img, beside), float(np.median(heights)) / min(outline_size(outline)) if heights else 0.0
+        self._last_look = img, said
+        return said
 
     def _can_be_read(self, img, quads) -> bool:
         """Are these text boxes writing that someone may want: a sure line of Thai, or a third of them sure in any script?
