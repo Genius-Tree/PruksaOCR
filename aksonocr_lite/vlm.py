@@ -188,12 +188,12 @@ class VLMConfig:
     audit_slip_qr: bool = True
 
 
-def check_vlm_server(base_url: str, timeout: float = 2.0) -> tuple[bool, list[str]]:
+def check_vlm_server(base_url: str, timeout: float = 2.0, api_key: str = "") -> tuple[bool, list[str]]:
     """Probe an OpenAI-compatible VLM server (`/models` or `/health`). Returns (ok, model_ids)."""
     base = base_url.rstrip("/")
     for url in (f"{base}/models", base.replace("/v1", "") + "/health"):
         try:
-            req = urllib.request.Request(url, headers={"Accept": "application/json"})
+            req = urllib.request.Request(url, headers={"Accept": "application/json", **({"Authorization": f"Bearer {api_key}"} if api_key else {})})
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 if resp.status == 200:
                     raw = resp.read().decode("utf-8", errors="ignore")
