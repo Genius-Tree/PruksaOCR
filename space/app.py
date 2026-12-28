@@ -55,7 +55,7 @@ from aksonocr_lite.router import (
     should_escalate_to_vlm,
 )
 from aksonocr_lite.slip_audit import audit_slip_and_qr
-from aksonocr_lite.vlm import VLMConfig, VLMConverter
+from aksonocr_lite.vlm import VLMConfig, VLMConverter, check_vlm_server
 import site_data
 
 try:
@@ -122,6 +122,7 @@ _STOCK_REC_SESS = None
 _THERMAL_REC_SESS = None
 _PAGE_REC = None           # (session of the page recognizer, second recognizer)
 _VLM_CONVERTER: VLMConverter | None = None
+_VLM_SEEN = float("-inf"), False      # when the VLM was last asked whether it is there, and its answer
 _DUAL_VERIFIER: OpenThai22Verifier | None = None
 _BASE_RESCORER = None      # the language model that comes with the library
 
@@ -136,6 +137,23 @@ def _has_page_rec() -> bool:
 
 def _has_vlm() -> bool:
     return bool(VLM_URL)
+
+
+def _vlm_answers() -> bool:
+    """Is the VLM there now? It may run on a computer that is not always on. Asked again after 20 seconds."""
+    global _VLM_SEEN
+    if not _has_vlm():
+        return False
+    at, answers = _VLM_SEEN
+    if time.monotonic() - at > 20:
+        answers, _ = check_vlm_server(VLM_URL, api_key=VLM_API_KEY)
+        _VLM_SEEN = time.monotonic(), answers
+    return answers
+
+
+def _cpu_engines() -> list[str]:
+    """The engines that need no VLM, the best one this server has first."""
+    return [REC_MODEL_PAGE] * _has_page_rec() + [REC_MODEL_THERMAL] * _has_thermal_rec() + [REC_MODEL_STOCK]
 
 
 def get_vlm_converter() -> VLMConverter:
@@ -637,6 +655,8 @@ def run_ocr(
         return upright(disp, page_obj)
 
     def _run_vlm_once(cpu_ref_page=None):
+        if not _vlm_answers():       # a computer that sleeps would keep the visitor waiting for two minutes
+            raise ConnectionError("the VLM does not answer")
         vlm_conv = get_vlm_converter()
         vlm_conv.cfg.rotate = bool(enable_rotate)
         vlm_conv.cfg.mobile_preprocess = bool(preset["mobile_preprocess"])
@@ -708,8 +728,7 @@ def run_ocr(
                 page = _run_vlm_once(cpu_ref_page=cpu_ref)
             except Exception as exc:  # noqa: BLE001
                 raise gr.Error(
-                    "เซิร์ฟเวอร์ VLM ไม่พร้อมใช้งานชั่วคราว — "
-                    f"สามารถสลับไปใช้โหมด {REC_MODEL_THERMAL} แทนได้ทันทีครับ"
+                    f"ตอนนี้ใช้ VLM ไม่ได้ เลือก {_cpu_engines()[0]} แล้วกดอ่านอีกครั้ง"
                 ) from exc
             actual_is_vlm = True
             disp_bgr = _build_disp_bgr(page, apply_lab_flatten=False)
@@ -918,6 +937,8 @@ CUSTOM_CSS = """
 .pk-engine-radio label span { margin: 0 !important; }
 .pk-engine-radio label input { position: absolute; opacity: 0; pointer-events: none; }
 .pk-engine-radio label:has(input:focus-visible) { outline: 3px solid var(--pk-leaf); outline-offset: 2px; }
+.pk-engine-radio label:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
+.pk-engine-radio label:has(input:disabled):hover { background: transparent !important; }
 .pk-auto-hint { font-size: 0.84rem; line-height: 1.55; color: var(--pk-soft); margin: -4px 2px 0; }
 .pk-section-label { font-size: 0.9rem; font-weight: 600; color: var(--pk-ink); margin: 4px 2px -6px; }
 .pk-sample-row { gap: 10px !important; flex-wrap: nowrap !important; }
@@ -1098,6 +1119,33 @@ def build_theme() -> gr.themes.ThemeClass:
     )
 
 
+VLM_ENGINES = [REC_MODEL_HYBRID, REC_MODEL_VLM]
+# Gradio can switch off a whole row of radio buttons, not single ones
+SET_VLM_BUTTONS_JS = f"""on => {{
+    for (const input of document.querySelectorAll(".pk-engine-radio input")) {{
+        const label = input.closest("label");
+        if (!{json.dumps(VLM_ENGINES, ensure_ascii=False)}.includes(label.textContent.trim())) continue;
+        input.disabled = !on;
+        label.title = on ? "" : "ตอนนี้ VLM ปิดอยู่";
+    }}
+}}"""
+
+
+def _engine_hint(vlm: bool) -> str:
+    text = "แยกสลิป บัตร ตาราง และเอกสารหลายคอลัมน์ให้เอง พร้อมตรวจตัวเลขซ้ำ"
+    if vlm:
+        text = "Hybrid Auto อ่านด้วย CPU ก่อน แล้วส่งเฉพาะหน้าที่เสี่ยงสูงให้ VLM อ่านซ้ำพร้อมเทียบตัวเลข"
+    elif _has_vlm():
+        text = "ตอนนี้ VLM ปิดอยู่ เว็บจึงอ่านด้วย CPU"
+    return f'<div class="pk-auto-hint">{text}</div>'
+
+
+def _offer_vlm():
+    """For a visitor who opens the page: the engines that need the VLM can be picked, and Hybrid Auto is, only while it answers."""
+    on = _vlm_answers()
+    return on, gr.update(value=REC_MODEL_HYBRID) if on else gr.skip(), _engine_hint(on)
+
+
 def build_demo() -> gr.Blocks:
     # Uploads and results go an hour after they were made; without this Gradio keeps them until the server is set up anew
     with gr.Blocks(title="PruksaOCR — Verifiable, Zero-Hallucination Thai OCR", delete_cache=(600, 3600)) as demo:
@@ -1119,16 +1167,6 @@ def build_demo() -> gr.Blocks:
             </header>
             """
         )
-
-        rec_choices = []
-        if _has_vlm():
-            rec_choices.append(REC_MODEL_HYBRID)
-            rec_choices.append(REC_MODEL_VLM)
-        if _has_page_rec():
-            rec_choices.append(REC_MODEL_PAGE)
-        if _has_thermal_rec():
-            rec_choices.append(REC_MODEL_THERMAL)
-        rec_choices.append(REC_MODEL_STOCK)
 
         with gr.Row(equal_height=False):
             with gr.Column(scale=4, min_width=330, elem_classes=["pk-side"]):
@@ -1171,18 +1209,14 @@ def build_demo() -> gr.Blocks:
                 )
 
                 rec_model_in = gr.Radio(
-                    choices=rec_choices,
-                    value=rec_choices[0],
+                    choices=VLM_ENGINES * _has_vlm() + _cpu_engines(),
+                    value=_cpu_engines()[0],       # until the VLM has answered: see `_offer_vlm`
                     label="เอนจิน OCR",
                     container=False,
                     elem_classes=["pk-engine-radio"],
                 )
-                hint_txt = (
-                    "Hybrid Auto อ่านด้วย CPU ก่อน แล้วส่งเฉพาะหน้าที่เสี่ยงสูงให้ VLM อ่านซ้ำพร้อมเทียบตัวเลข"
-                    if _has_vlm()
-                    else "แยกสลิป บัตร ตาราง และเอกสารหลายคอลัมน์ให้เอง พร้อมตรวจตัวเลขซ้ำ"
-                )
-                gr.HTML(f'<div class="pk-auto-hint">{hint_txt}</div>')
+                hint = gr.HTML(_engine_hint(False))
+                vlm_on = gr.Checkbox(value=False, visible=False)
 
                 gr.HTML('<div class="pk-section-label">หรือลองด้วยเอกสารตัวอย่าง</div>')
                 with gr.Row(elem_classes=["pk-sample-row"]):
@@ -1244,6 +1278,11 @@ def build_demo() -> gr.Blocks:
             demo.load(fn=None, js="() => localStorage.getItem('pk-contribute') !== 'no'", outputs=contribute_in)
             contribute_in.input(fn=None, js="v => { localStorage.setItem('pk-contribute', v ? 'yes' : 'no'); }", inputs=contribute_in)
             demo.load(fn=_count_visit, api_visibility="private", show_progress="hidden")
+
+        if _has_vlm():
+            demo.load(fn=None, js=f"() => ({SET_VLM_BUTTONS_JS})(false)")
+            demo.load(fn=_offer_vlm, outputs=[vlm_on, rec_model_in, hint], api_visibility="private", show_progress="hidden").then(
+                fn=None, js=SET_VLM_BUTTONS_JS, inputs=vlm_on)
 
         # One-click sample chips: load image & immediately run Auto-Detect OCR
         def _load_sample(fname: str):
