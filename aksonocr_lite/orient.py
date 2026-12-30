@@ -80,6 +80,81 @@ def rotate(img, angle: int):
             270: cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE)}[angle % 360]
 
 
+def text_direction(quads, min_lines: int = 4, near: float = 12.0, min_share: float = 0.7, level_share: float = 0.25) -> float | None:
+    """Which way a page's text runs, in degrees clockwise from level, in (-90, 90]; None when that is unclear.
+
+    `level(img, degrees)` makes the lines horizontal, upright or upside down. The answer is the commonest direction of the
+    long boxes, and at least `min_share` of their length has to run within `near` degrees of it. It also counts as unclear
+    when `level_share` of all the boxes are level while the long ones are not: the long ones are then column headings set
+    on end, the labels of a chart, or a second sheet. Short boxes matter there, as a table's figures are often its only
+    level text; a box that is nearly square says level or slanted, but not level or on end."""
+    angles, lengths, thicks = [], [], []
+    for q in quads:
+        q = np.asarray(q, np.float32)
+        across, down = ((q[1] - q[0]) + (q[2] - q[3])) / 2, ((q[3] - q[0]) + (q[2] - q[1])) / 2
+        a, b = float(np.linalg.norm(across)), float(np.linalg.norm(down))
+        way, length, thick = (across, a, b) if a >= b else (down, b, a)
+        angles.append(float(np.degrees(np.arctan2(way[1], way[0]))))
+        lengths.append(length)
+        thicks.append(max(thick, 1.0))
+    angles, lengths, shape = np.array(angles), np.array(lengths), np.array(lengths) / np.array(thicks)
+    long_ = shape >= 4
+    if long_.sum() < min_lines:
+        return None
+    ways, weights = angles[long_], lengths[long_]
+    close = np.abs(_apart(ways[:, None], ways[None])) <= near
+    best = close[np.argmax(close @ weights)]
+    if weights[best].sum() < min_share * weights.sum():
+        return None
+    lean = float(np.degrees(np.angle((weights[best] * np.exp(2j * np.radians(ways[best]))).sum()) / 2))   # doubled: a line has no sign
+    turn = np.where(shape >= 1.3, 180.0, 90.0)                    # a square looks the same after a quarter turn
+    level_ = (np.abs(_apart(angles, 0.0, turn)) <= near) & (np.abs(_apart(angles, lean, turn)) > near)
+    return None if level_.mean() >= level_share else lean
+
+
+def _apart(a, b, turn=180.0):
+    """Degrees from direction b to direction a, where a turn of `turn` degrees changes nothing."""
+    return (a - b + turn / 2) % turn - turn / 2
+
+
+def level(img, degrees: float):
+    """Rotate counter-clockwise by any angle, on a canvas large enough to keep the whole picture."""
+    if not degrees:
+        return img
+    h, w = img.shape[:2]
+    M, W, H = _levelling(w, h, degrees)
+    return cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+
+
+def level_quads(quads, w: int, h: int, degrees: float) -> list[np.ndarray]:
+    """Text boxes of a (w, h) image after `level(img, degrees)`."""
+    M = _levelling(w, h, degrees)[0].astype(np.float32)
+    return [q @ M[:, :2].T + M[:, 2] for q in quads]
+
+
+def _levelling(w: int, h: int, degrees: float):
+    M = cv2.getRotationMatrix2D((w / 2, h / 2), degrees, 1.0)
+    c, s = abs(M[0, 0]), abs(M[0, 1])
+    W, H = int(np.ceil(w * c + h * s)), int(np.ceil(w * s + h * c))
+    M[:, 2] += (W - w) / 2, (H - h) / 2
+    return M, W, H
+
+
+def rotate_quads(quads, w: int, h: int, angle: int) -> list[np.ndarray]:
+    """Text boxes of a (w, h) image after `rotate(img, angle)`; the corner order starts at the new top left."""
+    k = angle // 90 % 4
+    for _ in range(k):
+        quads = [np.stack([q[:, 1], w - q[:, 0]], 1)[[1, 2, 3, 0]] for q in quads]
+        w, h = h, w
+    return list(quads)
+
+
+def upright(img, page):
+    """The image that was read, turned and levelled as `page` says. A page with `flattened` set was flattened after this:
+    `Converter.picture` gives the picture that its coordinates refer to."""
+    return level(rotate(img, page.rotation), page.deskew)
+
+
 class LineOrientation:
     def __init__(self, device: str = "auto", batch: int = 64):
         self.sess = session("textline_ori.onnx", device)

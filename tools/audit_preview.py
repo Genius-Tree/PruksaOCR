@@ -22,7 +22,6 @@ import numpy as np
 
 import aksonocr_lite
 from aksonocr_lite.inputs import load_pages
-from aksonocr_lite.orient import rotate
 
 
 SEV_BGR = {
@@ -203,7 +202,9 @@ def main(argv=None) -> int:
     ap.add_argument("--max-pages", type=int, default=5)
     ap.add_argument("--out", required=True, help="Output directory for index.html, overlays, and JSON")
     ap.add_argument("--dpi", type=int, default=150)
-    ap.add_argument("--dewarp", action="store_true")
+    ap.add_argument("--dewarp", action="store_const", const=True, default="auto",
+                    help="try to flatten every page (default: only the photographed ones)")
+    ap.add_argument("--no-dewarp", dest="dewarp", action="store_const", const=False)
     ap.add_argument("--mobile-preprocess", action="store_true")
     ap.add_argument("--table-model", choices=["tatr", "wired", "slanet_plus", "slanet_det", "slanext", "slanext_wireless"], default="wired")
     ap.add_argument("--no-table-cell-det", action="store_true")
@@ -249,16 +250,7 @@ def main(argv=None) -> int:
             t0 = time.perf_counter()
             pg = conv.page(raw_img, index=pnum - 1)
             dt = time.perf_counter() - t0
-            # Match page coordinate space (apply same mobile/dewarp/rotation if needed for overlay)
-            vis_base = raw_img
-            if a.mobile_preprocess:
-                from aksonocr_lite.mobile import flatten_illumination_lab, rectify_card_or_doc
-                vis_base, _ = rectify_card_or_doc(vis_base)
-                vis_base, _ = flatten_illumination_lab(vis_base)
-            if pg.dewarped and conv.dewarper is not None:
-                vis_base, _ = conv.dewarper(vis_base)
-            if pg.rotation:
-                vis_base = rotate(vis_base, pg.rotation)
+            vis_base = conv.picture(raw_img, pg)
 
             overlay = _draw_overlay(vis_base, pg)
             stem = f"{src_p.stem}_p{pnum:03d}"

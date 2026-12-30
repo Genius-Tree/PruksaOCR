@@ -6,6 +6,7 @@ DB pre/post-processing follows PaddleX's DetResizeForTest / DBPostProcess
 from __future__ import annotations
 
 import math
+import re
 
 import cv2
 import numpy as np
@@ -15,6 +16,7 @@ from .models import session
 
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 STD = np.array([0.229, 0.224, 0.225], np.float32)
+_WORD, _LETTER = re.compile("[A-Za-zก-ฮะ-ฺเ-๎]{3}"), re.compile("[A-Za-zก-ฮ%]")
 
 
 class TextDetector:
@@ -27,6 +29,7 @@ class TextDetector:
         self.limit_side_len, self.limit_type, self.max_side_limit = limit_side_len, limit_type, max_side_limit
         self.thresh, self.box_thresh, self.unclip_ratio = thresh, box_thresh, unclip_ratio
         self.max_candidates, self.drop_marks = max_candidates, drop_mark_fragments
+        self.reader = None      # a Recognizer: asked before a box is taken for a row of marks (`absorb_mark_strips`)
 
     def __call__(self, img_bgr: np.ndarray, unclip_ratio: float | None = None) -> list[np.ndarray]:
         """BGR page -> text-line quads (4x2 float32, clockwise from top-left) in reading-ish order."""
@@ -42,6 +45,7 @@ class TextDetector:
         quads = sorted_boxes([b.astype(np.float32) for b in boxes])
         if self.drop_marks:
             quads = drop_mark_fragments(quads, img_bgr=img_bgr)
+            quads = absorb_mark_strips(quads, img_bgr, self.reader)
         return quads
 
     def _resize(self, img):
@@ -299,6 +303,209 @@ def drop_mark_fragments(quads, img_bgr: np.ndarray | None = None):
             q[3, 1] = q[3, 1] + dy
 
     return [out_quads[i] for i in range(len(out_quads)) if i not in dropped]
+
+
+def _line_axes(q):
+    """Origin (top-left corner), unit vectors along and down the line, width and height of a line quad."""
+    o = (q[0] + q[3]) / 2
+    along = (q[1] - q[0]) + (q[2] - q[3])
+    along = along / max(float(np.linalg.norm(along)), 1e-6)
+    down = np.array([-along[1], along[0]], np.float32)
+    h = float(((q[3] - q[0]) @ down + (q[2] - q[1]) @ down) / 2)
+    w = float(((q[1] - q[0]) @ along + (q[2] - q[3]) @ along) / 2)
+    return o - down * h / 2, along, down, w, h
+
+
+def _wide_blur(gray, sigma: float) -> np.ndarray:
+    """Gaussian blur whose cost does not grow with `sigma`: a wide one is done on a reduced copy.
+
+    The kernel of a direct blur is some six sigmas wide. With 150 px lines on a 16-megapixel photo that took minutes."""
+    f = int(sigma / 4)
+    h, w = gray.shape[:2]
+    if f < 2:
+        return cv2.GaussianBlur(gray, (0, 0), sigma).astype(np.float32)
+    small = cv2.resize(gray, (max(1, round(w / f)), max(1, round(h / f))), interpolation=cv2.INTER_AREA).astype(np.float32)
+    return cv2.resize(cv2.GaussianBlur(small, (0, 0), sigma / f), (w, h), interpolation=cv2.INTER_LINEAR)
+
+
+def _few_marks_on_letters(left, right, top, bot, own, letters, letter_h, x0, x1, h) -> bool:
+    """A short box over one to three letters whose ink all sits right on them: marks, however tall they are stacked.
+
+    A vowel and a tone mark that touch are as tall as a letter, so height says nothing about a box that holds only one or
+    two such pairs. A line of its own would leave a gap above the letters below it: here every piece ends within a fifth
+    of a letter of the top of the letter it stands over, or of a mark that does."""
+    if x1 - x0 > 2.6 * h or not letters.any():
+        return False
+    idx = np.flatnonzero(own)
+    if len(idx) == 0 or (bot[idx] - top[idx]).max() > 1.35 * letter_h:
+        return False
+    seat = letters | own
+    for i in idx:
+        under = seat & (left < right[i] + 0.1 * letter_h) & (right > left[i] - 0.1 * letter_h) & (bot > bot[i] + 0.05 * letter_h)
+        if not under.any() or top[under].min() - bot[i] > 0.2 * letter_h:
+            return False
+    return True
+
+
+def _marks_top(img_bgr, axes, strip, why=None, stacked: bool = True) -> float | None:
+    """Top edge, in the line's own frame, of the marks in `strip` if it holds only upper marks of that line.
+
+    `strip` is (x0, y0, x1, y1) in the frame of the line (`axes`, see `_line_axes`; y = 0 is the line's top edge).
+    Decided from the ink, not from the box size: DBNet pads a row of tone marks until its box is as tall as a text
+    line. In a row of marks, letters that show are cut by the strip's lower edge and go on below it, and whatever is
+    complete inside the strip is much shorter than those letters. A real text line has letters of its own.
+    """
+    def no(reason):
+        if why is not None:
+            why.append(reason)
+        return None
+
+    o, along, down, w, h = axes
+    x0, y0, x1, y1 = strip
+    ax, bx = max(-0.2 * h, x0 - 1.5 * h), min(w + 0.2 * h, x1 + 1.5 * h)
+    ay, by = min(y0, 0.0), h
+    k = min(3.0, 60.0 / h) if h < 40 else 1.0  # on a small picture marks and letters only separate once enlarged
+    pw, ph = int(round((bx - ax) * k)), int(round((by - ay) * k))
+    if pw < 8 or ph < 12:
+        return no("small")
+    M = np.float32([[along[0] / k, down[0] / k, o[0] + along[0] * ax + down[0] * ay],
+                    [along[1] / k, down[1] / k, o[1] + along[1] * ax + down[1] * ay]])
+    patch = cv2.warpAffine(img_bgr, M, (pw, ph), flags=(cv2.INTER_CUBIC if k > 1 else cv2.INTER_LINEAR) | cv2.WARP_INVERSE_MAP,
+                           borderMode=cv2.BORDER_REPLICATE)
+    gray = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY) if patch.ndim == 3 else patch
+    # Even out the light first: across the edge of a shadow one threshold turns the whole dark side into ink.
+    light = _wide_blur(gray, 0.8 * h * k)
+    lo, paper, hi = np.percentile(gray * (128.0 / np.maximum(light, 1.0)), (2, 50, 98))
+    if paper - lo < hi - paper:  # light print on a dark ground
+        gray = 255 - gray
+    side = int(0.7 * h * k) | 1
+    depth = cv2.subtract(cv2.morphologyEx(gray, cv2.MORPH_CLOSE, np.ones((side, side), np.uint8)), gray)
+    if np.percentile(depth, 98) < 20:
+        return no("faint")
+    _, ink = cv2.threshold(depth, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    if (ink > 0).mean() > 0.5:
+        return no("not print")
+    n, _, st, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    st = st[1:] / np.array([k, k, k, k, k * k])
+    st = st[(st[:, cv2.CC_STAT_HEIGHT] >= 0.05 * h) & (st[:, cv2.CC_STAT_AREA] >= (0.06 * h) ** 2)]
+    if not len(st):
+        return no("blank")
+    left, top = st[:, 0] + ax, st[:, 1] + ay
+    right, bot = left + st[:, 2], top + st[:, 3]
+    tall = st[:, 3]
+    letters = (bot > y1 + 1) & (tall >= 0.22 * h)
+    if letters.sum() < 2:
+        return no("no letters below")
+    letter_h = float(np.median(tall[letters]))
+    mid = (left + right) / 2
+    own = (bot <= y1 + 1) & (mid >= x0) & (mid <= x1) & (top >= y0 - 1)
+    if not own.any():
+        # Nothing complete in it: a box around the top of a letter the line's own box already covers.
+        return 0.0 if y0 >= -0.05 * h else no("no marks")
+    # Two stacked marks that touch (ื่ ึ้) can be as tall as a letter, a whole row of them cannot.
+    full = own & (tall >= 0.85 * letter_h)
+    few = stacked and _few_marks_on_letters(left, right, top, bot, own, letters, letter_h, x0, x1, h)
+    if full.sum() > 0.5 * own.sum() and not few:
+        return no(f"own letters {full.sum()}/{own.sum()}")
+    # A run of marks is sparse; a line of text fills its width, or packs many small letters into it.
+    n_own, aspect = int(own.sum()), (x1 - x0) / max(y1 - y0, 1.0)
+    cover = np.zeros(pw, bool)
+    for i in np.flatnonzero(own):
+        cover[int((left[i] - ax) * k):int((right[i] - ax) * k)] = True
+    if few:
+        n_own = 1              # stacked and broken marks: what counts is on how many letters they sit
+    elif stacked:
+        near = np.convolve(cover, np.ones(max(1, int(0.1 * h * k))), "same") > 0      # pieces of one broken mark run together
+        n_own = min(n_own, int((np.diff(np.r_[False, near].astype(np.int8)) == 1).sum()))
+    cover = cover.sum() / k / max(x1 - x0, 1.0)
+    if (not few and cover > 0.7 and aspect > 1.6) or (cover > 0.6 and aspect > 3.5) or (cover > 0.5 and aspect > 6) or (n_own >= 4 and n_own > 2.2 * aspect):
+        return no(f"dense {cover:.2f} n {n_own} aspect {aspect:.1f}")
+    n_own = int(own.sum())
+    if (n_own >= 2 and y1 - y0 < 1.2 * letter_h) or (n_own >= 3 and tall[own].max() < 0.42 * letter_h):
+        return no("small print over large print")
+    # Marks sit right on a letter or on another mark. The next text line is further away than that.
+    seat = letters | own
+    seated = 0
+    for i in np.flatnonzero(own):
+        under = seat & (left < right[i] + 0.35 * letter_h) & (right > left[i] - 0.35 * letter_h)
+        under &= top >= bot[i] - 0.25 * letter_h  # below it, not beside it
+        seated += bool(under.any() and top[under].min() - bot[i] <= 0.55 * letter_h)
+    if seated < 0.65 * own.sum():
+        return no(f"not seated {seated}/{own.sum()}")
+    return float(top[own].min()) - 0.12 * letter_h
+
+
+def _is_writing(reader, crop, sure: float = 0.9) -> bool:
+    """Does a box taken for a row of marks read as writing after all: a word, or a number of three digits or more?
+
+    On 1,071 pages rows of marks were read as one or two digits, often with full confidence ("44", "๘"), so those say
+    nothing. Two characters with a letter in them ("A4", "มี", "5%") or three of any kind were never above 0.88."""
+    text, _, conf = reader([crop])[0]
+    n = len("".join(text.split()))
+    return (conf >= sure and (n >= 3 or (n == 2 and bool(_LETTER.search(text))))) or (conf >= 0.7 and bool(_WORD.search(text)))
+
+
+def absorb_mark_strips(quads, img_bgr: np.ndarray, reader=None):
+    """Give a row of upper marks (วรรณยุกต์ / สระบน) that was boxed as a line of its own back to the line below it.
+
+    `drop_mark_fragments` handles single marks by box size. In old books the marks sit high, so a whole run of them
+    ("วันคืนก็ไม่ใคร่มี" -> ั ื ็ ่ ่ ี) gets one long box; the line below then loses its tone marks and the strip is
+    read as stray digits. The ink decides (see `_marks_top`), so real small lines are kept. So is small print that
+    touches the box of large print (a headline, the total of a receipt), where the ink says little: a mark is no lower
+    than 0.15 of its line, and one that low is alone in its box. `reader`, a Recognizer, has the last word.
+    """
+    if len(quads) < 2:
+        return list(quads)
+    axes = [_line_axes(q) for q in quads]
+    hs = sorted(a[4] for a in axes if a[3] >= 1.5 * a[4])
+    med_h = hs[len(hs) // 2] if hs else 0.0
+    new_top, dropped = {}, set()
+    pts = np.asarray(quads, np.float32)
+    lo, hi = pts.min(1), pts.max(1)          # upright boxes: only pairs that touch are worth a closer look
+    height = np.array([max(a[4], 0.0) for a in axes])
+    for i, q in enumerate(quads):
+        if axes[i][4] < 6 or axes[i][4] > 1.1 * med_h:
+            continue
+        hits = []
+        near = (lo[:, 0] <= hi[i, 0]) & (hi[:, 0] >= lo[i, 0]) & (lo[:, 1] - 0.1 * height <= hi[i, 1]) & (hi[:, 1] >= lo[i, 1])
+        for j in np.flatnonzero(near):
+            o, along, down, w, h = axes[j]
+            if i == j or j in dropped or h < 12 or w < 0.85 * axes[i][3]:
+                continue
+            x, y = (q - o) @ along, (q - o) @ down
+            x0, x1, y0, y1 = float(x.min()), float(x.max()), float(y.min()), float(y.max())
+            if y0 < -0.95 * h or not 0.0 <= y1 <= 0.7 * h or min(x1, w) - max(x0, 0.0) < 0.85 * (x1 - x0):
+                continue
+            if axes[i][4] < 0.15 * h or (axes[i][4] < 0.25 * h and axes[i][3] > 2.5 * axes[i][4]):
+                continue
+            hits.append((abs(y1 - 0.25 * h) / h, j, (x0, y0, x1, y1)))
+        for _, j, strip in sorted(hits)[:2]:
+            top = _marks_top(img_bgr, axes[j], strip)
+            if top is not None:
+                # What only the count by runs lets through may be a number written across a form: a lower bar keeps it.
+                plain = _marks_top(img_bgr, axes[j], strip, stacked=False) is not None
+                if reader is not None:
+                    cut = crop_quad(img_bgr, q, allow_rot90=False)
+                    if _is_writing(reader, cut, 0.9 if plain else 0.75):
+                        break
+                    # Vowels and tone marks stand on Thai letters only; a quantity stands on the quantity below it.
+                    if not plain and not re.search("[ก-ฮ]", reader([crop_quad(img_bgr, quads[j], allow_rot90=False)])[0][0]):
+                        break
+                dropped.add(i)
+                new_top[j] = min(new_top.get(j, 0.0), max(top, strip[1]))
+                break
+    if not dropped:
+        return list(quads)
+    out = []
+    for j, q in enumerate(quads):
+        if j in dropped:
+            continue
+        if new_top.get(j, 0.0) < 0:
+            q = q.copy()
+            q[:2] += axes[j][2] * new_top[j]
+            q = np.maximum(q, 0.0)
+        out.append(q)
+    return out
 
 
 def crop_quad(img, quad, allow_rot90: bool = True):

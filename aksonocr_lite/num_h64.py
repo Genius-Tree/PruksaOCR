@@ -394,7 +394,9 @@ class AksonNumH64Verifier:
                     )
                 ):
                     a.risk_score = round(a.risk_score * 0.35, 4)
-                    a.needs_review = bool(a.risk_score >= risk_threshold)
+                    # The numeric streams have no letters: that they agree says nothing about the V of "27.00V"
+                    unsure_letter = any(sp.kind == "tax_letter" and sp.severity == "medium" for sp in a.spans)
+                    a.needs_review = bool(a.risk_score >= risk_threshold) or a.needs_review and unsure_letter
                     if not a.needs_review:
                         a.reasons.append(f"h64_agree_damped:{h64_m:.2f}")
         return disagreements

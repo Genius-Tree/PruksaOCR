@@ -41,6 +41,12 @@ BUNDLED_WORDS = _DATA / "thai_words.txt.gz"       # PyThaiNLP `thai_words()` (CC
 _THAI = re.compile(r"[ก-ฺเ-๎]")
 _THAI_RUN = re.compile(r"[ก-ฺเ-๎]+")
 _ASCII_LETTER = re.compile(r"^[A-Za-z]$")
+_ASCII_RUN = re.compile(r"[A-Za-z]+")
+# One to three Latin letters glued to a Thai one: no word is written that way ("IWศ" is เพศ misread)
+MIXED_SCRIPT = re.compile(r"(?<=[ก-ฺเ-๎])[A-Za-z]{1,3}(?![A-Za-z])|(?<![A-Za-z])[A-Za-z]{1,3}(?=[ก-ฮเ-ไ])")
+# Books printed before about 1940 have เปน for เป็น. Without it in the dictionary the mark was added where none is printed:
+# wrong on 24 of the 28 lines where that happened, out of 1,800 lines of old books, and on no line of newer print.
+_OLD_SPELLING = frozenset({"เปน"})
 
 
 def default_latin_document_words() -> frozenset[str]:
@@ -336,7 +342,7 @@ class Rescorer:
                  min_thai: int = 4, oov_bonus: float = 0.7,
                  latin_words: frozenset[str] | None = None, latin_gate: float = 0.95,
                  latin_floor: float = 0.05, latin_max_cost: float = 3.2):
-        self.lm, self.words, self.chars = lm, words, chars
+        self.lm, self.words, self.chars = lm, words | _OLD_SPELLING, chars
         self.alpha, self.gate, self.margin, self.min_thai = alpha, gate, margin, min_thai
         self.topk, self.blank_alt, self.floor, self.beam = topk, blank_alt, floor, beam
         self.oov_bonus = float(oov_bonus)
@@ -457,6 +463,55 @@ class Rescorer:
                 if obj > best_obj:
                     best_txt, best_obj = txt, obj
         return None if best_txt == greedy else best_txt
+
+    def unmix(self, p: np.ndarray, text: str, floor: float = 0.003, label: float = 0.6) -> str | None:
+        """`IWศ` for `เพศ`: no word changes script halfway. Up to three Latin letters glued to Thai ones are read again as
+        Thai letters the recognizer also saw there (probability `floor` or more), if that makes the whole run a word of the
+        dictionary. After a whole Thai word the Latin letter is a label (`ปลาL`, `ตึกB`) and stays. Before a word or between
+        two it goes only if it is less than `label` sure and the picture does not speak against the Thai letter too much
+        (`latin_max_cost`). Returns the new text, or None."""
+        if not MIXED_SCRIPT.search(text):
+            return None
+        ids, toks, t = p.argmax(-1), [], 0                       # toks: (cluster, first frame, last frame)
+        while t < len(ids):
+            e = t
+            while e + 1 < len(ids) and ids[e + 1] == ids[t]:
+                e += 1
+            if ids[t]:
+                toks.append((self.chars[int(ids[t])], t, e))
+            t = e + 1
+        out = [k[0] for k in toks]
+        if "".join(out) != text:
+            return None
+        thai, letter = lambda c: bool(_THAI.search(c)), lambda c: bool(_THAI.search(c) or _ASCII_LETTER.match(c))
+        changed, i = False, 0
+        while i < len(toks):
+            j = i
+            while j < len(toks) and letter(out[j]):
+                j += 1
+            latin = [k for k in range(i, j) if not thai(out[k])]
+            if latin and len(latin) <= 3 and len(latin) < j - i:
+                rest = [w for w in _ASCII_RUN.split("".join(out[i:j])) if w]
+                sure = [float(p[toks[k][1]:toks[k][2] + 1, ids[toks[k][1]]].max()) for k in latin]
+                words = all(w in self.words for w in rest)
+                if words and (latin[0] == j - len(latin) or max(sure) >= label):
+                    i = j
+                    continue
+                beams: list[tuple[float, dict[int, str]]] = [(0.0, {})]
+                for k in latin:
+                    q = p[toks[k][1]:toks[k][2] + 1].max(0)
+                    seen = [(math.log(float(q[z])), self.chars[z]) for z in np.argsort(-q)[:12] if q[z] >= floor and thai(self.chars[z])]
+                    beams = [(s + v, {**m, k: c}) for s, m in beams for v, c in seen]
+                for s, m in sorted(beams, key=lambda b: -b[0]):
+                    if words and sum(map(math.log, sure)) - s > self.latin_max_cost:
+                        break
+                    if "".join(m.get(k, out[k]) for k in range(i, j)) in self.words:
+                        for k, c in m.items():
+                            out[k] = c
+                        changed = True
+                        break
+            i = max(j, i + 1)
+        return "".join(out) if changed else None
 
     def _rescore_latin(self, p: np.ndarray, base_text: str | None = None) -> str | None:
         """CTC-grounded rescoring for pure alphabetic ASCII tokens (length >= 3).
@@ -585,6 +640,8 @@ class Rescorer:
         thai_res: str | None = None
         if any_open and sum(len(_THAI.findall(c[0][0])) for c in pos) >= self.min_thai:
             thai_res = self.choose(pos)
+        if thai_res is None:
+            thai_res = self.unmix(p, "".join(c[0][0] for c in pos))
         if self.latin_words:
             return self._rescore_latin(p, base_text=thai_res)
         return thai_res

@@ -16,7 +16,6 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import aksonocr_lite  # noqa: E402
 from aksonocr_lite.inputs import load_pages  # noqa: E402
-from aksonocr_lite.orient import rotate  # noqa: E402
 
 PALETTE = {  # layout class -> RGB
     "text": (52, 120, 246), "paragraph_title": (235, 87, 150), "doc_title": (235, 87, 150),
@@ -102,7 +101,7 @@ def _steps(n, target):
 def make_gif(src, out_dir, conv, size, ms):
     img = next(load_pages(str(src)))
     page = conv.page(img)
-    img = rotate(img, page.rotation)
+    img = conv.picture(img, page)
     rgb = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
     W, H = size
     avail_h = H - BAR_H - 12

@@ -36,7 +36,7 @@ RUN pip install --no-cache-dir --upgrade pip \
 
 COPY pyproject.toml LICENSE NOTICE README.md ./
 COPY aksonocr_lite ./aksonocr_lite
-COPY space/app.py ./app.py
+COPY space/app.py space/site_data.py ./
 COPY space/samples ./samples
 
 RUN pip install --no-cache-dir --no-deps --no-build-isolation .

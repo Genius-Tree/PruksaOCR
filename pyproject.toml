@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pruksaocr"
-version = "1.0.0"
+version = "1.0.0rc1"
 description = "Verifiable Zero-Halu Thai Document OCR on CPU ONNX (PP-DocLayoutV4 D2RO, 5-layer audit, hybrid tables, Thai ID & BOT Mini-QR verification) — derived from AksonOCR-Lite"
 readme = "README.md"
 license = "Apache-2.0"
@@ -39,7 +39,7 @@ dependencies = [
 
 [project.optional-dependencies]
 thai-repeat = ["pythainlp==5.4.1", "python-crfsuite>=0.9.11"]
-dev = ["pytest>=7", "build", "twine", "rapidfuzz>=3"]
+dev = ["pytest>=7", "build", "twine", "markdown-it-py>=2", "rapidfuzz>=3"]
 
 [project.scripts]
 pruksaocr = "aksonocr_lite.cli:main"

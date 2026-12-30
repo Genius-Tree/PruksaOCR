@@ -21,7 +21,7 @@ Weights used by the [AksonOCR-Lite](https://github.com/Remtir/AksonOCR-Lite) pac
 |---|---|---|---|
 | `rec.onnx`, `rec_charset.json` | Thai + English text-line recognizer (ours) | fine-tuned from PaddlePaddle `PP-OCRv6_tiny_rec` | Apache-2.0 |
 | `tatr.onnx` | table structure (rows, columns, headers, spans) | `microsoft/table-transformer-structure-recognition-v1.1-all`, converted | MIT |
-| `dewarp_mask.onnx`, `dewarp_grid.onnx` | page segmentation + dewarping grid (optional) | MonkeyOCRv2 document preprocessor, converted | Apache-2.0 |
+| `dewarp_mask.onnx`, `dewarp_grid.onnx` | page segmentation + dewarping grid (fetched at the first photographed page) | MonkeyOCRv2 document preprocessor, converted | Apache-2.0 |
 | `layout.onnx`, `det.onnx`, `doc_ori.onnx`, `textline_ori.onnx` | layout, text detection, page / line orientation | PaddlePaddle `PP-DocLayoutV3`, `PP-OCRv6_medium_det`, `PP-LCNet_x1_0_doc_ori` / `textline_ori` ONNX exports, unmodified copies | Apache-2.0 |
 
 ## Recognizer (`rec.onnx`)

@@ -41,7 +41,7 @@ FILES = """## Files in this repository
 | `det.onnx` | text-line detection | [PaddlePaddle/PP-OCRv6_medium_det_onnx](https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det_onnx), unmodified copy | Apache-2.0 |
 | `doc_ori.onnx`, `textline_ori.onnx` | page / text-line orientation | [PP-LCNet_x1_0_doc_ori_onnx](https://huggingface.co/PaddlePaddle/PP-LCNet_x1_0_doc_ori_onnx), [PP-LCNet_x1_0_textline_ori_onnx](https://huggingface.co/PaddlePaddle/PP-LCNet_x1_0_textline_ori_onnx), unmodified copies | Apache-2.0 |
 | `tatr.onnx` | table structure (rows, columns, headers, spans) | `microsoft/table-transformer-structure-recognition-v1.1-all`, converted | MIT |
-| `dewarp_mask.onnx`, `dewarp_grid.onnx` | page segmentation + dewarping grid (optional) | MonkeyOCRv2 document preprocessor, converted | Apache-2.0 |
+| `dewarp_mask.onnx`, `dewarp_grid.onnx` | page segmentation + dewarping grid (fetched at the first photographed page) | MonkeyOCRv2 document preprocessor, converted | Apache-2.0 |
 | `config.json` | pipeline manifest (components, source revisions) | ours | Apache-2.0 |
 
 The `aksonocr-lite` package downloads these on first use. The four PaddlePaddle files are byte-identical copies of

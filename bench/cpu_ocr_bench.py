@@ -7,12 +7,13 @@ Systems (each run with its package defaults, as its card shows):
   indra           datalab-to/indra-ocr (`indra_ocr.load(threads=1)`; .convert(path) -> page.markdown)
   openthai-text   iapp/OpenThai2.0-OCR-Text (runtime/line_engine.LineOCR(threads=1).read(path)["text"]); plain text
   openthai-text-v2.1  the same from its `v2.1` branch (OpenThai2.1 OCR Text: new runtime + rec2.onnx re-reads)
-  aksonocr-lite   this repo, default settings (page rotation on, no dewarp); `--lines-rec` also writes
+  aksonocr-lite   this repo with page rotation on and dewarp=False; `--lines-rec` also writes
                   lines_rec.jsonl = the recognizer alone on each line crop
-  aksonocr-lite-dewarp  the same with dewarp on (MonkeyOCRv2 page flattening before rotation). Identical to
-                  `load(dewarp=True)`: one process first runs the dewarp nets on the GPU over every input and saves
-                  the result losslessly (out/_dewarped/*.png); the CPU workers then run the default pipeline on
-                  those (the Swin dewarp net on CPU takes ~25 s and ~4 GB per page per process).
+  aksonocr-lite-dewarp  the same with dewarp on. Each input is flattened as it lies, before it is turned, so this
+                  equals `load(dewarp=True)` for upright inputs only. One process first runs the dewarp nets on the
+                  GPU over every input and saves the result losslessly (out/_dewarped/*.png); the CPU workers then
+                  run the default pipeline on those (the Swin dewarp net on CPU takes ~25 s and ~4 GB per page per
+                  process).
 Passes: mdp, thai-parse (ThaiOCRBench Document parsing; these systems take no prompt), sea, lines.
 """
 import argparse, json, os, sys, time
@@ -44,7 +45,7 @@ def _init(system, lines_rec):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
         import cv2
         import aksonocr_lite
-        conv = aksonocr_lite.load(device="cpu")  # -dewarp: workers read the pre-pass's dewarped pages
+        conv = aksonocr_lite.load(device="cpu", dewarp=False)  # -dewarp: workers read the pre-pass's dewarped pages
         _S["f"] = lambda p: next(conv.convert(p)).markdown
         if lines_rec:
             rec = conv.rec

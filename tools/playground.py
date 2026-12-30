@@ -12,7 +12,6 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import aksonocr_lite  # noqa: E402
 from aksonocr_lite.inputs import load_pages  # noqa: E402
-from aksonocr_lite.orient import rotate  # noqa: E402
 
 PINK = (150, 87, 235)  # BGR
 COLORS = {"table": (60, 160, 60), "image": (200, 140, 40), "chart": (200, 140, 40), "seal": (200, 140, 40),
@@ -42,33 +41,27 @@ def overlay(img, page, show_blocks, show_lines):
 def build(device):
     import gradio as gr
     conv = {}
-    dewarper = {}
 
-    def get(tables):
-        if tables not in conv:
-            conv[tables] = aksonocr_lite.load(device=device, tables=tables)
-        return conv[tables]
+    def get(tables, dewarp):
+        if (tables, dewarp) not in conv:
+            conv[tables, dewarp] = aksonocr_lite.load(device=device, tables=tables, dewarp=dewarp)
+        return conv[tables, dewarp]
 
     def run(file, dewarp, tables, show_blocks, show_lines, max_pages):
         if file is None:
             raise gr.Error("Upload an image or a PDF first.")
-        c = get(tables)
-        if dewarp and "d" not in dewarper:
-            from aksonocr_lite.dewarp import Dewarper
-            dewarper["d"] = Dewarper(device)
+        c = get(tables, "auto" if dewarp else False)
         mds, pages, gallery, t0 = [], [], [], time.perf_counter()
         for i, img in enumerate(load_pages(file, max_pages=int(max_pages))):
-            if dewarp:
-                img, _ = dewarper["d"](img)
             page = c.page(img, index=i)
-            gallery.append((overlay(rotate(img, page.rotation), page, show_blocks, show_lines), f"page {i + 1}"))
+            gallery.append((overlay(c.picture(img, page), page, show_blocks, show_lines), f"page {i + 1}"))
             mds.append(page.markdown)
             pages.append(page.to_dict())
         secs = time.perf_counter() - t0
         md = "\n\n---\n\n".join(mds)
         stats = (f"**{len(pages)} page(s) in {secs:.2f} s** ({secs / max(1, len(pages)):.2f} s/page) · "
                  f"{sum(len(p['lines']) for p in pages)} lines · {sum(len(p['blocks']) for p in pages)} blocks"
-                 + (" · dewarped" if dewarp else ""))
+                 + (f" · {n} flattened" if (n := sum(p["flattened"] for p in pages)) else ""))
         out = Path("/tmp/aksonocr_playground")
         out.mkdir(exist_ok=True)
         mdf = out / f"{Path(file).stem}.md"
@@ -82,7 +75,7 @@ def build(device):
             with gr.Column(scale=1, min_width=300):
                 f = gr.File(label="Image or PDF", file_types=["image", ".pdf"], type="filepath")
                 with gr.Accordion("Options", open=True):
-                    dw = gr.Checkbox(label="Dewarp (photographed / curled pages)", value=False)
+                    dw = gr.Checkbox(label="Flatten photographed / curled pages", value=True)
                     tb = gr.Checkbox(label="Tables to HTML", value=True)
                     sb = gr.Checkbox(label="Show layout blocks", value=True)
                     sl = gr.Checkbox(label="Show text lines", value=True)
