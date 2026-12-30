@@ -149,10 +149,105 @@ def place_margin_notes(seq: list[dict], rows, line_h: float) -> int:
     return 0
 
 
-def settle_order(seq: list[dict], rows) -> int:
+def finish_paired_columns(seq: list[dict], rows, line_h: float, figure_block=None) -> int:
+    """Two side-by-side non-numeric columns split across two tiers (L1, R1, [far-right top tag], L2, R2) are read
+    down the left column, then the right.
+
+    Applies to paired invoice/receipt header or address blocks where BOTH L2 aligns directly under L1 and R2 aligns
+    directly under R1 across the tier break, with a clean horizontal gutter and non-numeric content on both sides.
+    An optional single top-tier block strictly to the right of R1 (e.g. a date field) is placed before the pair."""
+    allowed = RUNNING | HEADINGS | frozenset({"figure_title", "header", "vision_footnote"})
+    is_num = figure_block or (lambda _b: False)
+    moved, a = 0, 0
+    while a < len(seq) - 3:
+        if seq[a]["label"] not in allowed or not seq[a].get("_lines") or is_num(seq[a]):
+            a += 1
+            continue
+        if seq[a + 1]["label"] not in allowed or not seq[a + 1].get("_lines") or is_num(seq[a + 1]):
+            a += 1
+            continue
+        b_l1, b_r1 = _box(seq[a], rows), _box(seq[a + 1], rows)
+        if not (
+            b_r1[0] >= b_l1[2] + 1.5 * line_h
+            and abs(b_r1[1] - b_l1[1]) <= 1.2 * line_h
+            and abs(b_r1[3] - b_l1[3]) <= 1.2 * line_h
+        ):
+            a += 1
+            continue
+        k = a + 2
+        extras = []
+        if k < len(seq) and seq[k]["label"] in allowed and seq[k].get("_lines"):
+            bx = _box(seq[k], rows)
+            if bx[0] >= b_r1[2] + 0.5 * line_h and abs(bx[1] - b_l1[1]) <= 1.5 * line_h:
+                extras.append(k)
+                k += 1
+        if k + 1 < len(seq) and all(
+            seq[m]["label"] in allowed and seq[m].get("_lines") and not is_num(seq[m]) for m in (k, k + 1)
+        ):
+            l1, r1 = seq[a], seq[a + 1]
+            l2, r2 = seq[k], seq[k + 1]
+            if (
+                l1["label"] in HEADINGS
+                and r1["label"] not in HEADINGS
+                and l2["label"] in HEADINGS
+                and r2["label"] not in HEADINGS
+            ):
+                a += 1
+                continue
+            b_l2, b_r2 = _box(l2, rows), _box(r2, rows)
+            if (
+                abs(b_l2[0] - b_l1[0]) <= 1.2 * line_h
+                and abs(b_r2[0] - b_r1[0]) <= 1.2 * line_h
+                and 0 <= b_l2[1] - b_l1[3] <= 3.5 * line_h
+                and 0 <= b_r2[1] - b_r1[3] <= 3.5 * line_h
+                and b_r1[0] >= b_l2[2] + 1.0 * line_h
+                and b_r2[0] >= b_l2[2] + 1.0 * line_h
+                and abs(b_l2[1] - b_r2[1]) <= 1.2 * line_h
+            ):
+                ex = [seq[m] for m in extras]
+                seq[a:k + 2] = ex + [l1, l2, r1, r2]
+                moved += 1
+                a = k + 2
+                continue
+        a += 1
+    return moved
+
+
+def finish_split_masthead(seq: list[dict], rows, line_h: float) -> int:
+    """A left-aligned masthead split into two touching header blocks (L1, far-right header R1, L2) is read together
+    before the far-right metadata box R1."""
+    head_like = frozenset({"header", "vision_footnote"})
+    moved = 0
+    for a in range(len(seq) - 2):
+        l1, r1, l2 = seq[a], seq[a + 1], seq[a + 2]
+        if not (l1["label"] in head_like and r1["label"] == "header" and l2["label"] in head_like):
+            continue
+        if not (l1.get("_lines") and r1.get("_lines") and l2.get("_lines")):
+            continue
+        b_l1, b_r1, b_l2 = _box(l1, rows), _box(r1, rows), _box(l2, rows)
+        rw = max(1.0, b_r1[2] - b_r1[0])
+        if (
+            b_r1[0] >= b_l1[2] + 3.0 * line_h
+            and abs(b_l2[0] - b_l1[0]) <= 1.2 * line_h
+            and -0.25 * line_h <= b_l2[1] - b_l1[3] <= 0.8 * line_h
+            and b_l2[1] < b_r1[3]
+            and (b_r1[2] - max(b_r1[0], b_l2[2])) >= 0.70 * rw
+        ):
+            seq[a:a + 3] = [l1, l2, r1]
+            moved += 1
+    return moved
+
+
+def settle_order(seq: list[dict], rows, *, figure_block=None) -> int:
     """All repairs on the blocks `seq` (in reading order, changed in place); `rows(i)` is the box of line `i`."""
     heights = [rows(i)[3] - rows(i)[1] for b in seq for i in b.get("_lines") or []]
     if len(heights) < 2:
         return 0
     line_h = max(1.0, statistics.median(heights))
-    return read_down(seq, rows, line_h) + finish_columns(seq, rows, line_h) + place_margin_notes(seq, rows, line_h)
+    return (
+        read_down(seq, rows, line_h)
+        + finish_columns(seq, rows, line_h)
+        + finish_paired_columns(seq, rows, line_h, figure_block=figure_block)
+        + finish_split_masthead(seq, rows, line_h)
+        + place_margin_notes(seq, rows, line_h)
+    )

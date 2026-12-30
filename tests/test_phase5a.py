@@ -157,6 +157,165 @@ def test_thai_diacritic_absorption_and_orphan_block_ordering():
     assert sort_block_lines([0, 1], hi_lines) == [0, 1]
 
 
+def test_heading_blocks_do_not_absorb_uncovered_lines_below():
+    from aksonocr_lite.pipeline import assign_lines
+
+    # 1. figure_title never absorbs uncovered lines outside its box
+    regions = [{"label": "figure_title", "bbox": [100, 100, 600, 140], "score": 0.95, "order": 0}]
+    lines = [
+        {"bbox": [110, 105, 580, 135], "text": "หัวข้อตาราง"},
+        {"bbox": [120, 155, 220, 185], "text": "1"},
+        {"bbox": [260, 155, 360, 185], "text": "0.520"},
+    ]
+    orphs = assign_lines(lines, [0, 1, 2], regions, create_orphan_blocks=True)
+    assert regions[0]["_lines"] == [0]
+    assert len(orphs) == 1 and orphs[0]["_lines"] == [1, 2]
+
+    # 2. paragraph_title and doc_title never reach upward above their top edge to steal lines
+    for label in ("paragraph_title", "doc_title"):
+        regions = [{"label": label, "bbox": [100, 200, 600, 240], "score": 0.95, "order": 0}]
+        lines = [
+            {"bbox": [120, 160, 500, 190], "text": "บรรทัดเหนือหัวข้อ"},
+            {"bbox": [110, 205, 580, 235], "text": "หัวข้อ"},
+        ]
+        orphs = assign_lines(lines, [0, 1], regions, create_orphan_blocks=True)
+        assert regions[0]["_lines"] == [1]
+        assert len(orphs) == 1 and orphs[0]["_lines"] == [0]
+
+    # 3. Orphan grouping never bridges across an intervening populated region
+    regions = [{"label": "figure_title", "bbox": [100, 180, 600, 220], "score": 0.95, "order": 1}]
+    lines = [
+        {"bbox": [100, 100, 400, 130], "text": "บน"},
+        {"bbox": [110, 185, 580, 215], "text": "กลาง"},
+        {"bbox": [100, 270, 400, 300], "text": "ล่าง"},
+    ]
+    orphs = assign_lines(lines, [0, 1, 2], regions, create_orphan_blocks=True)
+    assert regions[0]["_lines"] == [1]
+    assert [o["_lines"] for o in orphs] == [[0], [2]]
+
+    # 4. Orphan line above paragraph_title must not jump across it into a text block below
+    regions = [
+        {"label": "paragraph_title", "bbox": [148, 989, 226, 1018], "score": 0.95, "order": 0},
+        {"label": "text", "bbox": [175, 1023, 208, 1047], "score": 0.95, "order": 1},
+    ]
+    lines = [
+        {"bbox": [150, 961, 219, 993], "text": "อันตราย"},
+        {"bbox": [149, 990, 227, 1019], "text": "ขนาดบรรจุ"},
+        {"bbox": [170, 1018, 212, 1052], "text": "50"},
+    ]
+    orphs = assign_lines(lines, [0, 1, 2], regions, create_orphan_blocks=True)
+    assert regions[0]["_lines"] == [1]
+    assert regions[1]["_lines"] == [2]
+    assert [o["_lines"] for o in orphs] == [[0]]
+
+
+def test_sort_block_lines_splits_low_dpi_parallel_columns_and_keeps_kv_paired():
+    from aksonocr_lite.pipeline import sort_block_lines
+
+    # 1. Parallel bilingual/prose columns at low DPI (~12px line height, 18px gutter) under a wide header
+    lines = [
+        {"bbox": [20, 57, 483, 73], "text": "บริการความช่วยเหลือ 24 ชั่วโมง โดยบริษัทเอดับเบิลยูพีเซอร์วิสเซส จำกัด"},
+        {"bbox": [22, 74, 273, 86], "text": "24-Hours Assistance services provided by AWP Services Ltd."},
+        {"bbox": [22, 91, 260, 103], "text": "Sales Tel. +66 2 305 8512 Email info@example.com"},
+        {"bbox": [22, 107, 260, 119], "text": "Claim Tel. +66 2 342 3237 Fax +66 2 342 3200"},
+        {"bbox": [291, 74, 540, 86], "text": "898 อาคารเพลินจิตทาวเวอร์ ถนนเพลินจิต แขวงลุมพินี เขตปทุมวัน"},
+        {"bbox": [291, 91, 540, 103], "text": "กรุงเทพมหานคร 10330 โทรศัพท์ 0 2657 2555 โทรสาร 0 2657 2500"},
+        {"bbox": [291, 107, 540, 119], "text": "ทะเบียนนิติบุคคลเลขประจำตัวผู้เสียภาษีเลขที่ 0107566000062"},
+    ]
+    assert sort_block_lines(list(range(len(lines))), lines, split_columns=True) == [0, 1, 2, 3, 4, 5, 6]
+
+    # 2. Item/amount key-value table stays row-paired
+    kv = [
+        {"bbox": [20, 100, 300, 125], "text": "ค่าใช้บริการรายเดือน กรกฎาคม"},
+        {"bbox": [420, 100, 500, 125], "text": "590.00"},
+        {"bbox": [20, 130, 300, 155], "text": "ภาษีมูลค่าเพิ่ม 7 เปอร์เซ็นต์"},
+        {"bbox": [420, 130, 500, 155], "text": "41.30"},
+        {"bbox": [20, 160, 300, 185], "text": "รวมจำนวนเงินทั้งสิ้นสุทธิ"},
+        {"bbox": [420, 160, 500, 185], "text": "631.30"},
+    ]
+    assert sort_block_lines(list(range(len(kv))), kv, split_columns=True) == [0, 1, 2, 3, 4, 5]
+
+    # 3. Two-line colon label column beside wrapped values stays row-paired
+    colon_kv = [
+        {"bbox": [220, 100, 320, 125], "text": "ภาคเหนือ:"},
+        {"bbox": [380, 100, 820, 125], "text": "จังหวัดแม่ฮ่องสอน เชียงใหม่ เชียงราย ลำพูน ลำปาง ตาก"},
+        {"bbox": [220, 130, 320, 155], "text": "ภาคกลาง:"},
+        {"bbox": [380, 130, 820, 155], "text": "จังหวัดนครสวรรค์ อุทัยธานี ชัยนาท สิงห์บุรี อ่างทอง"},
+        {"bbox": [380, 160, 820, 185], "text": "พระนครศรีอยุธยา กาญจนบุรี ราชบุรี นครปฐม สมุทรสาคร"},
+        {"bbox": [380, 190, 650, 215], "text": "รวมทั้งกรุงเทพมหานครและปริมณฑล"},
+    ]
+    assert sort_block_lines(list(range(len(colon_kv))), colon_kv, split_columns=True) == [0, 1, 2, 3, 4, 5]
+
+    # 4. Two-column Thai person/committee list stays row-paired
+    people = [
+        {"bbox": [100, 100, 360, 125], "text": "๑. นายสันติ พร้อมพัฒน์"},
+        {"bbox": [480, 100, 760, 125], "text": "เป็นประธานคณะกรรมาธิการ"},
+        {"bbox": [100, 130, 360, 155], "text": "๒. นายศักดิ์สยาม ชิดชอบ"},
+        {"bbox": [480, 130, 760, 155], "text": "เป็นรองประธานคณะกรรมาธิการ คนที่หนึ่ง"},
+        {"bbox": [100, 160, 360, 185], "text": "๓. นางสาวศิริกัญญา ตันสกุล"},
+        {"bbox": [480, 160, 760, 185], "text": "เป็นรองประธานคณะกรรมาธิการ คนที่สอง"},
+    ]
+    assert sort_block_lines(list(range(len(people))), people, split_columns=True) == [0, 1, 2, 3, 4, 5]
+
+    # 5. Centered straddling heading above two diagram columns reads title then left column then right column
+    centered = [
+        {"bbox": [1061, 100, 1612, 180], "text": "ทำความเข้าใจให้ตรงกัน"},
+        {"bbox": [480, 200, 990, 250], "text": "Risk = probability"},
+        {"bbox": [1220, 195, 2138, 245], "text": "A. สถานการณ์ที่อาจทำให้เกิด error ได้"},
+        {"bbox": [480, 260, 990, 310], "text": "for an incident"},
+        {"bbox": [1220, 255, 2138, 305], "text": "B. เกิด error แต่ไม่ถึงผู้ป่วย"},
+        {"bbox": [480, 320, 990, 370], "text": "Error without harm"},
+        {"bbox": [480, 380, 990, 430], "text": "Incident without harm"},
+        {"bbox": [480, 440, 990, 490], "text": "(Near Miss)"},
+        {"bbox": [1220, 315, 2138, 365], "text": "C. เกิด error ถึงผู้ป่วย"},
+    ]
+    assert sort_block_lines(list(range(len(centered))), centered, split_columns=True) == [0, 1, 3, 5, 6, 7, 2, 4, 8]
+
+    # 6. Right-hand receipt metadata column with self-contained Label : Value lines splits cleanly
+    receipt_hdr = [
+        {"bbox": [12, 17, 245, 29], "text": "บมจ. บิกซี ซูเปอร์เซ็นเตอร์ สาขาที่ 01212"},
+        {"bbox": [375, 17, 470, 29], "text": "เลขที่ : E41182501000531"},
+        {"bbox": [13, 31, 316, 43], "text": "994/1 ถนนพระราม 4 เขตปทุมวัน กรุงเทพมหานคร 10330"},
+        {"bbox": [375, 31, 419, 44], "text": "แผ่นที่ : 1/1"},
+        {"bbox": [374, 44, 446, 60], "text": "วันที่ : 6 ก.พ. 2567"},
+        {"bbox": [12, 76, 48, 89], "text": "ชื่อผู้ซื้อ :"},
+    ]
+    assert sort_block_lines(list(range(len(receipt_hdr))), receipt_hdr, split_columns=True) == [0, 2, 5, 1, 3, 4]
+
+    # 7. Full-width bottom spanning line slightly overlapping padded parallel address columns stays at bottom
+    addr = [
+        {"bbox": [186, 64, 329, 79], "text": "900 อับดุลราฮิมเพลส ชั้น 12 ถนนพระราม 4"},
+        {"bbox": [387, 68, 547, 77], "text": "900 Abdulrahim Place 12th Fl, Rama 4 Rd"},
+        {"bbox": [186, 75, 299, 89], "text": "แขวงสีลม เขตบางรัก กรุงเทพฯ 10500"},
+        {"bbox": [414, 77, 547, 89], "text": "Silom, Bangrak, Bangkok 10500 Thailand"},
+        {"bbox": [185, 84, 337, 101], "text": "โทรศัพท์ 0-2119-3000 โทรสาร 0-2636-2340"},
+        {"bbox": [411, 87, 548, 99], "text": "Tel. 0-2119-3000 Fax. 0-2636-2340"},
+        {"bbox": [186, 97, 440, 110], "text": "ทะเบียนเลขที่/เลขประจำตัวผู้เสียภาษี 0107555000287"},
+    ]
+    assert sort_block_lines(list(range(len(addr))), addr, split_columns=True) == [0, 2, 4, 1, 3, 5, 6]
+
+
+def test_sort_block_lines_splits_columns_above_wide_multi_segment_table_rows():
+    from aksonocr_lite.pipeline import sort_block_lines
+
+    lines = [
+        # Left column (3 stacked lines)
+        {"bbox": [20, 10, 220, 30], "text": "เรียน ผู้เอาประกันภัยตามกรมธรรม์"},
+        {"bbox": [20, 35, 220, 55], "text": "เลขที่กรมธรรม์ 12001-108-2222"},
+        {"bbox": [20, 60, 220, 80], "text": "สถานที่เอาประกันภัย เขตบางกะปิ"},
+        # Right column (3 stacked lines)
+        {"bbox": [310, 10, 540, 30], "text": "บริษัทประกันภัยจำกัด (มหาชน)"},
+        {"bbox": [310, 35, 540, 55], "text": "วันที่ออกเอกสาร 26 มีนาคม 2568"},
+        {"bbox": [310, 60, 540, 80], "text": "หมดอายุคุ้มครอง 30 เมษายน 2568"},
+        # Wide multi-segment table row below
+        {"bbox": [20, 110, 140, 130], "text": "รายการ"},
+        {"bbox": [170, 110, 270, 130], "text": "ทุนประกัน"},
+        {"bbox": [310, 110, 410, 130], "text": "เบี้ยสุทธิ"},
+        {"bbox": [440, 110, 540, 130], "text": "รวมทั้งสิ้น"},
+    ]
+    assert sort_block_lines(list(range(len(lines))), lines, split_columns=True) == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+
 def test_layout_reading_order_tilted_lines_and_orient_guards():
     from aksonocr_lite.layout import Block, fill_missing_order
     from aksonocr_lite.orient import PageOrientation

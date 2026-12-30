@@ -1,0 +1,1778 @@
+[
+  {
+    "id": "ws4_63793",
+    "split": "train",
+    "book": "Prachum Kotmai Pracham Sok 58.djvu",
+    "crop_sha": "302c75e39d0977ffef87a0db64b906dc2184544c81fce34e141540d2a029fcd9"
+  },
+  {
+    "id": "ws4_52863",
+    "split": "train",
+    "book": "Prachum Kotmai Pracham Sok 58.djvu",
+    "crop_sha": "5a08060b2795746b3c7d64089a6490aaacdb9f0bd36d09f3cf6d0aeb21e5177c"
+  },
+  {
+    "id": "ws4_70913",
+    "split": "train",
+    "book": "Phra Ratcha Kamnot 2465-12-14.djvu",
+    "crop_sha": "3516c9d0a2b3c5e594efb72fb01eaeb0b1b2231dbda6de7e40c11677ddf2d16e"
+  },
+  {
+    "id": "ws4_70914",
+    "split": "train",
+    "book": "Phra Ratcha Kamnot 2465-12-14.djvu",
+    "crop_sha": "43c7bca91f6892ab927440c601cc8d68c57545122825c1f310cb05e483e820f2"
+  },
+  {
+    "id": "ws4_66516",
+    "split": "train",
+    "book": "Phra Ratcha Kamnot 2465-12-14.djvu",
+    "crop_sha": "cc907c18051e584dc372ebba8c76c1bb09c91e0c3334ca918d5c035c4409b75b"
+  },
+  {
+    "id": "ws4_66517",
+    "split": "train",
+    "book": "Phra Ratcha Kamnot 2465-12-14.djvu",
+    "crop_sha": "72f055b0f80ad93a0d561eb784f412cdec02196c8e738ca98896c6480e9f8a19"
+  },
+  {
+    "id": "ws4_46552",
+    "split": "train",
+    "book": "Prachum Phongsawadan (67) 2480.djvu",
+    "crop_sha": "5dd6b730a21e7941d534e4a56b91811658364aecd7f918aeea74cbe78f98919a"
+  },
+  {
+    "id": "ws4_44184",
+    "split": "train",
+    "book": "พระราชบัญญัติอนุมัติพระราชกำหนดฯ กฎอัยการศึก ๒๔๘๘.pdf",
+    "crop_sha": "c3291df486329205f15a170f2e30c24429c8a9f6fb617fd92ef197237e416237"
+  },
+  {
+    "id": "ws4_44185",
+    "split": "train",
+    "book": "พระราชบัญญัติอนุมัติพระราชกำหนดฯ กฎอัยการศึก ๒๔๘๘.pdf",
+    "crop_sha": "d5912c9e365c3ce767b1ef21b61acf1d0589ba318af2b4d658c529945c61b30d"
+  },
+  {
+    "id": "ws4_43362",
+    "split": "train",
+    "book": "Prakat 2491-01-01.djvu",
+    "crop_sha": "caedb02fd8fc6dc0be9a6215fb38319ac1109384aac5d76d8f5ad5cce40f2010"
+  },
+  {
+    "id": "ws4_64435",
+    "split": "train",
+    "book": "ประกาศตั้ง นรม (๒๕๓๘-๐๗-๑๓).pdf",
+    "crop_sha": "307083d5367e56c7b2761137735fe91be08ccfff50e79247e108ebee68c4af4b"
+  },
+  {
+    "id": "ws4_64436",
+    "split": "train",
+    "book": "ประกาศตั้ง นรม (๒๕๓๘-๐๗-๑๓).pdf",
+    "crop_sha": "cb4fe0a0f1e7b8fabbd21dff951572baaac5198dd74818c3aac58ca08087c420"
+  },
+  {
+    "id": "ws4_63691",
+    "split": "train",
+    "book": "ประกาศวันสำคัญ (๒๕๖๒-๐๕-๒๑).pdf",
+    "crop_sha": "ae680b06e8e2477b83d698071b9bf3da50b23d35327de4c9fd63af2fb07ec634"
+  },
+  {
+    "id": "ws4_84054",
+    "split": "train",
+    "book": "Queen Sirikit's Passing Announcement.pdf",
+    "crop_sha": "9e8d8f25eff6ba366dfe0fe76a7127653382cf44f63cf59d7b6bc5445a046645"
+  },
+  {
+    "id": "ws4_47870",
+    "split": "train",
+    "book": "Pramuan Kot Mai Ratcha Kan Thi Nueng 2482 (3).djvu",
+    "crop_sha": "8c861ebcec439bfe67cbb331426217fe936b605f0d1828c4da4e83f47e781fb7"
+  },
+  {
+    "id": "ws4_47871",
+    "split": "train",
+    "book": "Pramuan Kot Mai Ratcha Kan Thi Nueng 2482 (3).djvu",
+    "crop_sha": "e55e7d006fe3f7cf4551187ae4d7ab41a48087f343219aadf0d8454c33f49b34"
+  },
+  {
+    "id": "ws4_64433",
+    "split": "train",
+    "book": "ประกาศตั้ง นรม (๒๕๓๕-๐๖-๑๐).pdf",
+    "crop_sha": "fda0f18817d5d5dfc426fbbddb733b36758dc2c14ae7886a67ff86be261d921c"
+  },
+  {
+    "id": "ws4_43093",
+    "split": "train",
+    "book": "ประกาศสถานการณ์ฉุกเฉินรุนแรงฯ กรุงเทพฯ ฉบับที่ ๒ (๒๕๖๓-๑๐-๑๖).pdf",
+    "crop_sha": "03a170ce5f15e41c9f21b3f3587d393ff2b44e4d5d0a18ca663f62dc43696ad3"
+  },
+  {
+    "id": "ws4_66366",
+    "split": "train",
+    "book": "Prakat 2437-06-02.djvu",
+    "crop_sha": "e10a03590fb3f433150c7c062ba6a68792352828304d68be23ccd3822b652169"
+  },
+  {
+    "id": "ws4_49298",
+    "split": "train",
+    "book": "Prakat 2437-06-02.djvu",
+    "crop_sha": "35cfeb1fdec8610675124ce7611bb7943fdb91701fc3ad9642d3fd9a6b27c831"
+  },
+  {
+    "id": "ws4_66793",
+    "split": "train",
+    "book": "Prawatti Sat Kot Mai Thai (3) 2480.djvu",
+    "crop_sha": "4485f0a720e6702b2bff76e8c419c89284ec5ea733fde8f7ef9d3a698dd5279f"
+  },
+  {
+    "id": "ws4_66794",
+    "split": "train",
+    "book": "Prawatti Sat Kot Mai Thai (3) 2480.djvu",
+    "crop_sha": "605fd0c6fd293160e2a02ecd2dd9389e5d397abc690c95aeca2f1aec818e13cb"
+  },
+  {
+    "id": "ws4_66795",
+    "split": "train",
+    "book": "Prawatti Sat Kot Mai Thai (3) 2480.djvu",
+    "crop_sha": "5c04c75a5c4253842fa03899ad7d989791882054699a6aa3bacc0b0f8a8e113f"
+  },
+  {
+    "id": "ws4_77927",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2442-06-08.djvu",
+    "crop_sha": "cb517f202485079d1b4e896b474e03823bf37d138fd936a418cb5c75559c0a4e"
+  },
+  {
+    "id": "ws4_77928",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2442-06-08.djvu",
+    "crop_sha": "bd87537e1cad6fe849f8f21051153ac885845ac091fdc89f66892ec0cc348a68"
+  },
+  {
+    "id": "ws4_44657",
+    "split": "train",
+    "book": "คำสั่ง คสช ๒๕๕๗-๕๗.pdf",
+    "crop_sha": "9beed7893a7a06f4ded7f5e7c9c3a07fac3c86aa2ee8913f847cdaf9da633d2e"
+  },
+  {
+    "id": "ws4_62554",
+    "split": "train",
+    "book": "ประกาศตั้ง นรม (๒๔๘๐-๐๘-๐๙).pdf",
+    "crop_sha": "09b05f7e2d5fb5d891fefa9ea4721f783d29532684bc08ffb577054b839ab395"
+  },
+  {
+    "id": "ws4_62555",
+    "split": "train",
+    "book": "ประกาศตั้ง นรม (๒๔๘๐-๐๘-๐๙).pdf",
+    "crop_sha": "d2f50476e5bb58a0c3a373eab4e4eb9042edc3af8c6a9a9a2033633447157aa4"
+  },
+  {
+    "id": "ws4_62173",
+    "split": "train",
+    "book": "พรก ผู้สำเร็จ ๑๑๕.pdf",
+    "crop_sha": "90b51043e1728ec4160e0441ee409e4e7349dc910c76c230ac4684a523810a33"
+  },
+  {
+    "id": "ws4_62176",
+    "split": "train",
+    "book": "พรก ผู้สำเร็จ ๑๑๕.pdf",
+    "crop_sha": "44dd61a132ef259944245074ccde8b1c3ee0934657b355ce3fd5e43aaf4dba39"
+  },
+  {
+    "id": "ws4_62177",
+    "split": "train",
+    "book": "พรก ผู้สำเร็จ ๑๑๕.pdf",
+    "crop_sha": "fd1e49ae1a53cd4b126f6f454f1806fcef834efc7bd2104a52a2d7b3d41dbd46"
+  },
+  {
+    "id": "ws4_62178",
+    "split": "train",
+    "book": "พรก ผู้สำเร็จ ๑๑๕.pdf",
+    "crop_sha": "4760557ff915e9d0b1bb42c96ff5eeacf9c6414805be060d390c549678c61d4c"
+  },
+  {
+    "id": "ws4_60518",
+    "split": "train",
+    "book": "ประวัติ - ปิติ วาทยะกร - ๒๕๑๒.pdf",
+    "crop_sha": "0a11bf1ba25e8d1efe629ee6e88ab9f2bbc1cde198a0703c9de7ebfcb4fb46db"
+  },
+  {
+    "id": "ws4_60424",
+    "split": "train",
+    "book": "ประวัติ - ปิติ วาทยะกร - ๒๕๑๒.pdf",
+    "crop_sha": "9d4f160336d56fa686f55d792a99591baa028ae72acbadff3bd1707c5081d815"
+  },
+  {
+    "id": "ws4_60400",
+    "split": "train",
+    "book": "ประวัติ - ปิติ วาทยะกร - ๒๕๑๒.pdf",
+    "crop_sha": "92d952b227bfd2229abed7828c471655afd1f247ecea9f1eebdf18506e330bf7"
+  },
+  {
+    "id": "ws4_48887",
+    "split": "train",
+    "book": "พรบ คืนฐานะเดิม ๒๔๘๙.pdf",
+    "crop_sha": "34550cbf3fef0a16eac8c778029486d910d7b699bf9f5a57b093a8ecaa9a1492"
+  },
+  {
+    "id": "ws4_48888",
+    "split": "train",
+    "book": "พรบ คืนฐานะเดิม ๒๔๘๙.pdf",
+    "crop_sha": "174929991304f7b5c6a587e54c12385f89e6f52998a8a6a2a58969f59fd3079d"
+  },
+  {
+    "id": "ws4_48889",
+    "split": "train",
+    "book": "พรบ คืนฐานะเดิม ๒๔๘๙.pdf",
+    "crop_sha": "4ba0f3665a36dd910cb8e55d2b0844289ea8305260bfa9c277e5ec8de83712ff"
+  },
+  {
+    "id": "ws4_48890",
+    "split": "train",
+    "book": "พรบ คืนฐานะเดิม ๒๔๘๙.pdf",
+    "crop_sha": "da8e791660d08d09b7a879006c4fbb4484befca04299fd6688d063fa083b6445"
+  },
+  {
+    "id": "ws4_65982",
+    "split": "train",
+    "book": "กม ร ๕ - ๒๔๓๘.pdf",
+    "crop_sha": "40336fbfb1c4b3029e86f37033b0d3290895e0276c309f165d05cacf7f1e9cef"
+  },
+  {
+    "id": "ws4_65983",
+    "split": "train",
+    "book": "กม ร ๕ - ๒๔๓๘.pdf",
+    "crop_sha": "6ffca0c880601a01bfa17aff68e8a2a26352dd9a3d6a12fe8e62b0cf7daef6fe"
+  },
+  {
+    "id": "ws4_70921",
+    "split": "train",
+    "book": "Prakat 2458-01-01.djvu",
+    "crop_sha": "fbe4e1c24e116a6925a7fa5b399ae58ec8d8f56d30b2ef5d6f08c1ecfed35983"
+  },
+  {
+    "id": "ws4_70922",
+    "split": "train",
+    "book": "Prakat 2458-01-01.djvu",
+    "crop_sha": "d1a39b194e36e66d614135464b84502e4d28a95cb6c017bc834db2d98c160965"
+  },
+  {
+    "id": "ws4_70924",
+    "split": "train",
+    "book": "Prakat 2458-01-01.djvu",
+    "crop_sha": "a01b3bbc367b64646931196f67be17cd724e6ea4fbf2dc702931c5c940cdf620"
+  },
+  {
+    "id": "ws4_66515",
+    "split": "train",
+    "book": "Prakat 2458-01-01.djvu",
+    "crop_sha": "a9ea6c961141fc20a00299771ea961d4e74ed876a9e41febd0295948d82f82cf"
+  },
+  {
+    "id": "ws4_46711",
+    "split": "train",
+    "book": "ปก เพิ่มเติม ธศย (๑๒๘-๐๗-๐๙).pdf",
+    "crop_sha": "682cf0d4174f72db21d514b0255d34065fef6476135b88804b6375376e116732"
+  },
+  {
+    "id": "ws4_70910",
+    "split": "train",
+    "book": "Prakat 2456-03-19 (1).djvu",
+    "crop_sha": "5eeb22514053259220d6b3b6e4ce1fba63ab9b11614dcec779df68cdf044f9e6"
+  },
+  {
+    "id": "ws4_70908",
+    "split": "train",
+    "book": "Prakat 2456-03-19 (1).djvu",
+    "crop_sha": "4f288efb7f26f3c14ae5fe332b668a7c08a83c308c143ef1d97458b05cb65d30"
+  },
+  {
+    "id": "ws4_44434",
+    "split": "train",
+    "book": "Prachum Kotmai Pracham Sok 53.djvu",
+    "crop_sha": "906dbc3ca3ba9374dfe750e8952e23c3049838f2ef8f8efe1b87b347afd12138"
+  },
+  {
+    "id": "ws4_44432",
+    "split": "train",
+    "book": "Prachum Kotmai Pracham Sok 53.djvu",
+    "crop_sha": "ca717e18b0ad7279860bdfc043b0b87a73bcd6ff54afe60edfc4c572bf296ef9"
+  },
+  {
+    "id": "ws4_44433",
+    "split": "train",
+    "book": "Prachum Kotmai Pracham Sok 53.djvu",
+    "crop_sha": "3afe12be5c5cfe381e08f6fcb80d65b18fcf15d5293850558847fcd120b9371a"
+  },
+  {
+    "id": "ws4_68041",
+    "split": "train",
+    "book": "Kham Thalaeng Kan 2477-03-07.djvu",
+    "crop_sha": "c96e49fb8d8c1b5ea0de44feaa86fc1f5324deb97e92c5d493ca1a36e6f45b82"
+  },
+  {
+    "id": "ws4_68043",
+    "split": "train",
+    "book": "Kham Thalaeng Kan 2477-03-07.djvu",
+    "crop_sha": "21d55a4a3d1d867ca2081421ce17c8f8004335e59e0d7b7ae75680a990d15575"
+  },
+  {
+    "id": "ws4_68044",
+    "split": "train",
+    "book": "Kham Thalaeng Kan 2477-03-07.djvu",
+    "crop_sha": "0669d58765ea09a93e9e4db50195df5c9e0a58203674f0c705c8b8985eeb0c1b"
+  },
+  {
+    "id": "ws4_68047",
+    "split": "train",
+    "book": "Kham Thalaeng Kan 2477-03-07.djvu",
+    "crop_sha": "68b668ecf206b6d2e80981cb6cb7205f83b8a0285323f6f33db7b12de0f079a1"
+  },
+  {
+    "id": "ws4_45897",
+    "split": "train",
+    "book": "Phra Ratcha Lanchakon 2493.djvu",
+    "crop_sha": "fa7d783f9b1253089bab9bca0b958fb57fc9910c91f0c23f0ffb54fe0f3eb347"
+  },
+  {
+    "id": "ws4_45898",
+    "split": "train",
+    "book": "Phra Ratcha Lanchakon 2493.djvu",
+    "crop_sha": "970f8161a708dd7579416035fee0126400db0f213dbe986eac08c37edc4a1769"
+  },
+  {
+    "id": "ws4_45907",
+    "split": "train",
+    "book": "Phra Ratcha Lanchakon 2493.djvu",
+    "crop_sha": "ff87bbe770c839330029667ddf148fc76784f2b2a114c1eec93f1d124dfba5a7"
+  },
+  {
+    "id": "ws4_47790",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2481-08-09.djvu",
+    "crop_sha": "6befc85f637bd915e451be835624412588a0f49dc1a82fe26a0214ca8d4b0b04"
+  },
+  {
+    "id": "ws4_47791",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2481-08-09.djvu",
+    "crop_sha": "c89c4a9d0545652dd1e4d6c2c69578d83a0f1c2cb7d068a915d26e131cfa1525"
+  },
+  {
+    "id": "ws4_47930",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2444-04-29.djvu",
+    "crop_sha": "2c2ad661da7d3fc8be0586103d39c2dec77e84818c989ff0f69cb37c984b6335"
+  },
+  {
+    "id": "ws4_37223",
+    "split": "train",
+    "book": "ประกาศเฉลิมพระปรมาภิไธยพระบาทสมเด็จพระบรมชนกาธิเบศรฯ ลงวันที่ ๕ พฤษภาคม ๒๕๖๒.pdf",
+    "crop_sha": "5ca9efe6ffc83bc41d0b53f7c8098980419b0808c8f9faa97573c4c5c1412a24"
+  },
+  {
+    "id": "ws4_61719",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2476-04-10.djvu",
+    "crop_sha": "0994298e48ddac03f73a74e818c06671441d50d0410c37a43656887f0bf0fe68"
+  },
+  {
+    "id": "ws4_61720",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2476-04-10.djvu",
+    "crop_sha": "ca4ab276a927480581ab02950a7e6da503e3c90fdf8f93a4818a6e60677e2dac"
+  },
+  {
+    "id": "ws4_49206",
+    "split": "train",
+    "book": "พรบ. ปราบปรามผู้กระทำความผิดเกี่ยวกับยาเสพติด พ.ศ. ๒๕๓๔.pdf",
+    "crop_sha": "c5f43e5b6f4269ebb7b8407eb6c5c23790fd5bd9f1b3eddeb100de8ef3d1c5d0"
+  },
+  {
+    "id": "ws4_52864",
+    "split": "train",
+    "book": "Prachum Kotmai Pracham Sok 62.djvu",
+    "crop_sha": "44b8200c4361a0aecb7c49c00dc9d672fd17f0be9c7815b78dbf44876dd81d82"
+  },
+  {
+    "id": "ws4_48782",
+    "split": "train",
+    "book": "พรบ.เครื่องแบบนักเรียน 2551.pdf",
+    "crop_sha": "e93df5a482d228bce1f0a65b4858c9da5ad7d37a5339d378a913872f6787d9d3"
+  },
+  {
+    "id": "ws4_48783",
+    "split": "train",
+    "book": "พรบ.เครื่องแบบนักเรียน 2551.pdf",
+    "crop_sha": "bc88ac4b3f8a52e0bef918cb499a9354351aa3881c96fd63bddae5ef5de522ce"
+  },
+  {
+    "id": "ws4_48784",
+    "split": "train",
+    "book": "พรบ.เครื่องแบบนักเรียน 2551.pdf",
+    "crop_sha": "0245bdc1b5c1e791f3c0aa3ec913d162090ddc209ec8210c679e7c62d1b3b20b"
+  },
+  {
+    "id": "ws4_46030",
+    "split": "train",
+    "book": "Phra Ratcha Kamnot 2441-04-04.djvu",
+    "crop_sha": "f17ce4b0d9125dd8a6d84138cde5c93985dffb15a79ce037b118da6225326533"
+  },
+  {
+    "id": "ws4_46031",
+    "split": "train",
+    "book": "Phra Ratcha Kamnot 2441-04-04.djvu",
+    "crop_sha": "c63a6cf71b1dac0cdc65d487415e3c422979de9b14ee3a0a0a8aa0355ce98bb9"
+  },
+  {
+    "id": "ws4_68196",
+    "split": "train",
+    "book": "กม ร ๘ - ๒๔๗๘ fixed.pdf",
+    "crop_sha": "f0c03e9697b9f1411a4f56b635ba38167db87bd58a230900a3614f7b0e815d44"
+  },
+  {
+    "id": "ws4_68197",
+    "split": "train",
+    "book": "กม ร ๘ - ๒๔๗๘ fixed.pdf",
+    "crop_sha": "f3c3de7363188f0669de71bef514a9c092874a1af3d1451cb63847137fd185ea"
+  },
+  {
+    "id": "ws4_68198",
+    "split": "train",
+    "book": "กม ร ๘ - ๒๔๗๘ fixed.pdf",
+    "crop_sha": "7b6de22739f068aedef977e77811bce9fbf7b474766c726429cab0d4cea5ed23"
+  },
+  {
+    "id": "ws4_73122",
+    "split": "train",
+    "book": "กม ร ๘ - ๒๔๗๘ fixed.pdf",
+    "crop_sha": "2cf81e912157835d488387e82859021effed725e0729e91bdea4028015b4c902"
+  },
+  {
+    "id": "ws4_75460",
+    "split": "train",
+    "book": "Kham Sang 2519-10-06.djvu",
+    "crop_sha": "4ce75bf8c8688f1c79f1e666895869d24578c273c4e474b5a7e50799f95d973b"
+  },
+  {
+    "id": "ws4_75465",
+    "split": "train",
+    "book": "Kham Sang 2519-10-06.djvu",
+    "crop_sha": "89fa01a0e14dff587a5c7f7599c199b681000c4bec17af7526360df793fa5e2f"
+  },
+  {
+    "id": "ws4_75466",
+    "split": "train",
+    "book": "Kham Sang 2519-10-06.djvu",
+    "crop_sha": "fe71722374a03a5bd38f7e96d542b28335b5a249ffac7e8d16f5595c507bae3f"
+  },
+  {
+    "id": "ws4_60599",
+    "split": "train",
+    "book": "Kham Sang 2519-10-06.djvu",
+    "crop_sha": "b59cd5c2ae1a50b9ebf3c46448c9b5414f8fd268efa93acc7b309d62e6874aaa"
+  },
+  {
+    "id": "ws4_70926",
+    "split": "train",
+    "book": "Prakat 2458-03-02.djvu",
+    "crop_sha": "c0b471f4d2b594c8466ea150cc7260f518f11e22a3af19f5b9b403b975ee326a"
+  },
+  {
+    "id": "ws4_70931",
+    "split": "train",
+    "book": "Prakat 2458-03-02.djvu",
+    "crop_sha": "e235426a90b898704d8df7697bb050f103e887f8eea22b7e5f8d7dba63ad16d1"
+  },
+  {
+    "id": "ws4_66562",
+    "split": "train",
+    "book": "Prakat 2458-03-02.djvu",
+    "crop_sha": "906b648baf84cf808e0944d00e332555d3ae2135e9cc6a30ea282bfc7f8a922d"
+  },
+  {
+    "id": "ws4_41328",
+    "split": "train",
+    "book": "ประกาศสถาปนาฯ โสมฯ (๒๕๖๒-๐๕-๐๕).pdf",
+    "crop_sha": "fd9a8379354c5a73033d0f0a34399ab863eeff494b786eefdb7ff7eecafd10f0"
+  },
+  {
+    "id": "ws4_46125",
+    "split": "train",
+    "book": "พระราชดำรัสฯ แก้ไขการปกครองแผ่นดิน - ๒๔๗๐.pdf",
+    "crop_sha": "02345608644c21ded9eb29d58af1bd0d8e77471e4feba01913a263bc078e6fdd"
+  },
+  {
+    "id": "ws4_46127",
+    "split": "train",
+    "book": "พระราชดำรัสฯ แก้ไขการปกครองแผ่นดิน - ๒๔๗๐.pdf",
+    "crop_sha": "8be7c77cf36f0c8519d01848816a8ecb2a68edcac3762a94808da9d6164b5982"
+  },
+  {
+    "id": "ws4_44099",
+    "split": "train",
+    "book": "พระราชดำรัสฯ แก้ไขการปกครองแผ่นดิน - ๒๔๗๐.pdf",
+    "crop_sha": "b91cca1e740139b5fb208239cd49989fd665feafdcd57cfabc6b9a761c17a61a"
+  },
+  {
+    "id": "ws4_49446",
+    "split": "train",
+    "book": "พระราชดำรัสฯ แก้ไขการปกครองแผ่นดิน - ๒๔๗๐.pdf",
+    "crop_sha": "6f8c7e76a7aa4fbf8568bb8d916954fa4517a1b5f9e607d62ba4bf6b50a133a5"
+  },
+  {
+    "id": "ws4_45612",
+    "split": "train",
+    "book": "พรบ แก้ไขเพิ่มเติม ปอ (๒๖) ๒๕๖๐.pdf",
+    "crop_sha": "c26597877eb22e5bce46b3fc4efad7d5bdd188616fcefe2dfd53f6a5d3577f5d"
+  },
+  {
+    "id": "ws4_45376",
+    "split": "train",
+    "book": "กม ร ๕ - ๒๔๔๗.pdf",
+    "crop_sha": "6088ba903cba95ae85f1772a4ca6eca4c4a7fd2dc92c3857b1123f5dfc414c2b"
+  },
+  {
+    "id": "ws4_45377",
+    "split": "train",
+    "book": "กม ร ๕ - ๒๔๔๗.pdf",
+    "crop_sha": "144a6de5ccb62772d4766ba1e16ad54b47eda0c3c963cc40b7c65fb0729109ff"
+  },
+  {
+    "id": "ws4_79608",
+    "split": "train",
+    "book": "กม โปลิศ - ๒๔๑๘.pdf",
+    "crop_sha": "0f95daf9680cdbbfea3cfa523b623602f2e7d98864193e5cfaf6de31fe567f5c"
+  },
+  {
+    "id": "ws4_79611",
+    "split": "train",
+    "book": "กม โปลิศ - ๒๔๑๘.pdf",
+    "crop_sha": "c30b291608fb4c45c97087691ab95d70618b8e67bc799f6bc43d7fc46b92e4c4"
+  },
+  {
+    "id": "ws4_79617",
+    "split": "train",
+    "book": "กม โปลิศ - ๒๔๑๘.pdf",
+    "crop_sha": "464ff8c9c5e149bb5a144dfe3947779f7aebf00633f4d4eb87ea882c89f39b13"
+  },
+  {
+    "id": "ws4_79619",
+    "split": "train",
+    "book": "กม โปลิศ - ๒๔๑๘.pdf",
+    "crop_sha": "55b14e11bfff49a48cf86ee87190370df8d19a696318a6578d5a375aeded4c81"
+  },
+  {
+    "id": "ws4_46426",
+    "split": "train",
+    "book": "ประกาศยกเลิกบรรดาศักดิ์ (๒๔๘๕-๐๕-๑๕).pdf",
+    "crop_sha": "467440d9efad27df4fe53fb603d6aba1eafe5cc962f8f6b7d8cb65b918ab3fe3"
+  },
+  {
+    "id": "ws4_46427",
+    "split": "train",
+    "book": "ประกาศยกเลิกบรรดาศักดิ์ (๒๔๘๕-๐๕-๑๕).pdf",
+    "crop_sha": "ccd1c2b0cdc2bce5a9d4c088c38d5a08b6faee4036827677b406000d9f8abad7"
+  },
+  {
+    "id": "ws4_46428",
+    "split": "train",
+    "book": "ประกาศยกเลิกบรรดาศักดิ์ (๒๔๘๕-๐๕-๑๕).pdf",
+    "crop_sha": "4d249ecb6b60bea25098a66785e596528ab03bdd181b81c809c1cb715d3a4540"
+  },
+  {
+    "id": "ws4_62533",
+    "split": "train",
+    "book": "ประกาศตั้ง นรม (๒๕๕๑-๐๑-๒๙).pdf",
+    "crop_sha": "bcc8e67ccaf5bc26d5f292a93ac4a9fa762037c9c763b73df7f121577a4b9314"
+  },
+  {
+    "id": "ws4_54668",
+    "split": "train",
+    "book": "Rachathirat 2432 (02).djvu",
+    "crop_sha": "406669328e45976bd8eb8ee542da476e460ae4ee342abdcc3213cb6941fa9944"
+  },
+  {
+    "id": "ws4_57331",
+    "split": "train",
+    "book": "Rachathirat 2432 (04).djvu",
+    "crop_sha": "28c5bb6f5811c4c7a94f7876c5b33181f913653d4ad007f832b1f9d52faa0de7"
+  },
+  {
+    "id": "ws4_61765",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2484-07-01.djvu",
+    "crop_sha": "1ef7509f264dff2a98184ca02a9224a65f2363ac05fa51ca923cd307594839c7"
+  },
+  {
+    "id": "ws4_61766",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2484-07-01.djvu",
+    "crop_sha": "a054b1e06ec8d3f95ab2c8e0d9a4d6fae847c9bc4ede9dd40bf6157a4eb2e33a"
+  },
+  {
+    "id": "ws4_61754",
+    "split": "train",
+    "book": "Phra Ratcha Kamnot 2484-03-21.djvu",
+    "crop_sha": "91d8be286f7874d7786725e4a696a4fc6969f43038538a8f7dd8c0e38b12f7d9"
+  },
+  {
+    "id": "ws4_61755",
+    "split": "train",
+    "book": "Phra Ratcha Kamnot 2484-03-21.djvu",
+    "crop_sha": "2cde212f83a358139f945979a6937449e82bf55458033c6835ec253523f1dcb0"
+  },
+  {
+    "id": "ws4_61756",
+    "split": "train",
+    "book": "Phra Ratcha Kamnot 2484-03-21.djvu",
+    "crop_sha": "34aced566f1515f35ccb16204355f0184eeebc5a72782b68a9e9f1cb0be3e70c"
+  },
+  {
+    "id": "ws4_61757",
+    "split": "train",
+    "book": "Phra Ratcha Kamnot 2484-03-21.djvu",
+    "crop_sha": "1bf34e3b1b664e25ce19912c87c31187626c1ce183caf8adac2219f91fd267e6"
+  },
+  {
+    "id": "ws4_39132",
+    "split": "train",
+    "book": "กม ร ๗ - ๒๔๖๙.pdf",
+    "crop_sha": "af9dc5d8feefd46566f1385e4aa3969201600ecc6655cc502a4569728d12e279"
+  },
+  {
+    "id": "ws4_39134",
+    "split": "train",
+    "book": "กม ร ๗ - ๒๔๖๙.pdf",
+    "crop_sha": "83b5057cec9a8c4eb723994bcebe6e20ee6bee91030ee2deda720d8668eeee19"
+  },
+  {
+    "id": "ws4_39136",
+    "split": "train",
+    "book": "กม ร ๗ - ๒๔๖๙.pdf",
+    "crop_sha": "ef99bf2622a74db2e2c4bc18555fbdb4018d3b70fff95ea3c1303ada7d33ffda"
+  },
+  {
+    "id": "ws4_42647",
+    "split": "train",
+    "book": "กม ร ๗ - ๒๔๖๙.pdf",
+    "crop_sha": "a3797902ad70ca6b724d7c509279da7159784bafbe17efaebf022c18dccadcd3"
+  },
+  {
+    "id": "ws4_38387",
+    "split": "train",
+    "book": "พระราชพงสาวดารฯ ฉบับหลวงประเสิด - ๒๔๘๖.pdf",
+    "crop_sha": "494656e13ed6ddf941065b5006b3dbe1d2af4f4927022102dffd48b04b73126b"
+  },
+  {
+    "id": "ws4_62536",
+    "split": "train",
+    "book": "ประกาศตั้ง นรม (๒๕๔๘-๐๓-๐๙).pdf",
+    "crop_sha": "dd65d33b6c809aed884456044d9a96dea6e4058c50ed21a5e3dc66699adbf735"
+  },
+  {
+    "id": "ws4_41227",
+    "split": "train",
+    "book": "พระราชบัญญัติให้ใช้ประมวลกฎหมายอาญา ๒๔๙๙.pdf",
+    "crop_sha": "3833610cfdc72fa444cdeb420b10311a8fa62243ccecde0deb0e589737d84160"
+  },
+  {
+    "id": "ws4_43897",
+    "split": "train",
+    "book": "พระราชบัญญัติให้ใช้ประมวลกฎหมายอาญา ๒๔๙๙.pdf",
+    "crop_sha": "e539ab77481fc01b241d0f4cdeb350499e14eabb088ade4f114c2b0c192ad0d4"
+  },
+  {
+    "id": "ws4_43905",
+    "split": "train",
+    "book": "พระราชบัญญัติให้ใช้ประมวลกฎหมายอาญา ๒๔๙๙.pdf",
+    "crop_sha": "1291d7d02b765f6b541b0c147245c30ff089ea26b8268ac9449772a4d0d861d1"
+  },
+  {
+    "id": "ws4_43915",
+    "split": "train",
+    "book": "พระราชบัญญัติให้ใช้ประมวลกฎหมายอาญา ๒๔๙๙.pdf",
+    "crop_sha": "d41bf6f95444e1ed36553335891f151156fede560ab153e38f80e92feef8d60e"
+  },
+  {
+    "id": "ws4_39751",
+    "split": "train",
+    "book": "ประกาศโรงเรียนอยุธยาวิทยาลัย เรื่องมาตรการป้องกันการแพร่ระบาด COVID-19 (ฉบับที่ 1).pdf",
+    "crop_sha": "00b1d987a8cc85fd764a5e358ff15f76ea0f1adcffdfbdd0994b1fcd76e69ffa"
+  },
+  {
+    "id": "ws4_39752",
+    "split": "train",
+    "book": "ประกาศโรงเรียนอยุธยาวิทยาลัย เรื่องมาตรการป้องกันการแพร่ระบาด COVID-19 (ฉบับที่ 1).pdf",
+    "crop_sha": "44270963e6f201df20c30b293bc47dc5d460d7fb966ade53bd649e1855e75c84"
+  },
+  {
+    "id": "ws4_48538",
+    "split": "train",
+    "book": "เครื่องมโหรีฯ - ดำรง - ๒๔๗๓ (๑).pdf",
+    "crop_sha": "607a1ae151c1e84e41b72e504925f7e245e4d99cb302625d40311b1962fc8722"
+  },
+  {
+    "id": "ws4_36569",
+    "split": "train",
+    "book": "ประชุมพงศาวดาร (ภาค ๒) - ๒๔๕๗ b.pdf",
+    "crop_sha": "7a3901c38916f3b12d8f3440104619ce97a601241c2bcbe9f25bae628999586c"
+  },
+  {
+    "id": "ws4_36570",
+    "split": "train",
+    "book": "ประชุมพงศาวดาร (ภาค ๒) - ๒๔๕๗ b.pdf",
+    "crop_sha": "30f4fdbf6434213bdbd49773a9c56545951681050d14c84084fc9acdf2e54ef3"
+  },
+  {
+    "id": "ws4_36571",
+    "split": "train",
+    "book": "ประชุมพงศาวดาร (ภาค ๒) - ๒๔๕๗ b.pdf",
+    "crop_sha": "78ee340f9b71970d748a03b8cb4df46ebbcb5020f2a441d15abb0dfca745f13b"
+  },
+  {
+    "id": "ws4_64434",
+    "split": "train",
+    "book": "ประกาศตั้ง นรม (๒๕๓๕-๐๙-๒๓).pdf",
+    "crop_sha": "5d374b8571d75390aa9dc083220b99b2bbb33253d7401885519ec9879a92db59"
+  },
+  {
+    "id": "ws4_71359",
+    "split": "train",
+    "book": "Phra Ratcha Kritsadika 2536-05-21.djvu",
+    "crop_sha": "cc29538d4e82e28a0e145e92051a41cbcb1518fb09e962c0e1e6cfbc208ceadc"
+  },
+  {
+    "id": "ws4_71360",
+    "split": "train",
+    "book": "Phra Ratcha Kritsadika 2536-05-21.djvu",
+    "crop_sha": "3e4eed891d45cdad26482cd4e9d867f20c6cf537cf47ee7186c1b86e7d8a77bb"
+  },
+  {
+    "id": "ws4_35753",
+    "split": "train",
+    "book": "Prakat 2434-03-06.djvu",
+    "crop_sha": "95d77cecff46f342112bdcb072bb584045f8ff6280548b871ee2148a321996d9"
+  },
+  {
+    "id": "ws4_35754",
+    "split": "train",
+    "book": "Prakat 2434-03-06.djvu",
+    "crop_sha": "7cbee4209b96b3bb5aecbc1f64cb63b38786ac29eb2769edff89d7e654f37804"
+  },
+  {
+    "id": "ws4_35755",
+    "split": "train",
+    "book": "Prakat 2434-03-06.djvu",
+    "crop_sha": "69a80dcfd79e718ad6679c1ad9c75d280d352735f7f92d7f40d6f5ee54629e4e"
+  },
+  {
+    "id": "ws4_75827",
+    "split": "train",
+    "book": "Prakat 2534-02-23.djvu",
+    "crop_sha": "56655527862eee016fdf84324e742d188e7b17770b285cbe32a5a1ad5f9e0898"
+  },
+  {
+    "id": "ws4_65680",
+    "split": "train",
+    "book": "Prakat 2534-02-23.djvu",
+    "crop_sha": "5289be3b79056ad38aa559ef6875707c4986b1ac9d96f90d2aa1e26978c6c90e"
+  },
+  {
+    "id": "ws4_71342",
+    "split": "train",
+    "book": "Prakat 2534-02-23.djvu",
+    "crop_sha": "6ccc11fec4f4e0e3d19713072ea98a18e56076d687764304d87b8e4756126fb4"
+  },
+  {
+    "id": "ws4_65785",
+    "split": "train",
+    "book": "Prakat 2534-02-23.djvu",
+    "crop_sha": "38f73d55e82749c29d1c44058a8f79d02e65cfe1f6dd54ed2707574ffc18491c"
+  },
+  {
+    "id": "ws4_39735",
+    "split": "train",
+    "book": "รบพม่าที่ท่าดินแดง - ทองด้วง - ๒๔๖๔.pdf",
+    "crop_sha": "1b55a0fd0f2349c708f2ba7aae8efe93f212217cdce3a985254c0f424ef9abea"
+  },
+  {
+    "id": "ws4_39739",
+    "split": "train",
+    "book": "รบพม่าที่ท่าดินแดง - ทองด้วง - ๒๔๖๔.pdf",
+    "crop_sha": "996585e6390f3192c9f01c1b81395e2b1dd2f2558a9a2e8e4ed4fb7a0a0ac520"
+  },
+  {
+    "id": "ws4_43370",
+    "split": "train",
+    "book": "ประกาศตั้งอภิรัฐมนตรี (๒๔๗๓-๐๔-๐๑).pdf",
+    "crop_sha": "b0c9c5724666dd28e2d17d997c2ff7678e5f4351c250b39b455c9993caac3e3a"
+  },
+  {
+    "id": "ws4_47335",
+    "split": "train",
+    "book": "Prakat 2443-07-23.djvu",
+    "crop_sha": "8ab9031eb359aecaef46140c6e0d505812a13b6a30f99090513370b750f48000"
+  },
+  {
+    "id": "ws4_75127",
+    "split": "train",
+    "book": "Kot 2439-05-11.djvu",
+    "crop_sha": "e9967ac792274dc07662a6775899c6a4a8ae1c1b46127a56363dfc51ed91bd3b"
+  },
+  {
+    "id": "ws4_75129",
+    "split": "train",
+    "book": "Kot 2439-05-11.djvu",
+    "crop_sha": "c79547d911b634d8cff49ca377eb44ad1b018a7b18f4a70f9f9e58674ac497e1"
+  },
+  {
+    "id": "ws4_65981",
+    "split": "train",
+    "book": "Prakat 2438-01-13.djvu",
+    "crop_sha": "ad94c249e9e75b4a07190ab95fc7f11078bba1191b97f38d9cfa8b5cf534b47b"
+  },
+  {
+    "id": "ws4_68323",
+    "split": "train",
+    "book": "Prakat 2438-01-13.djvu",
+    "crop_sha": "d2c8d9ab864b7ed2fca87aab15711e4d3f33a4fa150d2a737df9108e2e43ba26"
+  },
+  {
+    "id": "ws4_39776",
+    "split": "train",
+    "book": "ประกาศจุฬาฯ เรื่อง การแต่งกายของนิสิต (๒๕๖๒).pdf",
+    "crop_sha": "9267ae3f7af471a254d54d0fbe21e6ddb7ea6f8fa22c75aa1567001222453ea2"
+  },
+  {
+    "id": "ws4_39777",
+    "split": "train",
+    "book": "ประกาศจุฬาฯ เรื่อง การแต่งกายของนิสิต (๒๕๖๒).pdf",
+    "crop_sha": "03a2836be56fa65a32be0d7db4637667458815f60f6f883ac77c74f98f6eb6a8"
+  },
+  {
+    "id": "ws4_62547",
+    "split": "train",
+    "book": "ประกาศตั้ง นรม (๒๕๕๑-๐๙-๑๘).pdf",
+    "crop_sha": "715235ec0350683824e9b08e32f7e3afac6105717a2c37554982e01df792bf7c"
+  },
+  {
+    "id": "ws4_52712",
+    "split": "train",
+    "book": "คำสั่ง คปค.djvu",
+    "crop_sha": "85213c6c707407ab831317fd20d129bd7410ffd3a9289aba97c88933d099df8f"
+  },
+  {
+    "id": "ws4_52716",
+    "split": "train",
+    "book": "คำสั่ง คปค.djvu",
+    "crop_sha": "4c95793e77624dab79bb517a65e6cf975ac4864d55cd2fa88f70868fabc6551d"
+  },
+  {
+    "id": "ws4_44119",
+    "split": "train",
+    "book": "ประกาศตั้งรัฐมนตรี (๒๔๗๖-๑๐-๐๑).pdf",
+    "crop_sha": "1c7be0570314bda03416e9cf5291ab182b8369eb2a0960b8c8ad48079b2448af"
+  },
+  {
+    "id": "ws4_42335",
+    "split": "train",
+    "book": "ประกาศ เรื่อง แต่งตั้งให้ดำรงฐานันดรศักดิ์ฯ (๒๕๖๓-๐๘-๒๙).pdf",
+    "crop_sha": "de295f17c738b9aa4ee5c5054ce9578e422e4620842184aeb687cdab9556e4eb"
+  },
+  {
+    "id": "ws4_44115",
+    "split": "train",
+    "book": "Prakat 2488-12-08.djvu",
+    "crop_sha": "c3820a9dc7c14c1ef5fc2e08fe851d45366edbee36c31762e808cee4b13a3501"
+  },
+  {
+    "id": "ws4_44116",
+    "split": "train",
+    "book": "Prakat 2488-12-08.djvu",
+    "crop_sha": "01aba23c7ccd1e19a576f1198879f38ccd3dcd2f28b850b62244dd516bbd3fba"
+  },
+  {
+    "id": "ws4_61533",
+    "split": "train",
+    "book": "ปก พรบ สัญจรโรค ๑๒๗ (๒๔๕๖-๐๘-๑๙).pdf",
+    "crop_sha": "dc67867ae8856c8cdcad7eff9c7411aec108abf527bc91f0741d2ecd03b4e23d"
+  },
+  {
+    "id": "ws4_61534",
+    "split": "train",
+    "book": "ปก พรบ สัญจรโรค ๑๒๗ (๒๔๕๖-๐๘-๑๙).pdf",
+    "crop_sha": "8a3cd953b8654810b1d9ec9adcda2e3c46060106883cfe7277a4f7c2581463b2"
+  },
+  {
+    "id": "ws4_62567",
+    "split": "train",
+    "book": "ประกาศตั้ง นรม (๒๔๗๖-๑๒-๑๖).pdf",
+    "crop_sha": "a569b5f2ebd331fb5437b03e969a20b4ff1d7ea7026b2633ad605aca81ac418e"
+  },
+  {
+    "id": "ws4_62568",
+    "split": "train",
+    "book": "ประกาศตั้ง นรม (๒๔๗๖-๑๒-๑๖).pdf",
+    "crop_sha": "5fa0190f9dd1beb06f76b45cd745e3a820a0123ff29a3ac7f03cc9054aef6b00"
+  },
+  {
+    "id": "ws4_70481",
+    "split": "train",
+    "book": "Rattha Thammanun 2475-12-10.djvu",
+    "crop_sha": "1ce3557b81975fcf65911ec76fdfd36c64cc021be714b4d61c7df508c8ad12bf"
+  },
+  {
+    "id": "ws4_70486",
+    "split": "train",
+    "book": "Rattha Thammanun 2475-12-10.djvu",
+    "crop_sha": "3a1575a8065e2843236cf97f22b00d1ae377093a1b34131e93979987e4a35a5f"
+  },
+  {
+    "id": "ws4_70489",
+    "split": "train",
+    "book": "Rattha Thammanun 2475-12-10.djvu",
+    "crop_sha": "330e0b3251873e164ebe09cfddc911e32371bc344ba199f2509e84716dd04823"
+  },
+  {
+    "id": "ws4_70495",
+    "split": "train",
+    "book": "Rattha Thammanun 2475-12-10.djvu",
+    "crop_sha": "c09a318fe362970057f07986c81202e2b675167a1f5f10c8b2a5a51b7d2db05e"
+  },
+  {
+    "id": "ws4_37268",
+    "split": "train",
+    "book": "ประกาศกระทรวง สธ. กำหนดลักษณะเครื่องสำอางที่ผสมแอลกอฮอล์เพื่อสุขอนามัยสำหรับมือ.pdf",
+    "crop_sha": "0f2d3de0d2752a39655935ea54f4178b47723e2055b7fb150b25e66f75d358d1"
+  },
+  {
+    "id": "ws4_37111",
+    "split": "train",
+    "book": "ประกาศ เรื่อง สถาปนาสมเด็จพระนางเจ้าสุทิดาฯ ลงวันที่ ๔ พฤษภาคม ๒๕๖๒.pdf",
+    "crop_sha": "0a5503507c58bec2fadec124f1eba658f75eab960b3742a4a51d61e8975bc4f2"
+  },
+  {
+    "id": "ws4_39748",
+    "split": "train",
+    "book": "ประกาศโรงเรียนอยุธยาวิทยาลัย เรื่องระเบียบทรงผม 2563.pdf",
+    "crop_sha": "cf889f4d51e3838d5ad52936483addb9d23e764f1b2296cd5ef74dc647567c4a"
+  },
+  {
+    "id": "ws4_70507",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2475-12-24.djvu",
+    "crop_sha": "13fa9f12040c99aac1c9c15e39c37e311e22f414117e79727f96bdc75da98f15"
+  },
+  {
+    "id": "ws4_70508",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2475-12-24.djvu",
+    "crop_sha": "362c05662fb0eb96cc0ec90f3d9c9c2a2e4cab2013fd7e92bcec4f5e6fe66cb8"
+  },
+  {
+    "id": "ws4_37460",
+    "split": "train",
+    "book": "กาพย์ห่อโคลงเห่เรือ - ๒๔๕๑.pdf",
+    "crop_sha": "d92c9e425cdaa69b8f2dc3587b6d445fb5fce2e5819dd69ea413526f9e975367"
+  },
+  {
+    "id": "ws4_37461",
+    "split": "train",
+    "book": "กาพย์ห่อโคลงเห่เรือ - ๒๔๕๑.pdf",
+    "crop_sha": "f0177be4326e7aebc96dd951bcd063a7e282c59cb069ffd8f213c6c108dc9dad"
+  },
+  {
+    "id": "ws4_37462",
+    "split": "train",
+    "book": "กาพย์ห่อโคลงเห่เรือ - ๒๔๕๑.pdf",
+    "crop_sha": "0a4e18bb7368c2a2668db022893aecd04e651a0d995306f18929f3140410f108"
+  },
+  {
+    "id": "ws4_37464",
+    "split": "train",
+    "book": "กาพย์ห่อโคลงเห่เรือ - ๒๔๕๑.pdf",
+    "crop_sha": "9055c04bad2d927e887daeef86ec80423c79cf1258c09dbfa4517e68f6ed78f3"
+  },
+  {
+    "id": "ws4_70524",
+    "split": "train",
+    "book": "Phra Ratcha Kritsadika 2476-04-01.djvu",
+    "crop_sha": "0b58fc106628fba3f29a52a66b3fed2d89047da94ddd40dcf096ed28885f3b55"
+  },
+  {
+    "id": "ws4_70525",
+    "split": "train",
+    "book": "Phra Ratcha Kritsadika 2476-04-01.djvu",
+    "crop_sha": "26705100478f306ff8cb439636d2495002bdb5b5244fb3dd89cc3c381f2fdfd7"
+  },
+  {
+    "id": "ws4_70526",
+    "split": "train",
+    "book": "Phra Ratcha Kritsadika 2476-04-01.djvu",
+    "crop_sha": "310900537cbc618625dc61da6f5c21f3f2e9a4c70c5fac33c9a2dee1bb2504c2"
+  },
+  {
+    "id": "ws4_70527",
+    "split": "train",
+    "book": "Phra Ratcha Kritsadika 2476-04-01.djvu",
+    "crop_sha": "515fed30ce4f952fe02cdbdc33588f9e11526a0905b65f0e7390fd54f1f8e7a3"
+  },
+  {
+    "id": "ws4_41165",
+    "split": "train",
+    "book": "หนังสือสำนักนายกรัฐมนตรี (๒๕๖๐-๐๑-๑๐).pdf",
+    "crop_sha": "410dd9febf1cf1e97e596973367ecfe67d857a0552ad57f2ca934a65a03a41b7"
+  },
+  {
+    "id": "ws4_41166",
+    "split": "train",
+    "book": "หนังสือสำนักนายกรัฐมนตรี (๒๕๖๐-๐๑-๑๐).pdf",
+    "crop_sha": "45be9182d76ac4bc503f17ee3f1594430f6bb4f04bac71f93cdf078c56f85c10"
+  },
+  {
+    "id": "ws4_41167",
+    "split": "train",
+    "book": "หนังสือสำนักนายกรัฐมนตรี (๒๕๖๐-๐๑-๑๐).pdf",
+    "crop_sha": "493c75d9df335da35c64114dfee24d742982dfaa554b6cfa835fb9ec3f76fa0d"
+  },
+  {
+    "id": "ws4_41169",
+    "split": "train",
+    "book": "หนังสือสำนักนายกรัฐมนตรี (๒๕๖๐-๐๑-๑๐).pdf",
+    "crop_sha": "878d454dfdf36c9c7d84c72337ab7b8c0e80c930bda9ba8c647b51aa96a7513e"
+  },
+  {
+    "id": "ws4_35929",
+    "split": "train",
+    "book": "Prakat 2500-09-16.djvu",
+    "crop_sha": "76e443059b1157991d8e3acc8a92934c18d65c10578d318f2fe65d42cb737787"
+  },
+  {
+    "id": "ws4_66930",
+    "split": "train",
+    "book": "แบบหัดพูดภาษาเตี้ยจิว (แต้จิ๋ว) - ไต้เงี้ยบ - ๒๔๕๕.pdf",
+    "crop_sha": "993a436d018fcecac668e718171904034a07b022148d861446b4c82a0b9bb4ba"
+  },
+  {
+    "id": "ws4_66932",
+    "split": "train",
+    "book": "แบบหัดพูดภาษาเตี้ยจิว (แต้จิ๋ว) - ไต้เงี้ยบ - ๒๔๕๕.pdf",
+    "crop_sha": "78db8324998152534d62c35ae959113df177b9f7f696b1a0fe48723f3ee60d5d"
+  },
+  {
+    "id": "ws4_66933",
+    "split": "train",
+    "book": "แบบหัดพูดภาษาเตี้ยจิว (แต้จิ๋ว) - ไต้เงี้ยบ - ๒๔๕๕.pdf",
+    "crop_sha": "e3f57d01d4bb9083995c57f4560a13dbf9c688ee2e101d02dfa5df14d12e52a6"
+  },
+  {
+    "id": "ws4_66966",
+    "split": "train",
+    "book": "แบบหัดพูดภาษาเตี้ยจิว (แต้จิ๋ว) - ไต้เงี้ยบ - ๒๔๕๕.pdf",
+    "crop_sha": "e0854500684b13f88a73cd02fa97e5c99b740364c3af3793198e338390858ca7"
+  },
+  {
+    "id": "ws4_52787",
+    "split": "train",
+    "book": "รายงานการประชุม สผ (๒๔๗๕-๑๑-๒๕) a.pdf",
+    "crop_sha": "c94d650b056ef845936aed40870fb798106f72d308032518632dd11d540adc9e"
+  },
+  {
+    "id": "ws4_47593",
+    "split": "train",
+    "book": "รัฐธรรมนูญ (ฉบับชั่วคราว) ๒๕๔๙.pdf",
+    "crop_sha": "0d4524cedc1a7aec4520b436e206855cf63b67dd549ea1fc25119bb24fb682cc"
+  },
+  {
+    "id": "ws4_47602",
+    "split": "train",
+    "book": "รัฐธรรมนูญ (ฉบับชั่วคราว) ๒๕๔๙.pdf",
+    "crop_sha": "717eefba6fa14c79fa5d4de172e7d62e89b83704921dff0e625e62c9b4c95541"
+  },
+  {
+    "id": "ws4_47603",
+    "split": "train",
+    "book": "รัฐธรรมนูญ (ฉบับชั่วคราว) ๒๕๔๙.pdf",
+    "crop_sha": "fef0f0d285de2e6cd0fe806fc71bd144cb661890acc31fd2a660cfa81b4ed22c"
+  },
+  {
+    "id": "ws4_47604",
+    "split": "train",
+    "book": "รัฐธรรมนูญ (ฉบับชั่วคราว) ๒๕๔๙.pdf",
+    "crop_sha": "5be671cca0956dce664f38908b2cb560f70d5d4a5352a14a9724715e69bc6cec"
+  },
+  {
+    "id": "ws4_43893",
+    "split": "train",
+    "book": "พรฎ เรียกประชุมสมัยวิสามัญแห่งรัฐสภา พศ ๒๕๖๓.pdf",
+    "crop_sha": "8451059ced8192ecc20c2dab84f7ac2f36f224e91abe75767071798332d47ad0"
+  },
+  {
+    "id": "ws4_74006",
+    "split": "train",
+    "book": "Ratchakitcha Ratchakan Thi Ha (1).pdf",
+    "crop_sha": "b471cda39c00aace1b159f572e20a705fcf68666834c3ffdd32a2b680768f4fd"
+  },
+  {
+    "id": "ws4_79641",
+    "split": "train",
+    "book": "Ratchakitcha Ratchakan Thi Ha (1).pdf",
+    "crop_sha": "70efe41f719ccece225ce955384a160b6856c3337ee7bdfe3aa001838cf96798"
+  },
+  {
+    "id": "ws4_74279",
+    "split": "train",
+    "book": "Ratchakitcha Ratchakan Thi Ha (1).pdf",
+    "crop_sha": "796b0c7ec3bd93648a86a29f7b9a8056f0ccfd50d45a78c7c103b24c2e4ca10d"
+  },
+  {
+    "id": "ws4_75670",
+    "split": "train",
+    "book": "Ratchakitcha Ratchakan Thi Ha (1).pdf",
+    "crop_sha": "c1f97151430fea960fc90c08d71fd7d954ccadb934773cb5dbb2a22fbebc4c42"
+  },
+  {
+    "id": "ws4_38816",
+    "split": "train",
+    "book": "ประชุมพงศาวดาร (ภาค ๖) - ๒๔๖๐.pdf",
+    "crop_sha": "6a24fdb4a2b0b3da8c39511610b498bcb2f6098e22ca1140442b5ec92eada99e"
+  },
+  {
+    "id": "ws4_38823",
+    "split": "train",
+    "book": "ประชุมพงศาวดาร (ภาค ๖) - ๒๔๖๐.pdf",
+    "crop_sha": "7470a3f38c09356ebc2c1de0360eb1d87a3a9942269e4ebcac99271b0d3e86dc"
+  },
+  {
+    "id": "ws4_38832",
+    "split": "train",
+    "book": "ประชุมพงศาวดาร (ภาค ๖) - ๒๔๖๐.pdf",
+    "crop_sha": "8d771bb76fa25d156d5250c5c2658f2258fbdaadee19b9ef528beaf5f423cf03"
+  },
+  {
+    "id": "ws4_38936",
+    "split": "train",
+    "book": "ประชุมพงศาวดาร (ภาค ๖) - ๒๔๖๐.pdf",
+    "crop_sha": "82ad9eb814eb6d9c1008239c514651638f1297b36d06be9b3988c37aaa4bf5b3"
+  },
+  {
+    "id": "ws4_42219",
+    "split": "train",
+    "book": "Prakat 2494-12-06.djvu",
+    "crop_sha": "a77f4ec4069880842bff8371f5125262f1f5fbf5ea2d17ac0d4256fc83024b5f"
+  },
+  {
+    "id": "ws4_42221",
+    "split": "train",
+    "book": "Prakat 2494-12-06.djvu",
+    "crop_sha": "b27251beccb556afc4a8bb396dfc019642a0c812cb8efbad2873e6500c4cbcb8"
+  },
+  {
+    "id": "ws4_42222",
+    "split": "train",
+    "book": "Prakat 2494-12-06.djvu",
+    "crop_sha": "a55461191596454fef9af7907935f27d6f1c2ed50038559fb18676d0afa80af5"
+  },
+  {
+    "id": "ws4_43675",
+    "split": "train",
+    "book": "Prakat 2494-12-06.djvu",
+    "crop_sha": "635cf2516dd240d36d54aef5a0698b5c083c339470811ff0dcdd4508eb5cb0d1"
+  },
+  {
+    "id": "ws4_65055",
+    "split": "train",
+    "book": "Ratchakitcha Ratchakan Thi Si 2433.djvu",
+    "crop_sha": "12cfca466f5ef7e10c6ba8170d46ce29ac055f0e80b8f081fdacbfc6576f61c5"
+  },
+  {
+    "id": "ws4_65049",
+    "split": "train",
+    "book": "Ratchakitcha Ratchakan Thi Si 2433.djvu",
+    "crop_sha": "212a0684ce140018a65e4e861fe95f3aa89d2800c31e5d44e80df754fe115b21"
+  },
+  {
+    "id": "ws4_65050",
+    "split": "train",
+    "book": "Ratchakitcha Ratchakan Thi Si 2433.djvu",
+    "crop_sha": "8fe9eebbf6bcbe7e908b48eef8a97dcdc170d2d839ff750cf1c569d72de30a42"
+  },
+  {
+    "id": "ws4_84188",
+    "split": "train",
+    "book": "Prakat 2474-02-16.djvu",
+    "crop_sha": "24c5623282f4c5a964ec9ffd892bdc13342c626917346ca41d15725af481a2aa"
+  },
+  {
+    "id": "ws4_84189",
+    "split": "train",
+    "book": "Prakat 2474-02-16.djvu",
+    "crop_sha": "dfe4d624d90ec400500f8bf39ce37abfb9337f63176fb378f7c33a667819331e"
+  },
+  {
+    "id": "ws4_84190",
+    "split": "train",
+    "book": "Prakat 2474-02-16.djvu",
+    "crop_sha": "278569bb30585833c949f6962f233ded1b6808299d749bf5cfd9f24280c0ef38"
+  },
+  {
+    "id": "ws4_53323",
+    "split": "train",
+    "book": "พรก เก่าครั้งกรุงศรีอยุธยา - ๒๔๗๖.pdf",
+    "crop_sha": "81f53ea22a39f3a1d591b3fbd19f1feaa7e15bb9a11773e6b8deccf67f8d36ca"
+  },
+  {
+    "id": "ws4_53324",
+    "split": "train",
+    "book": "พรก เก่าครั้งกรุงศรีอยุธยา - ๒๔๗๖.pdf",
+    "crop_sha": "e827644d847f860573d301c6dd767b451313f5fe80a0405d2b60d5102d8fbdd9"
+  },
+  {
+    "id": "ws4_37846",
+    "split": "train",
+    "book": "Prachum Phongsawadan (08) 2460.djvu",
+    "crop_sha": "20f49b0f3333b7baeb4c11d44357ee90b3dc9f27ddeb38c8f9601e3e2793cefd"
+  },
+  {
+    "id": "ws4_37983",
+    "split": "train",
+    "book": "Prachum Phongsawadan (08) 2460.djvu",
+    "crop_sha": "5b66bddcbc0e4df0fbada9fc0227c98cfe3bcd95e269639f186c346ed3a21f9e"
+  },
+  {
+    "id": "ws4_37990",
+    "split": "train",
+    "book": "Prachum Phongsawadan (08) 2460.djvu",
+    "crop_sha": "9910f2fbeea49214d723d8d5c8cf72280b5261264d64c45314939dd1f45b446e"
+  },
+  {
+    "id": "ws4_37994",
+    "split": "train",
+    "book": "Prachum Phongsawadan (08) 2460.djvu",
+    "crop_sha": "46acb300d597588344c4ec167d4cd469bac5f8b6a7ae8fe1f1091c65b28c1ef8"
+  },
+  {
+    "id": "ws4_37582",
+    "split": "train",
+    "book": "พระราชกำหนดการบริหารราชการในสถานการณ์ฉุกเฉิน พ.ศ. ๒๕๔๘ - ประกาศอนุมัติ (๓๐-๐๘-๒๕๔๘).pdf",
+    "crop_sha": "d66f38cb180c920ad7dfbb6c25a05d2e6d83176049ddede41306ee4d66f2f23a"
+  },
+  {
+    "id": "ws4_64900",
+    "split": "train",
+    "book": "Kot 2450-12-10.djvu",
+    "crop_sha": "1f6e29960e253635f9fa6493ff8c18cd55f29eaebeec4e8d7299f36ab4a1b045"
+  },
+  {
+    "id": "ws4_64904",
+    "split": "train",
+    "book": "Kot 2450-12-10.djvu",
+    "crop_sha": "719d72b53a0aafa59e0eeef61bf671afabf03845bbdff78d271b817991e56a05"
+  },
+  {
+    "id": "ws4_43221",
+    "split": "train",
+    "book": "ประกาศสมเด็จฯเจ้าฟ้าภูมิพลอดุลยเดช ทรงสืบราชสันตติวงศ์ (๒๕๘๙-๐๖-๐๙).pdf",
+    "crop_sha": "18d7d1c8a4df19b2e4cd65e399266f87262d2d7693054f6749e3984325d333e5"
+  },
+  {
+    "id": "ws4_43222",
+    "split": "train",
+    "book": "ประกาศสมเด็จฯเจ้าฟ้าภูมิพลอดุลยเดช ทรงสืบราชสันตติวงศ์ (๒๕๘๙-๐๖-๐๙).pdf",
+    "crop_sha": "4572ffe3f1df4d6b203f9c07d440dcce6dc075d72aad9551089f06fac1fed472"
+  },
+  {
+    "id": "ws4_49302",
+    "split": "train",
+    "book": "ประชุมพงศาวดาร (ภาค ๑๒) - ๒๔๖๒.pdf",
+    "crop_sha": "d4510fb2814f5d0fd9169dc14186b6da29cb38c5c8bbf3cbcd45bdaac97514a1"
+  },
+  {
+    "id": "ws4_36199",
+    "split": "train",
+    "book": "2554-4726 (Public Prosecutor v. Tangnopphakun).pdf",
+    "crop_sha": "5c780091ba7bfb32b8abc71ef9e173069f8acb852b7aad22dd1d3c696c22408b"
+  },
+  {
+    "id": "ws4_70574",
+    "split": "train",
+    "book": "Wa Duai Phua Mia 2442.djvu",
+    "crop_sha": "ed024bb25ea6af5c4fe33a9631e729617b6495b8698b366c48ebc8f8e56e665f"
+  },
+  {
+    "id": "ws4_70576",
+    "split": "train",
+    "book": "Wa Duai Phua Mia 2442.djvu",
+    "crop_sha": "1cbbb8e911261be2497cb969ab6c9f2699d1e8708153684139aa3a76474fdb89"
+  },
+  {
+    "id": "ws4_70577",
+    "split": "train",
+    "book": "Wa Duai Phua Mia 2442.djvu",
+    "crop_sha": "976ce81e37a992da133ed595c8f647ee52a0a5ec0904e877cd80068f966267bd"
+  },
+  {
+    "id": "ws4_39137",
+    "split": "train",
+    "book": "ประกาศตั้งและปลดนายกราชบัณฑิตยสภา (๒๔๗๕-๐๗-๒๘).pdf",
+    "crop_sha": "cd5be366e8996392c26258d85f0e023c9fa846702e13a33b6b528b28dac64bb4"
+  },
+  {
+    "id": "ws4_78765",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2438-01-05.djvu",
+    "crop_sha": "6cc97daf73f502dc8b71435018f1e907b768427c0f8e303a76db2818365eb668"
+  },
+  {
+    "id": "ws4_78766",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2438-01-05.djvu",
+    "crop_sha": "4b05f29807a90c1b038db839048ad9bca9109bd34b26c4f7d0c32dec8c3b123f"
+  },
+  {
+    "id": "ws4_70542",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2476-11-05.djvu",
+    "crop_sha": "2fe35e3d541907046475b6c941aa528b507c5a3198256aa4ebbb9fb923cc47f1"
+  },
+  {
+    "id": "ws4_70543",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2476-11-05.djvu",
+    "crop_sha": "36b1c4490740f900516c1b770cca1862a0ff42945fe1c8aed2a614b84ba6cc8d"
+  },
+  {
+    "id": "ws4_70544",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2476-11-05.djvu",
+    "crop_sha": "a1abcc6e66fcdd1f57b63e35835bb2256202db18426f7fe44fe40c9188eb45a9"
+  },
+  {
+    "id": "ws4_70528",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2476-11-05.djvu",
+    "crop_sha": "6e6bfe02f82fddfcc106dd26e7ce9727dd41c15ee605e03c4e6607966a6a5781"
+  },
+  {
+    "id": "ws4_54253",
+    "split": "train",
+    "book": "Prakat 2474-11-18.djvu",
+    "crop_sha": "42458f8d8750c8733cc21b1cc33f93dffbf8eeba7211b7e74639e35fcd4dde1e"
+  },
+  {
+    "id": "ws4_86535",
+    "split": "train",
+    "book": "Prakat 2474-11-18.djvu",
+    "crop_sha": "f7366f91568e00837c917f0ed1793d36a951c76005543d18daacbacc17617110"
+  },
+  {
+    "id": "ws4_71355",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2534-05-02.djvu",
+    "crop_sha": "8be86ca40f6edfe50e54555a3a970f16c3b39a4cdaec07b4f473429d134faac3"
+  },
+  {
+    "id": "ws4_71356",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2534-05-02.djvu",
+    "crop_sha": "668683c68777c147c84449e3186a2a5abae3a3ad19c7576cb1bc1836b2b3a40c"
+  },
+  {
+    "id": "ws4_71357",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2534-05-02.djvu",
+    "crop_sha": "bf1afdbd9aea3b02f6b19318f6701125ea42142997a480295823acbaf96c7d2c"
+  },
+  {
+    "id": "ws4_71358",
+    "split": "train",
+    "book": "Phra Ratcha Banyat 2534-05-02.djvu",
+    "crop_sha": "543ea1f0c4015e83907eacfea45b7d92a94cb85cb75c6cc69db525acb8d68069"
+  },
+  {
+    "id": "ws4_35841",
+    "split": "dev",
+    "book": "Phra Ratcha Kamnot 2475-06-26.djvu",
+    "crop_sha": "e0ff6210a31bbbc925be2c1563487b56b233237215d5a6b4ffed72c950d6a388"
+  },
+  {
+    "id": "ws4_35842",
+    "split": "dev",
+    "book": "Phra Ratcha Kamnot 2475-06-26.djvu",
+    "crop_sha": "a8fe00410924434788bc5891d2eceb1562c09c46c5d9811f1900f9d15b991657"
+  },
+  {
+    "id": "ws4_35843",
+    "split": "dev",
+    "book": "Phra Ratcha Kamnot 2475-06-26.djvu",
+    "crop_sha": "309ade8416039d6cb4488b51d514d319d856df9c2525e0fc638ac5f62e517c20"
+  },
+  {
+    "id": "ws4_40500",
+    "split": "dev",
+    "book": "Kham Thalaeng Kan 2485-01-25.djvu",
+    "crop_sha": "57d58c4e2d870fc83471d892872f2f1fd3632e5f9340473f391ea0f3285ff508"
+  },
+  {
+    "id": "ws4_40493",
+    "split": "dev",
+    "book": "Kham Thalaeng Kan 2485-01-25.djvu",
+    "crop_sha": "07a9e45e6d045f87b5f331b34bfce3b3ab5df81327f855eca0f06dc5d23d560e"
+  },
+  {
+    "id": "ws4_40494",
+    "split": "dev",
+    "book": "Kham Thalaeng Kan 2485-01-25.djvu",
+    "crop_sha": "872a8f123d3e551e7818f8d989080408e77d4cc1570524f39f227a1565aece81"
+  },
+  {
+    "id": "ws4_40495",
+    "split": "dev",
+    "book": "Kham Thalaeng Kan 2485-01-25.djvu",
+    "crop_sha": "fdee7ef9b1ceb7d238466f0c06ec0543171522325bd79ff25e15fc3a05115fc8"
+  },
+  {
+    "id": "ws4_58015",
+    "split": "dev",
+    "book": "ประชุมพงศาวดาร (ภาค ๗๐) - ๒๔๘๔.pdf",
+    "crop_sha": "3bd59da20f566db134b9b962e6602aeba3814f570b3aa227f27b7dcb4c28eb27"
+  },
+  {
+    "id": "ws4_58007",
+    "split": "dev",
+    "book": "ประชุมพงศาวดาร (ภาค ๗๐) - ๒๔๘๔.pdf",
+    "crop_sha": "8415a172d66be298b59e12a3db971958c4021e810de8595fb9a2a1fbdabdddef"
+  },
+  {
+    "id": "ws4_58011",
+    "split": "dev",
+    "book": "ประชุมพงศาวดาร (ภาค ๗๐) - ๒๔๘๔.pdf",
+    "crop_sha": "f1dbd0aeaaf7ed595433c9aeff243469262f439d480dafe5d1900d7e332cb215"
+  },
+  {
+    "id": "ws4_50371",
+    "split": "dev",
+    "book": "ประชุมพงศาวดาร (ภาค ๗๐) - ๒๔๘๔.pdf",
+    "crop_sha": "b2bdad509506c070890bf9d5e5baeca1d8cd40acad9c2e5dfd2038f223b72813"
+  },
+  {
+    "id": "ws4_46677",
+    "split": "dev",
+    "book": "Phra Ratcha Banyat 2435-06-03.djvu",
+    "crop_sha": "3e0a119722ea741c6ebedfd9e432fb68ef18b4541b74ba29e4718e9d9954f0e6"
+  },
+  {
+    "id": "ws4_46678",
+    "split": "dev",
+    "book": "Phra Ratcha Banyat 2435-06-03.djvu",
+    "crop_sha": "c8a66066a7f289260b70ee45cb8ff70f0f7305e9a138b8852e2a722d706ffae1"
+  },
+  {
+    "id": "ws4_62572",
+    "split": "dev",
+    "book": "ประกาศตั้ง นรม (๒๔๗๗-๐๙-๒๒).pdf",
+    "crop_sha": "d1e35a5ef04ff2a1a3b684877740d48ca4e1d9e7319061b0f444b3342a190f75"
+  },
+  {
+    "id": "ws4_62573",
+    "split": "dev",
+    "book": "ประกาศตั้ง นรม (๒๔๗๗-๐๙-๒๒).pdf",
+    "crop_sha": "ec9be4385abefbe566db27ea07afb265d7a0ea1ea9c27cf1c92bc1bb4be95957"
+  },
+  {
+    "id": "ws4_62599",
+    "split": "dev",
+    "book": "ประกาศตั้ง นรม (๒๕๔๔-๐๒-๐๙).pdf",
+    "crop_sha": "9cb14e3cedf4cd7b7ea9ce758d9d597d65985ad5c94a0a692d3b39613d537b40"
+  },
+  {
+    "id": "ws4_62600",
+    "split": "dev",
+    "book": "ประกาศตั้ง นรม (๒๕๔๔-๐๒-๐๙).pdf",
+    "crop_sha": "3fb055046dcd4b071d80c37b75d5ac475b8773254c724969478565c7e6c217e2"
+  },
+  {
+    "id": "ws4_47104",
+    "split": "dev",
+    "book": "ลักษณะการปกครองฯ - ดำรง - ๒๔๙๘.pdf",
+    "crop_sha": "6362e9f65fa374b8afa022b59e41b067f6faa855ae20eb2eb9df074de326ef94"
+  },
+  {
+    "id": "ws4_47105",
+    "split": "dev",
+    "book": "ลักษณะการปกครองฯ - ดำรง - ๒๔๙๘.pdf",
+    "crop_sha": "73611a46f58a02c8cabda4acaa4dfbd81a39907538d9e25e981b11740ac49a45"
+  },
+  {
+    "id": "ws4_46943",
+    "split": "dev",
+    "book": "ลักษณะการปกครองฯ - ดำรง - ๒๔๙๘.pdf",
+    "crop_sha": "f3728e35a1546eee3bbea202b9825dd644ea7072544720b7e5c497640a877031"
+  },
+  {
+    "id": "ws4_39779",
+    "split": "dev",
+    "book": "ประกาศมหาวิทยาลัยนวมินทราธิราช เรื่อง แนวปฏิบัติการแต่งกายฯ (๒๕๖๓).pdf",
+    "crop_sha": "798c66be594aa7b2546b656fabed94fc57e33a362b822395917b19cc63adaee1"
+  },
+  {
+    "id": "ws4_46720",
+    "split": "dev",
+    "book": "Prakat 2469-05-28.djvu",
+    "crop_sha": "5404505442f458ec1b968877a3edea06b052dccb18f81d0de40d320f17e78812"
+  },
+  {
+    "id": "ws4_35739",
+    "split": "dev",
+    "book": "Kot Monthian Ban 2461-06-10.djvu",
+    "crop_sha": "b071606de80b077026d338fd527aee8d1e89c86121d10f8bb9e5ac46531c7117"
+  },
+  {
+    "id": "ws4_35740",
+    "split": "dev",
+    "book": "Kot Monthian Ban 2461-06-10.djvu",
+    "crop_sha": "60c3f0c37074807b4aa5be5393fe27ce4c51793750b4bd6b69e4a990d80c8bf7"
+  },
+  {
+    "id": "ws4_47677",
+    "split": "dev",
+    "book": "พรบ ให้ใช้ ปวิอ ๒๔๗๗ (แก้คำผิด).pdf",
+    "crop_sha": "ae9450a3679d243d6f71e26b53bbb5ef5c63957cfd3021bb1fe26f60257b0f41"
+  },
+  {
+    "id": "ws4_48951",
+    "split": "dev",
+    "book": "Phra Ratcha Banyat 2505-12-25 (2).djvu",
+    "crop_sha": "9f5ba2806bab09d8f4e04784ee8c6707c09af1c5af7863632c8439a775af98e6"
+  },
+  {
+    "id": "ws4_48953",
+    "split": "dev",
+    "book": "Phra Ratcha Banyat 2505-12-25 (2).djvu",
+    "crop_sha": "502785078cf8a57a5df300af863ac01d70842a4dcbd4da9c4bb7e078dfd7eef1"
+  },
+  {
+    "id": "ws4_48958",
+    "split": "dev",
+    "book": "Phra Ratcha Banyat 2505-12-25 (2).djvu",
+    "crop_sha": "fae35ae6919fe301c69d449fc23475a37d94024308eec340c3afa4087d069c89"
+  },
+  {
+    "id": "ws4_48961",
+    "split": "dev",
+    "book": "Phra Ratcha Banyat 2505-12-25 (2).djvu",
+    "crop_sha": "69691ff875d8ed8b221b81d4702f4916eeb5b14205aa6266497617f2b19fdfba"
+  },
+  {
+    "id": "ws4_75693",
+    "split": "dev",
+    "book": "Prawatti Sat Kot Mai Thai (1) 2491.djvu",
+    "crop_sha": "1dc3500bc7ed251a672501b1ff31fbbc41c1768877c5e101580262f6c4df4f38"
+  },
+  {
+    "id": "ws4_90734",
+    "split": "dev",
+    "book": "Prawatti Sat Kot Mai Thai (1) 2491.djvu",
+    "crop_sha": "270fdd51cf32190ca0a25dcd8f440843880612136d0ab10f655d406ba3adfc32"
+  },
+  {
+    "id": "ws4_66789",
+    "split": "dev",
+    "book": "Prawatti Sat Kot Mai Thai (1) 2491.djvu",
+    "crop_sha": "df810e44aad683630a0176caa810d94c07cf1ca4c7e55a536a3f7e82b227069d"
+  },
+  {
+    "id": "ws4_54477",
+    "split": "dev",
+    "book": "คำพิพากษา ๒๕๖๔-๒๒๑๑.pdf",
+    "crop_sha": "de1a33b7b6052c25c3cc3302cbdc2128d6fda31b9901420bff664019e1f53bd2"
+  },
+  {
+    "id": "ws4_54479",
+    "split": "dev",
+    "book": "คำพิพากษา ๒๕๖๔-๒๒๑๑.pdf",
+    "crop_sha": "7bbe70b1e149d151e1b6a9b2a5f551b5278df0710fdb44c9aba81100adf81b63"
+  },
+  {
+    "id": "ws4_54480",
+    "split": "dev",
+    "book": "คำพิพากษา ๒๕๖๔-๒๒๑๑.pdf",
+    "crop_sha": "a2680f8698a1ac81307652335600805242ac565b941ea5f4dc5307dca9f4b9ad"
+  },
+  {
+    "id": "ws4_68321",
+    "split": "dev",
+    "book": "Prakat 2438-01-04.djvu",
+    "crop_sha": "bb1a108c68e85bfd4fe64149f6afdf5fe22ce27394f12722eb3054cb5fdc0d2a"
+  },
+  {
+    "id": "ws4_68322",
+    "split": "dev",
+    "book": "Prakat 2438-01-04.djvu",
+    "crop_sha": "149489fbe4294966bb68a90c56c5d97d641ac252028bdd84696a606f27a7d25d"
+  },
+  {
+    "id": "ws4_49291",
+    "split": "dev",
+    "book": "คำพิพากษา ๒๕๐๐-๑๘๕๘.pdf",
+    "crop_sha": "a22521f79a96896888951dc4903fa0792d5e302c04c7c2e16610cf1fb203a26d"
+  },
+  {
+    "id": "ws4_49294",
+    "split": "dev",
+    "book": "คำพิพากษา ๒๕๐๐-๑๘๕๘.pdf",
+    "crop_sha": "ade9c8fb58b3c0f79f602d270f23121378e3a9101043e3ae5b5cd2e6833135e4"
+  },
+  {
+    "id": "ws4_41350",
+    "split": "dev",
+    "book": "Prakat 2444-05-01.djvu",
+    "crop_sha": "98756dfa95813ede7d2cd78a7deffd0f512f0fd129a31b1aca473a12ae43bd54"
+  },
+  {
+    "id": "ws4_41351",
+    "split": "dev",
+    "book": "Prakat 2444-05-01.djvu",
+    "crop_sha": "918ed27d005fbde83749909abd058d78ed5ace53b0453ff6a9ee91acad28a4f0"
+  },
+  {
+    "id": "ws4_44053",
+    "split": "dev",
+    "book": "ประกาศเฉลิมพระนามสมเด็จพระเจ้าอยู่หัว (๒๔๗๗-๐๓-๒๕).pdf",
+    "crop_sha": "01e9007ccdae88c72bd1a30cea2986c1a1b7486340d64ce694d02b18feeaaf46"
+  },
+  {
+    "id": "ws4_44054",
+    "split": "dev",
+    "book": "ประกาศเฉลิมพระนามสมเด็จพระเจ้าอยู่หัว (๒๔๗๗-๐๓-๒๕).pdf",
+    "crop_sha": "39f7ac00b3731b0f2f479daf9f92d51107d880a95c9221b589a2737ce94e05ba"
+  },
+  {
+    "id": "ws4_47585",
+    "split": "dev",
+    "book": "Rattha Thammanun 2491-08-20.djvu",
+    "crop_sha": "f15bd3e616a3db3149c8b411f932641b3dad05984af6c186ed97d444b11e0038"
+  },
+  {
+    "id": "ws4_47586",
+    "split": "dev",
+    "book": "Rattha Thammanun 2491-08-20.djvu",
+    "crop_sha": "f2b587d936e2249a35b43c625a1c3de86a01d3df873809ebfaaf8df19821f775"
+  },
+  {
+    "id": "ws4_43671",
+    "split": "dev",
+    "book": "Rattha Thammanun 2491-08-20.djvu",
+    "crop_sha": "f09bfbc6d050b3fbb5e21dfb5d768793332eeaef464d78f74269dc43ec5fca74"
+  },
+  {
+    "id": "ws4_41779",
+    "split": "dev",
+    "book": "Phra Ratcha Kritsadika 2476-01-11.djvu",
+    "crop_sha": "dd561adb6470d614dde295e28233d9303e6357408d5c84a0160edbe1eb0b5c90"
+  },
+  {
+    "id": "ws4_41780",
+    "split": "dev",
+    "book": "Phra Ratcha Kritsadika 2476-01-11.djvu",
+    "crop_sha": "6f05803f0d65fceb4161ce6816ee5b550a230500c3fd246cd4064d17a9ca9513"
+  },
+  {
+    "id": "ws4_70943",
+    "split": "dev",
+    "book": "Kot 2481-03-11.djvu",
+    "crop_sha": "e35b387387786c8f1f2d8a4e0f0569a17b35585d88b85cc0c85a0b12e5c6224d"
+  },
+  {
+    "id": "ws4_70944",
+    "split": "dev",
+    "book": "Kot 2481-03-11.djvu",
+    "crop_sha": "2c57ced5db6d74e4089bfd277bddcccb39eca304ca1fcab14d371ac586281b98"
+  },
+  {
+    "id": "ws4_39052",
+    "split": "dev",
+    "book": "Khamsang 2478-04-29.djvu",
+    "crop_sha": "580c7cb78d2ecf6d45b3b71c4335e8e4f399d6d0bc736a43eb83ee352c391149"
+  },
+  {
+    "id": "ws4_39053",
+    "split": "dev",
+    "book": "Khamsang 2478-04-29.djvu",
+    "crop_sha": "7f2a32eec42484af869a34938676d393e5dce39b1d2e73c49b6f98964f81182e"
+  },
+  {
+    "id": "ws4_39054",
+    "split": "dev",
+    "book": "Khamsang 2478-04-29.djvu",
+    "crop_sha": "fa2dab522163574a42b64285b3abdd9b30b6222b73dde79ce280f2095bb06b34"
+  },
+  {
+    "id": "ws4_39055",
+    "split": "dev",
+    "book": "Khamsang 2478-04-29.djvu",
+    "crop_sha": "5b9b4712b35bd8c5cefe6b8cc1133799608fad0473d1fa918affe2f3af35ea27"
+  },
+  {
+    "id": "ws4_39787",
+    "split": "dev",
+    "book": "พระราชบัญญัติภาษีชายโสด ๒๔๘๗.pdf",
+    "crop_sha": "54d421e14788aabbd46f44f0d6c7ac76feb068c2c232271eb3e5b8d8b2321beb"
+  },
+  {
+    "id": "ws4_39788",
+    "split": "dev",
+    "book": "พระราชบัญญัติภาษีชายโสด ๒๔๘๗.pdf",
+    "crop_sha": "e354b3933464220a3d8437bba59b202a154b2f92cc890ffd395643fbb7ce5f3a"
+  },
+  {
+    "id": "ws4_39789",
+    "split": "dev",
+    "book": "พระราชบัญญัติภาษีชายโสด ๒๔๘๗.pdf",
+    "crop_sha": "a0778fa8e21116cd6942f86882aac54b231e8c1a8f739259ee320ad7344ecb3c"
+  },
+  {
+    "id": "ws4_39790",
+    "split": "dev",
+    "book": "พระราชบัญญัติภาษีชายโสด ๒๔๘๗.pdf",
+    "crop_sha": "5dc0cd4809303d4fc84f725fa5a8b9981da8bc2f32857a3437fec074916da5f2"
+  },
+  {
+    "id": "ws4_54333",
+    "split": "dev",
+    "book": "ปก ยุบ กระบินทร์บุรี (๒๔๖๘-๐๓-๓๑).pdf",
+    "crop_sha": "83be7a2fe22c3b1b686594d8f01de6b9ec37dc48459875386371d3e002f0f66f"
+  },
+  {
+    "id": "ws4_54334",
+    "split": "dev",
+    "book": "ปก ยุบ กระบินทร์บุรี (๒๔๖๘-๐๓-๓๑).pdf",
+    "crop_sha": "92288309eb70af0ee1e56eeb62150cc3648a9d563f2b601cb683d5baadef3507"
+  },
+  {
+    "id": "ws4_62526",
+    "split": "dev",
+    "book": "ประกาศตั้ง นรม (๒๕๕๗-๐๘-๒๔).pdf",
+    "crop_sha": "a845c5d445111e943f9d3997de5b7774ccab215fc51aa999b1440604e4b5202e"
+  },
+  {
+    "id": "ws4_43883",
+    "split": "dev",
+    "book": "หนังสือ สผ ๐๐๑๔-ร ๙ (๒๕๖๓-๐๙-๑๘).pdf",
+    "crop_sha": "f206c81907953b30a62934ed6c9f97c5b5709350b112c0c41063405989e2d6e0"
+  },
+  {
+    "id": "ws4_43884",
+    "split": "dev",
+    "book": "หนังสือ สผ ๐๐๑๔-ร ๙ (๒๕๖๓-๐๙-๑๘).pdf",
+    "crop_sha": "84ea069d7e796818cd9397d665ee9cadcd51f884d753f1fb916c41b26de3b5e6"
+  },
+  {
+    "id": "ws4_43956",
+    "split": "dev",
+    "book": "หนังสือ สผ ๐๐๑๔-ร ๙ (๒๕๖๓-๐๙-๑๘).pdf",
+    "crop_sha": "06234a96b1be5399b39dda950785d9f22f84763d86d532dde21bdbe71adf7b52"
+  }
+]

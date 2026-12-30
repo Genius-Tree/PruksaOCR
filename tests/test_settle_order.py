@@ -130,6 +130,68 @@ def test_margin_text_whose_paragraphs_are_not_clear_stays(blocks):
     assert settled(*blocks) == [b[0] for b in blocks]
 
 
+# ---------------------------------------------------------------- two-tier paired header/address blocks
+def paired_header_blocks():
+    return [
+        ("L1", "text", [(40, 200, 340, 240)]),
+        ("R1", "text", [(620, 200, 920, 240)]),
+        ("Date", "text", [(1000, 190, 1200, 230)]),
+        ("L2", "text", [(40, 290, 420, 340)]),
+        ("R2", "text", [(620, 290, 1020, 330)]),
+    ]
+
+
+def test_paired_header_columns_are_finished_before_right_column():
+    seq, lines = page(*paired_header_blocks())
+    assert settle_order(seq, lambda i: lines[i]) > 0
+    assert names(seq) == ["Date", "L1", "L2", "R1", "R2"]
+    assert settle_order(seq, lambda i: lines[i]) == 0
+
+
+def test_paired_header_columns_without_r2_or_with_numeric_block_stay():
+    seq, lines = page(*paired_header_blocks()[:-1])
+    assert settle_order(seq, lambda i: lines[i]) == 0
+    assert names(seq) == ["L1", "R1", "Date", "L2"]
+
+    seq2, lines2 = page(*paired_header_blocks())
+    assert settle_order(seq2, lambda i: lines2[i], figure_block=lambda b: b["name"] == "R1") == 0
+    assert names(seq2) == ["L1", "R1", "Date", "L2", "R2"]
+
+
+def test_paired_heading_value_rows_stay_in_reading_order():
+    kv_rows = [
+        ("K1", "paragraph_title", [(190, 140, 330, 180)]),
+        ("V1", "text", [(410, 140, 1050, 260)]),
+        ("K2", "paragraph_title", [(190, 280, 345, 315)]),
+        ("V2", "text", [(410, 280, 820, 395)]),
+    ]
+    seq, lines = page(*kv_rows)
+    assert settle_order(seq, lambda i: lines[i]) == 0
+    assert names(seq) == ["K1", "V1", "K2", "V2"]
+
+
+def test_split_masthead_rejoins_left_header_and_vision_footnote_before_far_right_box():
+    masthead = [
+        ("L1", "header", [(185, 232, 1332, 367)]),
+        ("R1", "header", [(2084, 230, 2784, 395)]),
+        ("L2", "vision_footnote", [(170, 374, 2246, 476)]),
+    ]
+    seq, lines = page(*masthead)
+    assert settle_order(seq, lambda i: lines[i]) > 0
+    assert names(seq) == ["L1", "L2", "R1"]
+    assert settle_order(seq, lambda i: lines[i]) == 0
+
+    # A full-width footer below R1 must NOT be pulled ahead of R1
+    non_masthead = [
+        ("L1", "header", [(185, 232, 1332, 367)]),
+        ("R1", "header", [(2084, 230, 2784, 395)]),
+        ("Below", "vision_footnote", [(170, 420, 2600, 490)]),
+    ]
+    seq2, lines2 = page(*non_masthead)
+    assert settle_order(seq2, lambda i: lines2[i]) == 0
+    assert names(seq2) == ["L1", "R1", "Below"]
+
+
 # ---------------------------------------------------------------- in general
 def test_no_block_is_lost_and_a_second_pass_changes_nothing():
     for blocks in (two_columns(), margin_page(), two_columns(gap=60)):
