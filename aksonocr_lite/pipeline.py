@@ -778,7 +778,10 @@ class Converter:
             join_running_head(seq, lines)
             join_row_lists(seq, lines)
         if effective_order == "layout" and self.cfg.settle_order:
-            settle_order(seq, lambda i: _rb(lines[i]))
+            is_num_blk = lambda b: bool(b.get("_lines")) and all(
+                _FIGURE_RE.fullmatch((lines[i].get("text") or "").strip()) for i in b["_lines"]
+            )
+            settle_order(seq, lambda i: _rb(lines[i]), figure_block=is_num_blk)
         for k, b in enumerate(seq):
             idx = b["_lines"] if any(b is r for r in rest) else ordered(b)
             b["_lines"] = idx
@@ -1479,7 +1482,10 @@ def _overlap(a, b):
     return 0.0 if x1 <= x0 or y1 <= y0 else (x1 - x0) * (y1 - y0)
 
 
-_NO_ORPHAN_ABSORB_LABELS = frozenset({"header", "footer", "header_image", "footer_image", "number", "page_number"}) | FIGURE_LABELS
+_NO_ORPHAN_ABSORB_LABELS = (
+    frozenset({"header", "footer", "header_image", "footer_image", "number", "page_number", "figure_title"})
+    | FIGURE_LABELS
+)
 
 
 _DIGIT_RE = re.compile(r"[0-9๐-๙]")
@@ -1550,20 +1556,38 @@ def _rb(line: dict) -> list[float]:
 
 
 def _is_paired_key_value_cols(left: list[int], right: list[int], lines: list[dict]) -> bool:
-    """Return True when two side-by-side line columns look like a label/amount table or key-value list
-    (e.g. Thai budget line items + baht amounts, bank slips) that MUST be read row-by-row rather than
-    column-by-column."""
+    """Return True when two side-by-side line columns look like a label/amount table, colon key-value list,
+    or row-paired Thai person/committee list that MUST be read row-by-row rather than column-by-column."""
     if not left or not right:
         return True
-    r_short_num = 0
-    for i in right:
-        t = (lines[i].get("text") or "").strip()
-        if len(t) <= 12 or (len(t) <= 22 and _DIGIT_RE.search(t)):
-            r_short_num += 1
-    if r_short_num / len(right) >= 0.50:
+    l_texts = [(lines[i].get("text") or "").strip() for i in left]
+    r_texts = [(lines[i].get("text") or "").strip() for i in right]
+    if sum(t.endswith(":") for t in l_texts) >= 0.4 * len(l_texts):
+        return True
+    if sum(t.startswith(":") for t in r_texts) >= 0.4 * len(r_texts):
+        return True
+    if any(sum(bool(_NAME_RE.match(t)) for t in side) >= 0.5 * len(side) for side in (l_texts, r_texts)):
+        return True
+
+    def _short_or_num_ratio(texts: list[str]) -> float:
+        hits = 0
+        for t in texts:
+            if len(t) <= 12 or (len(t) <= 22 and _DIGIT_RE.search(t)):
+                hits += 1
+        return hits / len(texts)
+
+    r_ratio = _short_or_num_ratio(r_texts)
+    if r_ratio >= 0.50:
+        return True
+    l_ratio = _short_or_num_ratio(l_texts)
+    med_left = statistics.median(len(t) for t in l_texts)
+    med_right = statistics.median(len(t) for t in r_texts)
+    if min(len(left), len(right)) < 3 and min(med_left, med_right) < 25:
         return True
     smaller, larger = (left, right) if len(left) <= len(right) else (right, left)
-    if abs(len(left) - len(right)) <= 1:
+    if abs(len(left) - len(right)) <= 1 and (
+        min(l_ratio, r_ratio) >= 0.34 or min(med_left, med_right) <= 20
+    ):
         aligned = 0
         for i in smaller:
             yi0, yi1 = _rb(lines[i])[1], _rb(lines[i])[3]
@@ -1630,20 +1654,20 @@ def _sort_lines_rows_only(idxs: list[int], lines: list[dict]) -> list[int]:
 def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = False) -> list[int]:
     """DPI-adaptive reading order inside a block: cluster lines sharing a visual row (y-overlap >= 0.45
     of shorter height or vertical centre within 0.35 * median height), then sort rows top-to-bottom and
-    segments within each row left-to-right. When `split_columns=True` and a large non-table block (>=8 lines)
+    segments within each row left-to-right. When `split_columns=True` and a non-table block (>=6 lines)
     contains genuinely independent multi-column prose/diagrams separated by a clean vertical gutter (and NOT
-    a row-paired label/amount table), split columns left-to-right first."""
+    a row-paired label/amount table), split columns left-to-right first, partitioning horizontally around
+    wide spanning header/table bands when needed."""
     if len(idxs) <= 1:
         return list(idxs)
-    if split_columns and len(idxs) >= 8:
+    if split_columns and len(idxs) >= 6:
         hs = [max(1.0, _rb(lines[i])[3] - _rb(lines[i])[1]) for i in idxs]
         med_h = statistics.median(hs)
-        gap_thr = max(24.0, 1.5 * med_h)
+        gap_thr = max(12.0, 1.45 * med_h)
 
-        def _rec_cols(sub: list[int]) -> list[int]:
-            if len(sub) < 6:
-                return _sort_lines_rows_only(sub, lines)
-            # Check clean vertical whitespace gutters across the entire subset
+        def _try_x_split(sub: list[int]) -> list[list[int]] | None:
+            if len(sub) < 4:
+                return None
             by_x = sorted(sub, key=lambda i: (_rb(lines[i])[0], _rb(lines[i])[2]))
             cols: list[list[int]] = [[by_x[0]]]
             cur_x1 = _rb(lines[by_x[0]])[2]
@@ -1654,13 +1678,55 @@ def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = F
                 else:
                     cols[-1].append(i)
                     cur_x1 = max(cur_x1, _rb(lines[i])[2])
-            if len(cols) >= 2 and all(len(c) >= 3 for c in cols):
-                # Reject row-paired label/amount or key-value tables
+            if len(cols) >= 2 and all(len(c) >= 2 for c in cols) and sum(len(c) for c in cols) >= 6:
                 if not any(_is_paired_key_value_cols(cols[k], cols[k + 1], lines) for k in range(len(cols) - 1)):
-                    out: list[int] = []
-                    for c in cols:
-                        out.extend(_rec_cols(c))
-                    return out
+                    return cols
+            return None
+
+        def _rec_cols(sub: list[int]) -> list[int]:
+            cols = _try_x_split(sub)
+            if cols is not None:
+                out: list[int] = []
+                for c in cols:
+                    out.extend(_rec_cols(c))
+                return out
+            if len(sub) >= 6:
+                sx0 = min(_rb(lines[i])[0] for i in sub)
+                sx1 = max(_rb(lines[i])[2] for i in sub)
+                sw = max(1.0, sx1 - sx0)
+                by_y = sorted(sub, key=lambda i: (_rb(lines[i])[1], _rb(lines[i])[3]))
+                ybands: list[list[int]] = [[by_y[0]]]
+                cy1 = _rb(lines[by_y[0]])[3]
+                for i in by_y[1:]:
+                    if _rb(lines[i])[1] - cy1 >= -0.15 * med_h:
+                        ybands.append([i])
+                        cy1 = _rb(lines[i])[3]
+                    else:
+                        ybands[-1].append(i)
+                        cy1 = max(cy1, _rb(lines[i])[3])
+                if len(ybands) > 1:
+                    def _is_wide_band(band: list[int]) -> bool:
+                        if any((_rb(lines[i])[2] - _rb(lines[i])[0]) >= 0.58 * sw for i in band):
+                            return True
+                        bx0 = min(_rb(lines[i])[0] for i in band)
+                        bx1 = max(_rb(lines[i])[2] for i in band)
+                        return len(band) >= 4 and (bx1 - bx0) >= 0.75 * sw and _try_x_split(band) is None
+
+                    wflags = [_is_wide_band(band) for band in ybands]
+                    if any(wflags) and not all(wflags):
+                        merged: list[tuple[bool, list[int]]] = []
+                        for wf, band in zip(wflags, ybands):
+                            if merged and merged[-1][0] == wf:
+                                merged[-1][1].extend(band)
+                            else:
+                                merged.append((wf, list(band)))
+                        if len(merged) > 1 and any(
+                            not is_w and _try_x_split(grp) is not None for is_w, grp in merged
+                        ):
+                            out = []
+                            for is_w, grp in merged:
+                                out.extend(_sort_lines_rows_only(grp, lines) if is_w else _rec_cols(grp))
+                            return out
             return _sort_lines_rows_only(sub, lines)
 
         return _rec_cols(list(idxs))
@@ -1698,12 +1764,34 @@ def assign_lines(lines, idxs, regions, create_orphan_blocks: bool = False) -> li
             continue
         lh = max(12.0, lb[3] - lb[1])
         max_snap = max(36.0, 2.2 * lh)
-        if body_regions:
+        lw = max(1.0, lb[2] - lb[0])
+
+        def _jumped_over(r):
+            rb = r["bbox"]
+            for o in regions:
+                if o is r or o.get("label") in FIGURE_LABELS:
+                    continue
+                ob = o["bbox"]
+                ow = max(1.0, ob[2] - ob[0])
+                if min(lb[2], ob[2]) - max(lb[0], ob[0]) < 0.25 * min(lw, ow):
+                    continue
+                if lb[3] <= ob[1] + 0.35 * lh and ob[3] <= rb[1] + 0.35 * lh:
+                    return True
+                if rb[3] <= ob[1] + 0.35 * lh and ob[3] <= lb[1] + 0.35 * lh:
+                    return True
+            return False
+
+        eligible_regions = [
+            r for r in body_regions
+            if (r.get("label") not in HEADING_LABELS or lb[3] > r["bbox"][1] + 0.25 * lh)
+            and not _jumped_over(r)
+        ]
+        if eligible_regions:
             def _dist(r):
                 b = r["bbox"]
                 dx, dy = max(b[0] - c[0], 0.0, c[0] - b[2]), max(b[1] - c[1], 0.0, c[1] - b[3])
                 return (dx * dx + dy * dy) ** 0.5
-            best = min(body_regions, key=_dist)
+            best = min(eligible_regions, key=_dist)
             if _dist(best) <= max_snap:
                 best["_lines"].append(i)
                 continue
@@ -1713,20 +1801,29 @@ def assign_lines(lines, idxs, regions, create_orphan_blocks: bool = False) -> li
         return []
 
     # Group genuinely uncovered orphan lines by vertical proximity into clean synthetic `text` blocks
-    # so xy_cut_order places them naturally between headers, body blocks, and footers!
+    # so xy_cut_order places them naturally between headers, body blocks, and footers! Never bridge
+    # across an intervening populated region's vertical center.
+    populated = [r for r in regions if r.get("_lines") or r.get("html")]
     med_h = statistics.median(max(12.0, lines[i]["bbox"][3] - lines[i]["bbox"][1]) for i in orphans)
     y_gap_thr = max(40.0, 2.8 * med_h)
     orph_sorted = sorted(orphans, key=lambda i: (lines[i]["bbox"][1], lines[i]["bbox"][0]))
     groups: list[list[int]] = [[orph_sorted[0]]]
     cur_y1 = lines[orph_sorted[0]]["bbox"][3]
+    cur_last_yc = 0.5 * (lines[orph_sorted[0]]["bbox"][1] + lines[orph_sorted[0]]["bbox"][3])
     for i in orph_sorted[1:]:
         b = lines[i]["bbox"]
-        if b[1] - cur_y1 > y_gap_thr:
+        yc = 0.5 * (b[1] + b[3])
+        crossed = any(
+            cur_last_yc + 0.4 * med_h < 0.5 * (r["bbox"][1] + r["bbox"][3]) < yc - 0.4 * med_h
+            for r in populated
+        )
+        if b[1] - cur_y1 > y_gap_thr or crossed:
             groups.append([i])
             cur_y1 = b[3]
         else:
             groups[-1].append(i)
             cur_y1 = max(cur_y1, b[3])
+        cur_last_yc = yc
 
     new_blocks: list[dict] = []
     for g in groups:
@@ -1784,7 +1881,7 @@ def attach_row_amounts(regions: list[dict], lines: list[dict]) -> int:
     but sums, each level with a text line to its left, joins the block of that line. A figure with text of its own right
     above or below it belongs to that text, in a column of its own, and stays; a heading over the sums ("บาท") is no
     such text. Returns how many blocks moved."""
-    apart = _NO_ORPHAN_ABSORB_LABELS - {"header", "footer"}   # at the top of a page the model takes items and sums for its head
+    apart = frozenset({"header_image", "footer_image", "number", "page_number"}) | FIGURE_LABELS   # at the top of a page the model takes items and sums for its head
     text = [b for b in regions if b["label"] not in TABLE_LABELS | apart and b.get("_lines") and not b.get("_mute_text")]
     sums = [b for b in text if all(_AMOUNT_RE.fullmatch((lines[i].get("text") or "").strip()) for i in b["_lines"])]
     ids = {id(b) for b in sums}

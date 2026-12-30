@@ -4,6 +4,22 @@
 
 ## สถานะส่งต่องาน
 
+### ปรับลำดับคอลัมน์และกันดึงบรรทัดผิดข้ามบล็อก · 30 ธันวาคม 2026
+
+**สาขา `feat/layout-column-and-orphan-fixes`** (แตกจาก `e9d707a` ที่ปิดผลวิจัย `thai-pysr`) ปรับกฎเรขาคณิตล้วนโดยไม่ลบหรือเติมข้อความ (`0` line-char-multiset diffs ทั้ง 132 หน้า RC1):
+
+1. **`assign_lines` (`aksonocr_lite/pipeline.py`)**: เพิ่ม `figure_title` เข้า `_NO_ORPHAN_ABSORB_LABELS`, กัน `HEADING_LABELS` (`paragraph_title`, `doc_title`) ไม่ให้ดึงบรรทัดเหนือขอบบนของตัวเอง, กันการดึงบรรทัดข้ามบล็อกที่ไม่ใช่รูปภาพในคอลัมน์เดียวกัน (`>= 25%` ของความกว้างแคบกว่า), และกันการรวม orphan ข้ามศูนย์กลางแนวตั้งของบล็อกที่มีข้อความอยู่
+2. **`sort_block_lines` / `_is_paired_key_value_cols` (`aksonocr_lite/pipeline.py`)**: รองรับการแยกคอลัมน์แบบ DPI-adaptive รอบแถบกว้าง พร้อมกันไม่ให้แยกรายการคู่ `label:` / `: value`, รายชื่อบุคคลหรือกรรมาธิการไทย 2 คอลัมน์ (`_NAME_RE`), และคอลัมน์ label สั้น `< 3` บรรทัด (median `< 25` ตัวอักษร)
+3. **`finish_paired_columns` (`aksonocr_lite/order.py`)**: เรียงหัว/ที่อยู่ 2 คอลัมน์ที่แยก 2 ชั้น (`[L1, R1, *extras, L2, R2] -> [*extras, L1, L2, R1, R2]`) โดยบังคับให้ `L1` และ `R1` สิ้นสุดใกล้ระดับเดียวกัน (`abs(y1_r - y1_l) <= 1.2 * line_h`) และไม่เป็นคู่ `[HEADING, body, HEADING, body]`
+
+- **Unit tests**: `.venv/bin/python -m pytest -q` ผ่าน **1,416 ข้อ** (46.66 วินาที) รวม regression tests สำหรับ `figure_title`, heading/no-jump-over, colon key-value, Thai person lists และ paired heading-value rows
+- **ชุด RC1 (132 หน้า)**: `changed=11/132`, `char_multiset_diffs=0`
+  - `modern_v1` (n=100): `89.162% → 89.501%` (**`+0.339 pp`**, 95% CI `[+0.052, +0.727]`, **6 ดีขึ้น / 0 แย่ลง / 94 เท่าเดิม**)
+  - `table` (n=32): `87.171% → 87.171%` (`+0.000 pp`, 0/0/32)
+  - `all_132` (n=132): `88.679% → 88.936%` (**`+0.257 pp`**, 95% CI `[+0.037, +0.540]`, **6/0/126**)
+  - หน้าที่ดีขึ้น: `ty_66F7F33B` (+12.994 pp), `ty_80D11A41` (+9.147 pp), `ty_C584460B` (+6.227 pp), `ws3_43382` (+3.944 pp), `ty_A336836F` (+1.301 pp), `ty_557BFDF4` (+0.315 pp) · ไม่พบหน้าถดถอยในทุก 7 หมวด
+- **ชุดทางการ `OpenThaiOCR-Bench-v1` (415 หน้า, `ocrbench_score.py --ref base`)**: `missing=0`, `mean CER 0.099181 → 0.099172` (`delta_cer = -0.0000083`, 95% CI `[-0.0000466, +0.0000217]`, `acc 90.082% → 90.083%`); `royal_gazette` `0.046085`, `budget` `0.233543`, `old_books` `0.160426`, `ocr104` `0.013967` คงเดิม 0.0000 และ `thaiocrbench` ดีขึ้น `0.041881 → 0.041840` (`607413B9` +1.514 pp, `77009AF9` −0.706 pp, เปลี่ยนแปลงรวม 6/415 หน้า และปิดจุดถดถอยจากรอบก่อนครบ 5/5 หน้า: `gazette_p0002`, `p0010`, `p0088`, `84AE897C`, `048AEF1B`)
+
 ### วิจัยรุ่นถัดไป · 30 ธันวาคม 2026
 
 **[PySR สำหรับแยกพยัญชนะไทยที่รูปคล้ายกัน](#pysr)** ทดสอบแบบจับคู่ A/B/C/D บนเอกสารใหม่ 142 หน้าแล้ว (คัดซ้ำออก 1 จาก 143 หน้า, `unprobed == probed` ครบ 142/142) ผลคือ `pysr − baseline = 0.0000` (95% CI `[0.0000, 0.0000]`, ผ่านเกณฑ์ภาพ 10 จุด ผ่าน LM 4 จุด ถูก `ThaiNameGuard` บล็อกครบ 4 จุด) และ `linear − baseline = 0.0000` ส่วน `visual_prev − baseline = +0.0033 pp` (95% CI คร่อมศูนย์) จึง **ไม่เปิดใช้และคงค่าเริ่มต้นเดิม** ดู [รายงานเต็ม](thai-pysr.md) · [JSON](../eval/thai_pysr_results.json)
