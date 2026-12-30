@@ -257,6 +257,43 @@ def test_sort_block_lines_splits_low_dpi_parallel_columns_and_keeps_kv_paired():
     ]
     assert sort_block_lines(list(range(len(people))), people, split_columns=True) == [0, 1, 2, 3, 4, 5]
 
+    # 5. Centered straddling heading above two diagram columns reads title then left column then right column
+    centered = [
+        {"bbox": [1061, 100, 1612, 180], "text": "ทำความเข้าใจให้ตรงกัน"},
+        {"bbox": [480, 200, 990, 250], "text": "Risk = probability"},
+        {"bbox": [1220, 195, 2138, 245], "text": "A. สถานการณ์ที่อาจทำให้เกิด error ได้"},
+        {"bbox": [480, 260, 990, 310], "text": "for an incident"},
+        {"bbox": [1220, 255, 2138, 305], "text": "B. เกิด error แต่ไม่ถึงผู้ป่วย"},
+        {"bbox": [480, 320, 990, 370], "text": "Error without harm"},
+        {"bbox": [480, 380, 990, 430], "text": "Incident without harm"},
+        {"bbox": [480, 440, 990, 490], "text": "(Near Miss)"},
+        {"bbox": [1220, 315, 2138, 365], "text": "C. เกิด error ถึงผู้ป่วย"},
+    ]
+    assert sort_block_lines(list(range(len(centered))), centered, split_columns=True) == [0, 1, 3, 5, 6, 7, 2, 4, 8]
+
+    # 6. Right-hand receipt metadata column with self-contained Label : Value lines splits cleanly
+    receipt_hdr = [
+        {"bbox": [12, 17, 245, 29], "text": "บมจ. บิกซี ซูเปอร์เซ็นเตอร์ สาขาที่ 01212"},
+        {"bbox": [375, 17, 470, 29], "text": "เลขที่ : E41182501000531"},
+        {"bbox": [13, 31, 316, 43], "text": "994/1 ถนนพระราม 4 เขตปทุมวัน กรุงเทพมหานคร 10330"},
+        {"bbox": [375, 31, 419, 44], "text": "แผ่นที่ : 1/1"},
+        {"bbox": [374, 44, 446, 60], "text": "วันที่ : 6 ก.พ. 2567"},
+        {"bbox": [12, 76, 48, 89], "text": "ชื่อผู้ซื้อ :"},
+    ]
+    assert sort_block_lines(list(range(len(receipt_hdr))), receipt_hdr, split_columns=True) == [0, 2, 5, 1, 3, 4]
+
+    # 7. Full-width bottom spanning line slightly overlapping padded parallel address columns stays at bottom
+    addr = [
+        {"bbox": [186, 64, 329, 79], "text": "900 อับดุลราฮิมเพลส ชั้น 12 ถนนพระราม 4"},
+        {"bbox": [387, 68, 547, 77], "text": "900 Abdulrahim Place 12th Fl, Rama 4 Rd"},
+        {"bbox": [186, 75, 299, 89], "text": "แขวงสีลม เขตบางรัก กรุงเทพฯ 10500"},
+        {"bbox": [414, 77, 547, 89], "text": "Silom, Bangrak, Bangkok 10500 Thailand"},
+        {"bbox": [185, 84, 337, 101], "text": "โทรศัพท์ 0-2119-3000 โทรสาร 0-2636-2340"},
+        {"bbox": [411, 87, 548, 99], "text": "Tel. 0-2119-3000 Fax. 0-2636-2340"},
+        {"bbox": [186, 97, 440, 110], "text": "ทะเบียนเลขที่/เลขประจำตัวผู้เสียภาษี 0107555000287"},
+    ]
+    assert sort_block_lines(list(range(len(addr))), addr, split_columns=True) == [0, 2, 4, 1, 3, 5, 6]
+
 
 def test_sort_block_lines_splits_columns_above_wide_multi_segment_table_rows():
     from aksonocr_lite.pipeline import sort_block_lines

@@ -170,6 +170,28 @@ def test_paired_heading_value_rows_stay_in_reading_order():
     assert names(seq) == ["K1", "V1", "K2", "V2"]
 
 
+def test_split_masthead_rejoins_left_header_and_vision_footnote_before_far_right_box():
+    masthead = [
+        ("L1", "header", [(185, 232, 1332, 367)]),
+        ("R1", "header", [(2084, 230, 2784, 395)]),
+        ("L2", "vision_footnote", [(170, 374, 2246, 476)]),
+    ]
+    seq, lines = page(*masthead)
+    assert settle_order(seq, lambda i: lines[i]) > 0
+    assert names(seq) == ["L1", "L2", "R1"]
+    assert settle_order(seq, lambda i: lines[i]) == 0
+
+    # A full-width footer below R1 must NOT be pulled ahead of R1
+    non_masthead = [
+        ("L1", "header", [(185, 232, 1332, 367)]),
+        ("R1", "header", [(2084, 230, 2784, 395)]),
+        ("Below", "vision_footnote", [(170, 420, 2600, 490)]),
+    ]
+    seq2, lines2 = page(*non_masthead)
+    assert settle_order(seq2, lambda i: lines2[i]) == 0
+    assert names(seq2) == ["L1", "R1", "Below"]
+
+
 # ---------------------------------------------------------------- in general
 def test_no_block_is_lost_and_a_second_pass_changes_nothing():
     for blocks in (two_columns(), margin_page(), two_columns(gap=60)):

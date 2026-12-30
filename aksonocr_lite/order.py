@@ -213,6 +213,31 @@ def finish_paired_columns(seq: list[dict], rows, line_h: float, figure_block=Non
     return moved
 
 
+def finish_split_masthead(seq: list[dict], rows, line_h: float) -> int:
+    """A left-aligned masthead split into two touching header blocks (L1, far-right header R1, L2) is read together
+    before the far-right metadata box R1."""
+    head_like = frozenset({"header", "vision_footnote"})
+    moved = 0
+    for a in range(len(seq) - 2):
+        l1, r1, l2 = seq[a], seq[a + 1], seq[a + 2]
+        if not (l1["label"] in head_like and r1["label"] == "header" and l2["label"] in head_like):
+            continue
+        if not (l1.get("_lines") and r1.get("_lines") and l2.get("_lines")):
+            continue
+        b_l1, b_r1, b_l2 = _box(l1, rows), _box(r1, rows), _box(l2, rows)
+        rw = max(1.0, b_r1[2] - b_r1[0])
+        if (
+            b_r1[0] >= b_l1[2] + 3.0 * line_h
+            and abs(b_l2[0] - b_l1[0]) <= 1.2 * line_h
+            and -0.25 * line_h <= b_l2[1] - b_l1[3] <= 0.8 * line_h
+            and b_l2[1] < b_r1[3]
+            and (b_r1[2] - max(b_r1[0], b_l2[2])) >= 0.70 * rw
+        ):
+            seq[a:a + 3] = [l1, l2, r1]
+            moved += 1
+    return moved
+
+
 def settle_order(seq: list[dict], rows, *, figure_block=None) -> int:
     """All repairs on the blocks `seq` (in reading order, changed in place); `rows(i)` is the box of line `i`."""
     heights = [rows(i)[3] - rows(i)[1] for b in seq for i in b.get("_lines") or []]
@@ -223,5 +248,6 @@ def settle_order(seq: list[dict], rows, *, figure_block=None) -> int:
         read_down(seq, rows, line_h)
         + finish_columns(seq, rows, line_h)
         + finish_paired_columns(seq, rows, line_h, figure_block=figure_block)
+        + finish_split_masthead(seq, rows, line_h)
         + place_margin_notes(seq, rows, line_h)
     )
