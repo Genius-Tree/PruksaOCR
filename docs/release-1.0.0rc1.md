@@ -4,7 +4,7 @@
 
 **พร้อมทดสอบภายใน** สาขา `release/1.0.0rc1` รวมงาน `701519a` กับ `origin/main` ที่ `7d66952` ใน `8904da0` แก้ conflict 13 จุดใน 8 ไฟล์ เก็บตัวอ่านสำรอง การปรับภาพและ VLM ของ main พร้อมตัวเลือกภาษาไทย สร้างแพ็กเกจจาก `5d4c082` โดยใช้เลขรุ่นเดียวกันใน metadata และ `aksonocr_lite.__version__`
 
-[PR #25 เข้า main](https://github.com/Genius-Tree/PruksaOCR/pull/25) เปิดให้รีวิวแล้ว [GitHub Actions บน `c698b75`](https://github.com/Genius-Tree/PruksaOCR/actions/runs/52668988450) ผ่านครบ 3 งาน รวมการทดสอบ E2E ด้วยโมเดลทั้ง 4 ข้อ ดู[ผลบน commit ล่าสุด](https://github.com/Genius-Tree/PruksaOCR/pull/25/checks) ก่อน merge
+[PR #25](https://github.com/Genius-Tree/PruksaOCR/pull/25) รวมเข้า `main` แล้วที่ [`45295a5`](https://github.com/Genius-Tree/PruksaOCR/commit/45295a5a077b7155c78a6812f80267271469b2a6) ทั้ง [CI ก่อน merge](https://github.com/Genius-Tree/PruksaOCR/actions/runs/52669337216) และ [CI หลัง merge](https://github.com/Genius-Tree/PruksaOCR/actions/runs/52674564567) ผ่านครบ 3 งาน รวมการทดสอบ E2E ด้วยโมเดลทั้ง 4 ข้อ
 
 ## ติดตั้งและตรวจผล
 
@@ -91,7 +91,7 @@ pruksaocr report.pdf -f json --thai-chart-tables -o regions/
 
 1. ตรวจลำดับกรอบกราฟ `d35_54` ก่อน ผลเดิม 97.54% เทียบ main และ RC 74.95% ข้อความรายกรอบทั้ง 85 กรอบเหมือนกันและจำนวนอักขระแต่ละตัวหลังปรับรูปแบบตรงกัน แต่ลำดับรหัสในบล็อกกราฟเปลี่ยน หากคำนวณโดยเว้นหน้านี้เพื่อดูอิทธิพล อีก 31 หน้าต่างจากเดิมเฉลี่ย +0.238 จุด คะแนนหลักยังรวมหน้านี้ไว้
 2. ตรวจภาพถ่าย `ty_AD0FD66E` และ `ty_30BAA813` ที่ลดลง 14.88 และ 7.28 จุดตามลำดับ เทียบคำถอดกับผลก่อนและหลังจัดรูปหน้า สองกรณีนี้เห็นความต่างอยู่แล้วใน main คงตัวเลือกแก้ข้อความปิดไว้
-3. ก่อนเผยแพร่แพ็กเกจ ให้ตรวจผลรีวิวของ PR สิทธิ์ของข้อมูล โมเดล และการตั้งค่า Trusted Publishing หลีกเลี่ยงการ push tag `v*` ระหว่างทดสอบเพราะ [workflow เผยแพร่](../.github/workflows/release.yml) ส่งขึ้น PyPI อัตโนมัติ ยังไม่ได้สร้าง tag หรือเผยแพร่แพ็กเกจ
+3. ก่อนเผยแพร่แพ็กเกจ ให้ตรวจสิทธิ์ของข้อมูล โมเดล และการตั้งค่า Trusted Publishing หลีกเลี่ยงการ push tag `v*` ระหว่างทดสอบเพราะ [workflow เผยแพร่](../.github/workflows/release.yml) ส่งขึ้น PyPI อัตโนมัติ ยังไม่ได้สร้าง tag หรือเผยแพร่แพ็กเกจ
 
 ## ทำซ้ำจาก checkout
 

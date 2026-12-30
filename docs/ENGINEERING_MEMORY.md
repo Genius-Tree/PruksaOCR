@@ -4,9 +4,21 @@
 
 ## สถานะส่งต่องาน
 
-### เปิด PR #25 และตรวจ GitHub Actions · 30 ธันวาคม 2026
+### รวม RC1 เข้า main แล้ว · 30 ธันวาคม 2026
 
-**CI ผ่าน 3/3 งานบน `c698b75`** ส่งสาขา `release/1.0.0rc1` ขึ้น GitHub และเปิด [PR #25 เข้า main](https://github.com/Genius-Tree/PruksaOCR/pull/25) เทียบกับ `7d66952` ขณะบันทึก GitHub รายงาน `MERGEABLE` และ `CLEAN` PR ยังเปิดให้ตรวจ ไม่มีการ merge, push tag หรือส่งแพ็กเกจขึ้น PyPI
+**[PR #25](https://github.com/Genius-Tree/PruksaOCR/pull/25) รวมเข้า `main` เมื่อ 10:53 น. ตามเวลาไทย และ [CI หลัง merge](https://github.com/Genius-Tree/PruksaOCR/actions/runs/52674564567) ผ่าน 3/3 งาน** GitHub สร้าง merge commit [`45295a5`](https://github.com/Genius-Tree/PruksaOCR/commit/45295a5a077b7155c78a6812f80267271469b2a6) จาก `main` ที่ `7d66952` และ `release/1.0.0rc1` ที่ [`22835cb`](https://github.com/Genius-Tree/PruksaOCR/actions/runs/52669337216) ตรวจแล้วว่าไฟล์ที่ Git ติดตามทั้งหมดใน merge commit ตรงกับปลายสาขา RC1
+
+| งานบน main หลัง merge | ผลจาก GitHub Actions |
+|---|---|
+| [Python 3.10](https://github.com/Genius-Tree/PruksaOCR/actions/runs/52674564567/job/163013635710) | ผ่าน 1,369 ข้อ ข้าม 10 ข้อ ตรวจ `pruksaocr --help` และ `aksonocr --help` ผ่าน |
+| [Python 3.13](https://github.com/Genius-Tree/PruksaOCR/actions/runs/52674564567/job/163013635575) | ผ่าน 1,369 ข้อ ข้าม 10 ข้อ ตรวจ CLI ทั้งสองคำสั่งผ่าน |
+| [Python 3.12 E2E](https://github.com/Genius-Tree/PruksaOCR/actions/runs/52674564567/job/163013635120) | ผ่านครบ 4 ข้อที่ใช้โมเดล ข้าม 2 โมดูลของ Space ตอนรวบรวมชุดทดสอบเพราะไม่มี Gradio |
+
+รอบนี้ไม่ต้องแก้โค้ดหรือ workflow เพิ่ม ฟีเจอร์ทดลองยังปิดไว้โดยปริยาย ผล benchmark 132 หน้าด้านล่างมาจากการเตรียม RC1 ในเครื่อง ยังไม่ได้สร้าง tag หรือเผยแพร่แพ็กเกจขึ้น PyPI ดู [CI ล่าสุดบน main](https://github.com/Genius-Tree/PruksaOCR/actions/workflows/ci.yml?query=branch%3Amain)
+
+### ประวัติ CI ก่อน merge PR #25 · 30 ธันวาคม 2026
+
+**CI ผ่าน 3/3 งานบน `c698b75`** หลังบันทึกผลรอบแรกใน Engineering Memory แล้ว [CI ของ PR บน `22835cb`](https://github.com/Genius-Tree/PruksaOCR/actions/runs/52669337216) ผ่านครบทั้ง 3 งานอีกครั้งก่อน merge
 
 [ผลการรัน 52668988450](https://github.com/Genius-Tree/PruksaOCR/actions/runs/52668988450) ใช้ [ci.yml](../.github/workflows/ci.yml) เดิมบน `ubuntu-latest` โดยไม่แก้โค้ดหรือข้ามขั้นตอนเพื่อให้ผ่าน
 
@@ -16,13 +28,13 @@
 | [Python 3.13](https://github.com/Genius-Tree/PruksaOCR/actions/runs/52668988450/job/162995365002) | ผ่าน 1,369 ข้อ ข้าม 10 ข้อ แยก E2E 4 ข้อ ตรวจ CLI ทั้งสองคำสั่งผ่าน |
 | [Python 3.12 E2E](https://github.com/Genius-Tree/PruksaOCR/actions/runs/52668988450/job/162995364567) | ผ่านครบ 4 ข้อที่ใช้โมเดล ข้าม 2 โมดูลของ Space ตอนรวบรวมการทดสอบเพราะไม่มี Gradio |
 
-ชุดเต็มที่ติดตั้ง Gradio ในเครื่องผ่าน 1,391 ข้อ ดูผลแยกสภาพแวดล้อมด้านล่าง หากมี commit เพิ่ม ให้ดู [Checks ล่าสุดของ PR](https://github.com/Genius-Tree/PruksaOCR/pull/25/checks) ก่อน merge ผล benchmark ด้านล่างยังอ้างอิงการทดสอบในเครื่อง
+ชุดเต็มที่ติดตั้ง Gradio ในเครื่องผ่าน 1,391 ข้อ ดูผลแยกสภาพแวดล้อมด้านล่าง ผล benchmark ด้านล่างยังอ้างอิงการทดสอบในเครื่อง
 
 **งานดูแล CI ภายหลัง** GitHub เตือนว่า `actions/checkout@v4` และ `actions/setup-python@v5` ระบุ Node.js 20 และถูกเรียกผ่าน Node.js 24 ควรอัปเดตสอง action นี้ในงานแยก คำเตือนนี้ไม่ทำให้งานล้มเหลว
 
 ### Release Candidate 1.0.0rc1 หลังรวม main · 30 ธันวาคม 2026
 
-**พร้อมทดสอบภายใน คงตัวเลือกทดลองปิดไว้** ใช้สาขา `release/1.0.0rc1` ดู[บันทึกรุ่น การติดตั้ง ผลทดสอบ และวิธีรันซ้ำ](release-1.0.0rc1.md) · [JSON](../eval/release_rc1_results.json) · [CSV 132 หน้า](../eval/release_rc1.csv) · [ตัวอ่าน](../eval/bench_release.py) · [ตัววัด](../eval/score_release.py)
+**ผลการเตรียม RC1** ทดสอบบนสาขา `release/1.0.0rc1` โดยปิดตัวเลือกทดลองไว้ ดู[บันทึกรุ่น การติดตั้ง ผลทดสอบ และวิธีรันซ้ำ](release-1.0.0rc1.md) · [JSON](../eval/release_rc1_results.json) · [CSV 132 หน้า](../eval/release_rc1.csv) · [ตัวอ่าน](../eval/bench_release.py) · [ตัววัด](../eval/score_release.py)
 
 - เก็บงานจากสาขาเดิมใน `701519a` รวม `origin/main` ที่ `7d66952` ใน `8904da0` แก้ conflict 13 จุดใน 8 ไฟล์ เก็บพฤติกรรม VLM และตัวอ่านสำรองของ main พร้อมตัวเลือกภาษาไทยใน CLI และ API คง `markdown-it-py` และ `rapidfuzz` ในชุด dev ไม่เปลี่ยน main บนเซิร์ฟเวอร์
 - **ข้อผิดพลาดที่พบตอนเตรียมรุ่น** การหมุนกรอบเอียง 2 องศาทำให้ความสูงเฉียดเกณฑ์ 54 พิกเซลทั้งใน main และ RC ก่อนแก้ บน x86 วัดได้ 53.999997 เทียบกับ 54.000002 บน ARM จึงแยกเครื่องหมายออกจากบรรทัดผิดในชุดทดสอบ แก้ใน `5d4c082` เฉพาะการเปรียบเทียบโดยเผื่อ 0.0001 พิกเซล ทดสอบกรอบที่ต่าง 0.01 พิกเซลว่ายังแยกตามเดิม ไม่แก้ตัวอักษรโดยตรง
@@ -40,7 +52,7 @@
 
 **งานค้างที่ควรรับช่วง**
 
-1. ก่อนเผยแพร่แพ็กเกจ ตรวจผลรีวิวของ PR สิทธิ์ใช้ข้อมูล โมเดล และการตั้งค่า Trusted Publishing อย่าใช้ tag `v*` ในการทดสอบเพราะ [release.yml](../.github/workflows/release.yml) เริ่มเผยแพร่เมื่อ push tag
+1. ก่อนเผยแพร่แพ็กเกจ ตรวจสิทธิ์ใช้ข้อมูล โมเดล และการตั้งค่า Trusted Publishing อย่าใช้ tag `v*` ในการทดสอบเพราะ [release.yml](../.github/workflows/release.yml) เริ่มเผยแพร่เมื่อ push tag
 2. ตรวจลำดับในบล็อกกราฟหน้า `d35_54` ก่อน เปลี่ยนจาก 97.54% เป็น 74.95% ตั้งแต่ main ทั้งที่ข้อความรายกรอบทั้ง 85 กรอบคงเดิม ตรวจภาพถ่าย `ty_AD0FD66E` และ `ty_30BAA813` ต่อ ทวนกับเอกสารใหม่ก่อนปรับค่าเริ่มต้น ส่วนงานจับกลุ่มในช่องรอบถัดไปยังพักไว้ตาม[แผนเดิม](cell-groups.md)
 
 ### ประวัติการตรวจก่อนรวม main · 30 ธันวาคม 2026
