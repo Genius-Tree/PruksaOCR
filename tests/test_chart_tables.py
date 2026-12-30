@@ -31,12 +31,13 @@ def fixture(nrows=4, ncols=3):
     return page, img
 
 
-def test_metadata_only_with_ruled_grid_and_thai_marks():
+@pytest.mark.parametrize("options", [{"thai_chart_tables": True}, {"mode": "table"}])
+def test_metadata_only_with_ruled_grid_and_thai_marks(options):
     p, image = fixture(nrows=3)
     old = p.to_dict()
     assert not Config().thai_chart_tables
     engine = object.__new__(Converter)
-    engine.cfg = Config(thai_chart_tables=True)
+    engine.cfg = Config(**options)
     assert engine.cfg.thai_regions
     p.regions = capture(image, old["blocks"], old["lines"], chart_tables=True)
     assert all(p.regions[0]["rules"])

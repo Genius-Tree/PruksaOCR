@@ -25,12 +25,12 @@ def example():
     return Page(0, 800, 1000, 0, False, block.text, lines, [block], {})
 
 
-def test_default_compact_json_and_native_equivalence():
+def test_compact_json_when_disabled_and_default_region_equivalence():
     p = example()
     old = p.to_dict()
-    assert "regions" not in old and not Config().thai_regions
+    assert "regions" not in old and not Config(thai_regions=False).thai_regions
     engine = object.__new__(Converter)
-    engine.cfg = Config(thai_regions=True)
+    engine.cfg = Config()
     p.regions = [dict(kind="chart", bbox=[480, 375, 700, 510], basis="test")]
     page = engine._final_order(p)
     verify(old, page.to_dict())

@@ -19,6 +19,7 @@ import re
 import sys
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
@@ -86,16 +87,19 @@ REC_MODEL_STOCK = "CPU เดิม"
 PRESET_AUTO = "อัตโนมัติ (แยกสลิป / บัตร / ตาราง / หลายคอลัมน์เอง)"
 PRESET_GENERAL = "เอกสารทั่วไป / หลายคอลัมน์"
 PRESET_TABLE = "ตารางบัญชี / งบประมาณ"
+PRESET_TABLE_REVIEW = "ตรวจตารางในกราฟ (table)"
+PRESET_HISTORICAL = "ตรวจอัญประกาศในเอกสารเก่า (historical)"
 PRESET_SLIP = "สลิปโอนเงิน / ใบเสร็จ"
 PRESET_MOBILE = "ภาพถ่ายมือถือ / บัตร"
 
+_GENERAL = dict(auto=False, reading_order="layout", tables=True, mobile_preprocess=False, cell_recovery=False)
 PRESETS = {
     PRESET_AUTO: dict(
         auto=True, reading_order="auto", tables=True, mobile_preprocess=False, cell_recovery=False,
     ),
-    PRESET_GENERAL: dict(
-        auto=False, reading_order="layout", tables=True, mobile_preprocess=False, cell_recovery=False,
-    ),
+    PRESET_GENERAL: _GENERAL,
+    PRESET_TABLE_REVIEW: dict(_GENERAL, mode="table"),
+    PRESET_HISTORICAL: dict(_GENERAL, mode="historical"),
     PRESET_TABLE: dict(
         auto=False, reading_order="rows", tables=True, mobile_preprocess=False, cell_recovery=True,
     ),
@@ -638,7 +642,14 @@ def run_ocr(
         else:
             conv.verifier = None
             conv._verifier_label = ""
-        return conv.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
+        # The locked CPU converter is shared. Keep the review flags local to this request.
+        previous = conv.cfg
+        try:
+            if "mode" in preset:
+                conv.cfg = replace(previous, mode=preset["mode"])
+            return conv.page(img_bgr, index=max(0, int(pdf_page_num) - 1))
+        finally:
+            conv.cfg = previous
 
     flat_bgr: np.ndarray | None = None      # the picture the CPU pass read, where that pass flattened a photo
 
@@ -1229,6 +1240,8 @@ def build_demo() -> gr.Blocks:
                         choices=list(PRESETS.keys()),
                         value=PRESET_AUTO,
                         label="ประเภทเอกสาร (ค่าเริ่มต้น: อัตโนมัติ)",
+                        info="เมื่อใช้ CPU โหมดเอกสารทั่วไป (standard) จะแสดงบริเวณใน JSON "
+                             "เลือก table หรือ historical เพื่อเพิ่มข้อมูลตรวจสอบโดยคงข้อความเดิม",
                     )
                     with gr.Row():
                         audit_in = gr.Checkbox(value=True, label="Zero-Halu Audit (5 ชั้น)")

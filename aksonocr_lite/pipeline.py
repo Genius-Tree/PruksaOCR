@@ -51,6 +51,7 @@ _SEV_RANK = {"high": 0, "medium": 1, "low": 2}
 
 # Config.det_model -> detector weights (see models.MODEL_FILES)
 DET_MODELS = {"medium": "det.onnx", "small": "det_small.onnx", "tiny": "det_tiny.onnx"}
+DOCUMENT_MODES = ("standard", "table", "historical")
 
 
 @dataclass
@@ -185,12 +186,19 @@ class Config:
     thai_quote_pairs: bool = False        # report printed opening/closing quotes from image evidence
     thai_quote_order: bool = False        # also place detached closing boxes after their quoted text
     thai_quote_adaptive: bool = False     # additional multiscale matches are report-only
-    thai_regions: bool = False            # attach region metadata without changing the page
+    thai_regions: bool = True             # attach region metadata without changing the page
     thai_chart_tables: bool = False       # split table cells out of chart metadata
+    mode: str = "standard"               # document analysis only, never rewrite or reorder OCR text
 
     def __post_init__(self) -> None:
-        if self.thai_chart_tables:
-            self.thai_regions = True
+        if self.mode not in DOCUMENT_MODES:
+            raise ValueError(f"unsupported document mode: {self.mode!r} (expected one of {DOCUMENT_MODES})")
+        if self.mode == "table":
+            self.thai_chart_tables = True
+        elif self.mode == "historical":
+            self.thai_quote_adaptive = True
+        if self.thai_chart_tables and not self.thai_regions:
+            raise ValueError("table mode and thai_chart_tables require thai_regions")
         if self.thai_quote_order or self.thai_quote_adaptive:
             self.thai_quote_pairs = True
         if self.thai_ornaments:

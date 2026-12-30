@@ -193,10 +193,13 @@ def test_measurement_requires_unique_pairs_and_matching_evidence():
         check_quotes(old, p, edits, [])
 
 
-def test_adaptive_is_opt_in_and_does_not_enable_reordering():
+@pytest.mark.parametrize("options", [{"thai_quote_adaptive": True}, {"mode": "historical"}])
+def test_adaptive_is_opt_in_and_does_not_enable_reordering(options):
     assert not Config().thai_quote_adaptive
-    cfg = Config(thai_quote_adaptive=True)
-    assert cfg.thai_quote_pairs and not cfg.thai_quote_order
+    cfg = Config(**options)
+    assert cfg.thai_quote_adaptive and cfg.thai_quote_pairs and not cfg.thai_quote_order
+    assert cfg.thai_regions and not cfg.thai_chart_tables
+    assert not (cfg.thai_visual_path or cfg.thai_reading_order or cfg.thai_line_segmentation or cfg.thai_overlap)
     assert not (cfg.thai_ornaments or cfg.thai_small_boxes or cfg.thai_repeat or cfg.thai_recovery)
 
 

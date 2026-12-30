@@ -10,6 +10,36 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "space"))
 app = pytest.importorskip("app")
 
 
+def test_cpu_review_modes_are_local_to_each_upload(monkeypatch):
+    import json
+
+    import numpy as np
+
+    from aksonocr_lite import Page
+
+    conv = SimpleNamespace(cfg=app.Config())
+    seen = []
+
+    def page(img, index):
+        cfg = conv.cfg
+        seen.append((cfg.mode, cfg.thai_regions, cfg.thai_chart_tables, cfg.thai_quote_adaptive,
+                     cfg.reading_order, cfg.table_cell_recovery))
+        return Page(index, 300, 200, 0, False, "คุณกุ้ง", [], [], {}, regions=[])
+
+    conv.page = page
+    monkeypatch.setattr(app, "get_converter", lambda: conv)
+    monkeypatch.setattr(app, "use_recognizer", lambda *args: None)
+    monkeypatch.setattr(app, "_load_bgr_page", lambda *args: (np.full((200, 300, 3), 255, np.uint8), "test.png"))
+    for preset in (app.PRESET_HISTORICAL, app.PRESET_TABLE_REVIEW, app.PRESET_GENERAL):
+        out = app.run_ocr("test.png", None, 1, preset, app.REC_MODEL_STOCK, False, False, True, False, False)
+        assert json.loads(out[5])["markdown"] == "คุณกุ้ง"
+    assert seen == [
+        ("historical", True, False, True, "layout", False),
+        ("table", True, True, False, "layout", False),
+        ("standard", True, False, False, "layout", False),
+    ]
+
+
 @pytest.fixture
 def server(monkeypatch, tmp_path):
     """server(page, second, thermal): a converter without models on a server that holds these weight files."""

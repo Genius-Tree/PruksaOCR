@@ -13,6 +13,12 @@ short_description: Verifiable, Zero-Hallucination Thai Document OCR on CPU ONNX 
 
 # 🌿 PruksaOCR — Live Python Demo (CPU ONNX)
 
+In the advanced document menu, the CPU reader includes region metadata in JSON.
+Choose **เอกสารทั่วไป / หลายคอลัมน์** for standard review, **ตรวจตารางในกราฟ (table)**
+to identify grids inside charts, or **ตรวจอัญประกาศในเอกสารเก่า (historical)** to
+report possible quotation pairs. These choices keep the same text and reading order.
+The automatic router and the accounting preset retain their own layout settings.
+
 **Verifiable, Zero-Hallucination Thai Document OCR** built by [Genius-Tree](https://github.com/Genius-Tree/PruksaOCR) on top of [AksonOCR-Lite](https://github.com/Remtir/AksonOCR-Lite) (Apache-2.0) and [PaddlePaddle PP-DocLayoutV4](https://huggingface.co/PaddlePaddle/PP-DocLayoutV4_onnx).
 
 - **90.0% Overall (#6/37)** on `iapp/OpenThaiOCR-Bench-v1` (415 real Thai pages) — **#1 CPU / System OCR** (`+6.89 pp` vs OneOCR)

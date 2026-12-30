@@ -1,0 +1,337 @@
+{
+  "summary": {
+    "pages": 16,
+    "pairs": 32,
+    "threads": "2",
+    "off_ms": 3863.04619271875,
+    "on_ms": 3849.671876375,
+    "total_change_pct": -0.3462116598284104,
+    "median_change_ms": 11.804311999999982,
+    "region_ms": 19.24112784375,
+    "region_share_pct": 0.4998121518311891,
+    "region_median_ms": 15.817625499999998,
+    "json_extra_bytes": 964.09375
+  },
+  "rows": [
+    {
+      "category": "government",
+      "page": "ws3_46262",
+      "enabled_first": false,
+      "off_ms": 2855.901083,
+      "off_bytes": 24644,
+      "on_ms": 2887.329625,
+      "on_bytes": 25745,
+      "region_ms": 14.399208999999999
+    },
+    {
+      "category": "government",
+      "page": "ws3_46262",
+      "enabled_first": true,
+      "on_ms": 3020.524625,
+      "on_bytes": 25743,
+      "region_ms": 15.379667,
+      "off_ms": 2983.297334,
+      "off_bytes": 24643
+    },
+    {
+      "category": "government",
+      "page": "ws3_58753",
+      "enabled_first": true,
+      "on_ms": 2946.513917,
+      "on_bytes": 30067,
+      "region_ms": 14.33375,
+      "off_ms": 3397.149709,
+      "off_bytes": 28173
+    },
+    {
+      "category": "government",
+      "page": "ws3_58753",
+      "enabled_first": false,
+      "off_ms": 3131.95275,
+      "off_bytes": 28172,
+      "on_ms": 3094.192667,
+      "on_bytes": 30065,
+      "region_ms": 14.357833
+    },
+    {
+      "category": "old_books",
+      "page": "ws3_40663",
+      "enabled_first": false,
+      "off_ms": 2600.606334,
+      "off_bytes": 23351,
+      "on_ms": 2531.48575,
+      "on_bytes": 24007,
+      "region_ms": 2.574084
+    },
+    {
+      "category": "old_books",
+      "page": "ws3_40663",
+      "enabled_first": true,
+      "on_ms": 2551.897417,
+      "on_bytes": 24008,
+      "region_ms": 2.714292,
+      "off_ms": 2551.907,
+      "off_bytes": 23351
+    },
+    {
+      "category": "old_books",
+      "page": "ws3_55364",
+      "enabled_first": true,
+      "on_ms": 3622.271083,
+      "on_bytes": 22012,
+      "region_ms": 34.900917,
+      "off_ms": 3500.675708,
+      "off_bytes": 21539
+    },
+    {
+      "category": "old_books",
+      "page": "ws3_55364",
+      "enabled_first": false,
+      "off_ms": 3624.062541,
+      "off_bytes": 21538,
+      "on_ms": 3592.415042,
+      "on_bytes": 22012,
+      "region_ms": 35.004251000000004
+    },
+    {
+      "category": "business",
+      "page": "ty_45DCCC07",
+      "enabled_first": false,
+      "off_ms": 3224.306125,
+      "off_bytes": 34103,
+      "on_ms": 3265.453083,
+      "on_bytes": 35608,
+      "region_ms": 2.571583
+    },
+    {
+      "category": "business",
+      "page": "ty_45DCCC07",
+      "enabled_first": true,
+      "on_ms": 3260.564,
+      "on_bytes": 35607,
+      "region_ms": 2.8432090000000003,
+      "off_ms": 3247.765584,
+      "off_bytes": 34101
+    },
+    {
+      "category": "business",
+      "page": "ty_CF96EBCD",
+      "enabled_first": true,
+      "on_ms": 5290.106875,
+      "on_bytes": 31484,
+      "region_ms": 24.466708,
+      "off_ms": 5239.774125,
+      "off_bytes": 29954
+    },
+    {
+      "category": "business",
+      "page": "ty_CF96EBCD",
+      "enabled_first": false,
+      "off_ms": 5151.075208,
+      "off_bytes": 29954,
+      "on_ms": 5236.996625,
+      "on_bytes": 31484,
+      "region_ms": 24.064334
+    },
+    {
+      "category": "photos",
+      "page": "ty_66F7F33B",
+      "enabled_first": false,
+      "off_ms": 2414.14025,
+      "off_bytes": 14786,
+      "on_ms": 2474.064542,
+      "on_bytes": 15252,
+      "region_ms": 13.362209
+    },
+    {
+      "category": "photos",
+      "page": "ty_66F7F33B",
+      "enabled_first": true,
+      "on_ms": 2412.238,
+      "on_bytes": 15250,
+      "region_ms": 12.543583,
+      "off_ms": 2404.195958,
+      "off_bytes": 14784
+    },
+    {
+      "category": "photos",
+      "page": "ty_BBBBF073",
+      "enabled_first": true,
+      "on_ms": 3946.763916,
+      "on_bytes": 24338,
+      "region_ms": 100.086749,
+      "off_ms": 4021.746292,
+      "off_bytes": 23571
+    },
+    {
+      "category": "photos",
+      "page": "ty_BBBBF073",
+      "enabled_first": false,
+      "off_ms": 3872.941209,
+      "off_bytes": 23571,
+      "on_ms": 4019.124292,
+      "on_bytes": 24339,
+      "region_ms": 101.16445900000001
+    },
+    {
+      "category": "forms_tables",
+      "page": "ty_1F0C7CF4",
+      "enabled_first": false,
+      "off_ms": 2143.250209,
+      "off_bytes": 21223,
+      "on_ms": 2154.060417,
+      "on_bytes": 21587,
+      "region_ms": 1.646918
+    },
+    {
+      "category": "forms_tables",
+      "page": "ty_1F0C7CF4",
+      "enabled_first": true,
+      "on_ms": 2108.605584,
+      "on_bytes": 21588,
+      "region_ms": 1.662084,
+      "off_ms": 2344.240542,
+      "off_bytes": 21224
+    },
+    {
+      "category": "forms_tables",
+      "page": "ty_A7E5538E",
+      "enabled_first": true,
+      "on_ms": 2803.6535,
+      "on_bytes": 31437,
+      "region_ms": 2.797375,
+      "off_ms": 2812.031583,
+      "off_bytes": 29545
+    },
+    {
+      "category": "forms_tables",
+      "page": "ty_A7E5538E",
+      "enabled_first": false,
+      "off_ms": 2721.491542,
+      "off_bytes": 29545,
+      "on_ms": 2675.340458,
+      "on_bytes": 31438,
+      "region_ms": 2.8548329999999997
+    },
+    {
+      "category": "receipts",
+      "page": "ty_5007AA99",
+      "enabled_first": false,
+      "off_ms": 7586.091375,
+      "off_bytes": 8565,
+      "on_ms": 7750.340208,
+      "on_bytes": 9083,
+      "region_ms": 25.840833999999997
+    },
+    {
+      "category": "receipts",
+      "page": "ty_5007AA99",
+      "enabled_first": true,
+      "on_ms": 7101.781167,
+      "on_bytes": 9083,
+      "region_ms": 25.428292,
+      "off_ms": 7321.0185,
+      "off_bytes": 8566
+    },
+    {
+      "category": "receipts",
+      "page": "ty_B272389D",
+      "enabled_first": true,
+      "on_ms": 2274.280291,
+      "on_bytes": 18189,
+      "region_ms": 1.8141669999999999,
+      "off_ms": 2180.902208,
+      "off_bytes": 17726
+    },
+    {
+      "category": "receipts",
+      "page": "ty_B272389D",
+      "enabled_first": false,
+      "off_ms": 2187.496875,
+      "off_bytes": 17725,
+      "on_ms": 2233.55425,
+      "on_bytes": 18191,
+      "region_ms": 1.759083
+    },
+    {
+      "category": "reports",
+      "page": "n16_18",
+      "enabled_first": false,
+      "off_ms": 4114.761833,
+      "off_bytes": 22129,
+      "on_ms": 4101.978792,
+      "on_bytes": 23076,
+      "region_ms": 17.395167
+    },
+    {
+      "category": "reports",
+      "page": "n16_18",
+      "enabled_first": true,
+      "on_ms": 4315.868083,
+      "on_bytes": 23076,
+      "region_ms": 16.828333999999998,
+      "off_ms": 4813.185625,
+      "off_bytes": 22130
+    },
+    {
+      "category": "reports",
+      "page": "n26_20",
+      "enabled_first": true,
+      "on_ms": 4439.275042,
+      "on_bytes": 22549,
+      "region_ms": 16.808916,
+      "off_ms": 4476.69425,
+      "off_bytes": 21478
+    },
+    {
+      "category": "reports",
+      "page": "n26_20",
+      "enabled_first": false,
+      "off_ms": 4316.856875,
+      "off_bytes": 21479,
+      "on_ms": 4442.788208,
+      "on_bytes": 22553,
+      "region_ms": 16.818208000000002
+    },
+    {
+      "category": "reports",
+      "page": "n46_4",
+      "enabled_first": false,
+      "off_ms": 5813.610708,
+      "off_bytes": 41416,
+      "on_ms": 5735.958709,
+      "on_bytes": 42160,
+      "region_ms": 18.40375
+    },
+    {
+      "category": "reports",
+      "page": "n46_4",
+      "enabled_first": true,
+      "on_ms": 5658.5005,
+      "on_bytes": 42159,
+      "region_ms": 18.370501,
+      "off_ms": 5609.972875,
+      "off_bytes": 41418
+    },
+    {
+      "category": "reports",
+      "page": "n6_56",
+      "enabled_first": true,
+      "on_ms": 5546.756709,
+      "on_bytes": 34770,
+      "region_ms": 16.255584,
+      "off_ms": 5438.458166,
+      "off_bytes": 33739
+    },
+    {
+      "category": "reports",
+      "page": "n6_56",
+      "enabled_first": false,
+      "off_ms": 5515.917791,
+      "off_bytes": 33738,
+      "on_ms": 5694.816667,
+      "on_bytes": 34772,
+      "region_ms": 16.265208
+    }
+  ]
+}
