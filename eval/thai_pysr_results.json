@@ -1,0 +1,2113 @@
+{
+  "git_commit": "a199e368586b5b76f30d398d8c8dfc8496ee75e9",
+  "models_sha256": "a51137664a66affd4dfef8f2639cdc2fb5feaaf1f4de4f5a0f8f733f2eeb4b95",
+  "split_sha256": "2bdb868b4c07501fc2aedffcb83fb25036b6abf9142e2a60cf8a0e8efa3ad671",
+  "prev_visual_sha256": "2139017c3fb936d877c052018ef299a4c7719e2f83676d0f3f9a26d32917396e",
+  "rec_onnx_sha256": "e34fd1a1fe5cb5cdefc8696be652cb93b54f62ae8b1cd9a7e41263211ac29564",
+  "lm_sha256": "f28c48c9b8d08e961bde3c3006e04f12f6989289df7f6ac7886ff272f72f3660",
+  "pysr_version": "2.7.3",
+  "variant": "fourier",
+  "selected_pairs": {
+    "ขบ": {
+      "expression": "(x0 - (x4 - 0.48513544)) * 0.25059903",
+      "size": 7,
+      "cutoff": 1.2464213667774318,
+      "dev_tp": 1,
+      "dev_fp": 0,
+      "linear_cutoff": 1.199509261275716,
+      "linear_dev_tp": 1,
+      "linear_dev_fp": 0
+    },
+    "คต": {
+      "expression": "0.4641175 - ((x3 - x1) * -0.24247144)",
+      "size": 7,
+      "cutoff": 0.5919900430392828,
+      "dev_tp": 2,
+      "dev_fp": 0,
+      "linear_cutoff": null,
+      "linear_dev_tp": 0,
+      "linear_dev_fp": 0
+    }
+  },
+  "previous_dev_cutoff": {
+    "cutoff": null,
+    "tp": 0,
+    "fp": 0
+  },
+  "screening": {
+    "candidates": 143,
+    "kept": 142,
+    "excluded_total": 1,
+    "exclusions_by_reason": {
+      "near_duplicate_prior_text": 1
+    },
+    "excluded_items": [
+      {
+        "id": "ty_89D28873",
+        "source": "thaiocrbench_fresh",
+        "reason": "near_duplicate_prior_text"
+      }
+    ],
+    "prior_counts": {
+      "image_sha256": 3669,
+      "ids": 4763,
+      "books": 1122,
+      "canonical_texts": 3638
+    }
+  },
+  "unprobed_invariance_checked_pages": 142,
+  "dev_ceiling": {
+    "train": {
+      "pages": 232,
+      "books": 103,
+      "aligned": 48115,
+      "base_errors": 395,
+      "pairs": 4287,
+      "positives": 66,
+      "uncertain_positives": 61,
+      "ceiling_recall_vs_base_errors": 0.15443,
+      "by_pair": {
+        "ขบ": {
+          "total": 48,
+          "positives": 6,
+          "uncertain_positives": 6
+        },
+        "คด": {
+          "total": 104,
+          "positives": 18,
+          "uncertain_positives": 15
+        },
+        "คต": {
+          "total": 39,
+          "positives": 14,
+          "uncertain_positives": 14
+        },
+        "ชซ": {
+          "total": 608,
+          "positives": 1,
+          "uncertain_positives": 1
+        },
+        "ซช": {
+          "total": 23,
+          "positives": 8,
+          "uncertain_positives": 7
+        },
+        "ดค": {
+          "total": 499,
+          "positives": 0,
+          "uncertain_positives": 0
+        },
+        "ดต": {
+          "total": 660,
+          "positives": 10,
+          "uncertain_positives": 9
+        },
+        "ตค": {
+          "total": 277,
+          "positives": 0,
+          "uncertain_positives": 0
+        },
+        "ตด": {
+          "total": 623,
+          "positives": 6,
+          "uncertain_positives": 6
+        },
+        "นข": {
+          "total": 3,
+          "positives": 0,
+          "uncertain_positives": 0
+        },
+        "นบ": {
+          "total": 374,
+          "positives": 0,
+          "uncertain_positives": 0
+        },
+        "บข": {
+          "total": 117,
+          "positives": 0,
+          "uncertain_positives": 0
+        },
+        "บน": {
+          "total": 222,
+          "positives": 0,
+          "uncertain_positives": 0
+        },
+        "ลส": {
+          "total": 434,
+          "positives": 1,
+          "uncertain_positives": 1
+        },
+        "สล": {
+          "total": 256,
+          "positives": 2,
+          "uncertain_positives": 2
+        }
+      }
+    },
+    "dev": {
+      "pages": 64,
+      "books": 26,
+      "aligned": 13286,
+      "base_errors": 67,
+      "pairs": 1154,
+      "positives": 12,
+      "uncertain_positives": 12,
+      "ceiling_recall_vs_base_errors": 0.179104,
+      "by_pair": {
+        "ขบ": {
+          "total": 8,
+          "positives": 2,
+          "uncertain_positives": 2
+        },
+        "คด": {
+          "total": 21,
+          "positives": 1,
+          "uncertain_positives": 1
+        },
+        "คต": {
+          "total": 10,
+          "positives": 4,
+          "uncertain_positives": 4
+        },
+        "ชซ": {
+          "total": 164,
+          "positives": 1,
+          "uncertain_positives": 1
+        },
+        "ซช": {
+          "total": 4,
+          "positives": 0,
+          "uncertain_positives": 0
+        },
+        "ดค": {
+          "total": 69,
+          "positives": 0,
+          "uncertain_positives": 0
+        },
+        "ดต": {
+          "total": 272,
+          "positives": 1,
+          "uncertain_positives": 1
+        },
+        "ตค": {
+          "total": 54,
+          "positives": 1,
+          "uncertain_positives": 1
+        },
+        "ตด": {
+          "total": 160,
+          "positives": 2,
+          "uncertain_positives": 2
+        },
+        "นข": {
+          "total": 1,
+          "positives": 0,
+          "uncertain_positives": 0
+        },
+        "นบ": {
+          "total": 69,
+          "positives": 0,
+          "uncertain_positives": 0
+        },
+        "บข": {
+          "total": 32,
+          "positives": 0,
+          "uncertain_positives": 0
+        },
+        "บน": {
+          "total": 67,
+          "positives": 0,
+          "uncertain_positives": 0
+        },
+        "ลส": {
+          "total": 160,
+          "positives": 0,
+          "uncertain_positives": 0
+        },
+        "สล": {
+          "total": 63,
+          "positives": 0,
+          "uncertain_positives": 0
+        }
+      }
+    }
+  },
+  "test_ceiling": {
+    "aligned_consonants": 40860,
+    "base_consonant_errors": 236,
+    "eligible_pairs": 924,
+    "eligible_positives": 60,
+    "ceiling_recall_vs_base_errors": 0.254237
+  },
+  "overall": {
+    "pages": 142,
+    "documents": 43,
+    "ref_chars": 180609,
+    "methods": {
+      "baseline": {
+        "edit_distance": 13704,
+        "pooled_cer": 0.07587661744431341,
+        "pooled_acc_pct": 92.41233825556866,
+        "page_mean_acc_pct": 89.48963925590843
+      },
+      "visual_prev": {
+        "edit_distance": 13698,
+        "pooled_cer": 0.07584339650847964,
+        "pooled_acc_pct": 92.41566034915203,
+        "page_mean_acc_pct": 89.49261019699156
+      },
+      "pysr": {
+        "edit_distance": 13704,
+        "pooled_cer": 0.07587661744431341,
+        "pooled_acc_pct": 92.41233825556866,
+        "page_mean_acc_pct": 89.48963925590843
+      },
+      "linear": {
+        "edit_distance": 13704,
+        "pooled_cer": 0.07587661744431341,
+        "pooled_acc_pct": 92.41233825556866,
+        "page_mean_acc_pct": 89.48963925590843
+      }
+    },
+    "comparisons": {
+      "visual_prev_minus_baseline": {
+        "delta_cer": -3.3220935833762436e-05,
+        "delta_pp": 0.0033220935833762435,
+        "ci95_cer": [
+          -8.011762971952321e-05,
+          4.9278244200677005e-06
+        ],
+        "ci95_acc_pp": [
+          -0.00049278244200677,
+          0.008011762971952321
+        ],
+        "leave_one_doc_out_cer": {
+          "min": -4.021463123183161e-05,
+          "max": -1.751773670841727e-05
+        },
+        "better_pages": 5,
+        "worse_pages": 1,
+        "tied_pages": 136
+      },
+      "pysr_minus_baseline": {
+        "delta_cer": 0.0,
+        "delta_pp": -0.0,
+        "ci95_cer": [
+          0.0,
+          0.0
+        ],
+        "ci95_acc_pp": [
+          -0.0,
+          -0.0
+        ],
+        "leave_one_doc_out_cer": {
+          "min": 0.0,
+          "max": 0.0
+        },
+        "better_pages": 0,
+        "worse_pages": 0,
+        "tied_pages": 142
+      },
+      "linear_minus_baseline": {
+        "delta_cer": 0.0,
+        "delta_pp": -0.0,
+        "ci95_cer": [
+          0.0,
+          0.0
+        ],
+        "ci95_acc_pp": [
+          -0.0,
+          -0.0
+        ],
+        "leave_one_doc_out_cer": {
+          "min": 0.0,
+          "max": 0.0
+        },
+        "better_pages": 0,
+        "worse_pages": 0,
+        "tied_pages": 142
+      },
+      "pysr_minus_visual_prev": {
+        "delta_cer": 3.3220935833762436e-05,
+        "delta_pp": -0.0033220935833762435,
+        "ci95_cer": [
+          -4.9278244200677064e-06,
+          8.01176297195232e-05
+        ],
+        "ci95_acc_pp": [
+          -0.00801176297195232,
+          0.0004927824420067707
+        ],
+        "leave_one_doc_out_cer": {
+          "min": 1.751773670841727e-05,
+          "max": 4.021463123183161e-05
+        },
+        "better_pages": 1,
+        "worse_pages": 5,
+        "tied_pages": 136
+      },
+      "pysr_minus_linear": {
+        "delta_cer": 0.0,
+        "delta_pp": -0.0,
+        "ci95_cer": [
+          0.0,
+          0.0
+        ],
+        "ci95_acc_pp": [
+          -0.0,
+          -0.0
+        ],
+        "leave_one_doc_out_cer": {
+          "min": 0.0,
+          "max": 0.0
+        },
+        "better_pages": 0,
+        "worse_pages": 0,
+        "tied_pages": 142
+      }
+    }
+  },
+  "by_category": {
+    "general": {
+      "pages": 71,
+      "documents": 15,
+      "ref_chars": 108641,
+      "methods": {
+        "baseline": {
+          "edit_distance": 3074,
+          "pooled_cer": 0.028295026739444593,
+          "pooled_acc_pct": 97.17049732605554,
+          "page_mean_acc_pct": 96.19738163346429
+        },
+        "visual_prev": {
+          "edit_distance": 3071,
+          "pooled_cer": 0.028267412855183586,
+          "pooled_acc_pct": 97.17325871448163,
+          "page_mean_acc_pct": 96.20004465382408
+        },
+        "pysr": {
+          "edit_distance": 3074,
+          "pooled_cer": 0.028295026739444593,
+          "pooled_acc_pct": 97.17049732605554,
+          "page_mean_acc_pct": 96.19738163346429
+        },
+        "linear": {
+          "edit_distance": 3074,
+          "pooled_cer": 0.028295026739444593,
+          "pooled_acc_pct": 97.17049732605554,
+          "page_mean_acc_pct": 96.19738163346429
+        }
+      },
+      "comparisons": {
+        "visual_prev_minus_baseline": {
+          "delta_cer": -2.7613884261006433e-05,
+          "delta_pp": 0.002761388426100643,
+          "ci95_cer": [
+            -8.947333761525252e-05,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            0.00894733376152525
+          ],
+          "leave_one_doc_out_cer": {
+            "min": -3.107391448458734e-05,
+            "max": 0.0
+          },
+          "better_pages": 2,
+          "worse_pages": 0,
+          "tied_pages": 69
+        },
+        "pysr_minus_baseline": {
+          "delta_cer": 0.0,
+          "delta_pp": -0.0,
+          "ci95_cer": [
+            0.0,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.0
+          },
+          "better_pages": 0,
+          "worse_pages": 0,
+          "tied_pages": 71
+        },
+        "linear_minus_baseline": {
+          "delta_cer": 0.0,
+          "delta_pp": -0.0,
+          "ci95_cer": [
+            0.0,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.0
+          },
+          "better_pages": 0,
+          "worse_pages": 0,
+          "tied_pages": 71
+        },
+        "pysr_minus_visual_prev": {
+          "delta_cer": 2.7613884261006433e-05,
+          "delta_pp": -0.002761388426100643,
+          "ci95_cer": [
+            0.0,
+            8.947333761525252e-05
+          ],
+          "ci95_acc_pp": [
+            -0.00894733376152525,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 3.107391448458734e-05
+          },
+          "better_pages": 0,
+          "worse_pages": 2,
+          "tied_pages": 69
+        },
+        "pysr_minus_linear": {
+          "delta_cer": 0.0,
+          "delta_pp": -0.0,
+          "ci95_cer": [
+            0.0,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.0
+          },
+          "better_pages": 0,
+          "worse_pages": 0,
+          "tied_pages": 71
+        }
+      }
+    },
+    "tables": {
+      "pages": 5,
+      "documents": 5,
+      "ref_chars": 8379,
+      "methods": {
+        "baseline": {
+          "edit_distance": 233,
+          "pooled_cer": 0.027807614273779688,
+          "pooled_acc_pct": 97.21923857262203,
+          "page_mean_acc_pct": 97.12230663986534
+        },
+        "visual_prev": {
+          "edit_distance": 231,
+          "pooled_cer": 0.02756892230576441,
+          "pooled_acc_pct": 97.24310776942356,
+          "page_mean_acc_pct": 97.14486727156303
+        },
+        "pysr": {
+          "edit_distance": 233,
+          "pooled_cer": 0.027807614273779688,
+          "pooled_acc_pct": 97.21923857262203,
+          "page_mean_acc_pct": 97.12230663986534
+        },
+        "linear": {
+          "edit_distance": 233,
+          "pooled_cer": 0.027807614273779688,
+          "pooled_acc_pct": 97.21923857262203,
+          "page_mean_acc_pct": 97.12230663986534
+        }
+      },
+      "comparisons": {
+        "visual_prev_minus_baseline": {
+          "delta_cer": -0.00023869196801527628,
+          "delta_pp": 0.023869196801527628,
+          "ci95_cer": [
+            -0.0007093875620714117,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            0.07093875620714117
+          ],
+          "leave_one_doc_out_cer": {
+            "min": -0.00031953986259785906,
+            "max": 0.0
+          },
+          "better_pages": 1,
+          "worse_pages": 0,
+          "tied_pages": 4
+        },
+        "pysr_minus_baseline": {
+          "delta_cer": 0.0,
+          "delta_pp": -0.0,
+          "ci95_cer": [
+            0.0,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.0
+          },
+          "better_pages": 0,
+          "worse_pages": 0,
+          "tied_pages": 5
+        },
+        "linear_minus_baseline": {
+          "delta_cer": 0.0,
+          "delta_pp": -0.0,
+          "ci95_cer": [
+            0.0,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.0
+          },
+          "better_pages": 0,
+          "worse_pages": 0,
+          "tied_pages": 5
+        },
+        "pysr_minus_visual_prev": {
+          "delta_cer": 0.00023869196801527628,
+          "delta_pp": -0.023869196801527628,
+          "ci95_cer": [
+            0.0,
+            0.0007093875620714117
+          ],
+          "ci95_acc_pp": [
+            -0.07093875620714117,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.00031953986259785906
+          },
+          "better_pages": 0,
+          "worse_pages": 1,
+          "tied_pages": 4
+        },
+        "pysr_minus_linear": {
+          "delta_cer": 0.0,
+          "delta_pp": -0.0,
+          "ci95_cer": [
+            0.0,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.0
+          },
+          "better_pages": 0,
+          "worse_pages": 0,
+          "tied_pages": 5
+        }
+      }
+    },
+    "old_books": {
+      "pages": 54,
+      "documents": 11,
+      "ref_chars": 47025,
+      "methods": {
+        "baseline": {
+          "edit_distance": 5828,
+          "pooled_cer": 0.12393407761828815,
+          "pooled_acc_pct": 87.60659223817119,
+          "page_mean_acc_pct": 84.8299245797846
+        },
+        "visual_prev": {
+          "edit_distance": 5827,
+          "pooled_cer": 0.12391281233386496,
+          "pooled_acc_pct": 87.6087187666135,
+          "page_mean_acc_pct": 84.83214672848408
+        },
+        "pysr": {
+          "edit_distance": 5828,
+          "pooled_cer": 0.12393407761828815,
+          "pooled_acc_pct": 87.60659223817119,
+          "page_mean_acc_pct": 84.8299245797846
+        },
+        "linear": {
+          "edit_distance": 5828,
+          "pooled_cer": 0.12393407761828815,
+          "pooled_acc_pct": 87.60659223817119,
+          "page_mean_acc_pct": 84.8299245797846
+        }
+      },
+      "comparisons": {
+        "visual_prev_minus_baseline": {
+          "delta_cer": -2.126528442317916e-05,
+          "delta_pp": 0.0021265284423179157,
+          "ci95_cer": [
+            -9.241943861994726e-05,
+            4.8148857030811635e-05
+          ],
+          "ci95_acc_pp": [
+            -0.004814885703081163,
+            0.009241943861994726
+          ],
+          "leave_one_doc_out_cer": {
+            "min": -4.940467368213033e-05,
+            "max": 0.0
+          },
+          "better_pages": 2,
+          "worse_pages": 1,
+          "tied_pages": 51
+        },
+        "pysr_minus_baseline": {
+          "delta_cer": 0.0,
+          "delta_pp": -0.0,
+          "ci95_cer": [
+            0.0,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.0
+          },
+          "better_pages": 0,
+          "worse_pages": 0,
+          "tied_pages": 54
+        },
+        "linear_minus_baseline": {
+          "delta_cer": 0.0,
+          "delta_pp": -0.0,
+          "ci95_cer": [
+            0.0,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.0
+          },
+          "better_pages": 0,
+          "worse_pages": 0,
+          "tied_pages": 54
+        },
+        "pysr_minus_visual_prev": {
+          "delta_cer": 2.126528442317916e-05,
+          "delta_pp": -0.0021265284423179157,
+          "ci95_cer": [
+            -4.814885703081164e-05,
+            9.241943861994722e-05
+          ],
+          "ci95_acc_pp": [
+            -0.009241943861994721,
+            0.004814885703081164
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 4.940467368213033e-05
+          },
+          "better_pages": 1,
+          "worse_pages": 2,
+          "tied_pages": 51
+        },
+        "pysr_minus_linear": {
+          "delta_cer": 0.0,
+          "delta_pp": -0.0,
+          "ci95_cer": [
+            0.0,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.0
+          },
+          "better_pages": 0,
+          "worse_pages": 0,
+          "tied_pages": 54
+        }
+      }
+    },
+    "photos": {
+      "pages": 0,
+      "documents": 0,
+      "ref_chars": 0
+    },
+    "charts": {
+      "pages": 12,
+      "documents": 12,
+      "ref_chars": 16564,
+      "methods": {
+        "baseline": {
+          "edit_distance": 4569,
+          "pooled_cer": 0.27583916928278196,
+          "pooled_acc_pct": 72.4160830717218,
+          "page_mean_acc_pct": 67.59060148794482
+        },
+        "visual_prev": {
+          "edit_distance": 4569,
+          "pooled_cer": 0.27583916928278196,
+          "pooled_acc_pct": 72.4160830717218,
+          "page_mean_acc_pct": 67.59060148794482
+        },
+        "pysr": {
+          "edit_distance": 4569,
+          "pooled_cer": 0.27583916928278196,
+          "pooled_acc_pct": 72.4160830717218,
+          "page_mean_acc_pct": 67.59060148794482
+        },
+        "linear": {
+          "edit_distance": 4569,
+          "pooled_cer": 0.27583916928278196,
+          "pooled_acc_pct": 72.4160830717218,
+          "page_mean_acc_pct": 67.59060148794482
+        }
+      },
+      "comparisons": {
+        "visual_prev_minus_baseline": {
+          "delta_cer": 0.0,
+          "delta_pp": -0.0,
+          "ci95_cer": [
+            0.0,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.0
+          },
+          "better_pages": 0,
+          "worse_pages": 0,
+          "tied_pages": 12
+        },
+        "pysr_minus_baseline": {
+          "delta_cer": 0.0,
+          "delta_pp": -0.0,
+          "ci95_cer": [
+            0.0,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.0
+          },
+          "better_pages": 0,
+          "worse_pages": 0,
+          "tied_pages": 12
+        },
+        "linear_minus_baseline": {
+          "delta_cer": 0.0,
+          "delta_pp": -0.0,
+          "ci95_cer": [
+            0.0,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.0
+          },
+          "better_pages": 0,
+          "worse_pages": 0,
+          "tied_pages": 12
+        },
+        "pysr_minus_visual_prev": {
+          "delta_cer": 0.0,
+          "delta_pp": -0.0,
+          "ci95_cer": [
+            0.0,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.0
+          },
+          "better_pages": 0,
+          "worse_pages": 0,
+          "tied_pages": 12
+        },
+        "pysr_minus_linear": {
+          "delta_cer": 0.0,
+          "delta_pp": -0.0,
+          "ci95_cer": [
+            0.0,
+            0.0
+          ],
+          "ci95_acc_pp": [
+            -0.0,
+            -0.0
+          ],
+          "leave_one_doc_out_cer": {
+            "min": 0.0,
+            "max": 0.0
+          },
+          "better_pages": 0,
+          "worse_pages": 0,
+          "tied_pages": 12
+        }
+      }
+    }
+  },
+  "by_region_kind": {
+    "body": {
+      "pages_with_region": 142,
+      "edits": {
+        "visual_prev": 8,
+        "pysr": 0,
+        "linear": 0
+      },
+      "page_level_summary": {
+        "pages": 142,
+        "documents": 43,
+        "ref_chars": 180609,
+        "methods": {
+          "baseline": {
+            "edit_distance": 13704,
+            "pooled_cer": 0.07587661744431341,
+            "pooled_acc_pct": 92.41233825556866,
+            "page_mean_acc_pct": 89.48963925590843
+          },
+          "visual_prev": {
+            "edit_distance": 13698,
+            "pooled_cer": 0.07584339650847964,
+            "pooled_acc_pct": 92.41566034915203,
+            "page_mean_acc_pct": 89.49261019699156
+          },
+          "pysr": {
+            "edit_distance": 13704,
+            "pooled_cer": 0.07587661744431341,
+            "pooled_acc_pct": 92.41233825556866,
+            "page_mean_acc_pct": 89.48963925590843
+          },
+          "linear": {
+            "edit_distance": 13704,
+            "pooled_cer": 0.07587661744431341,
+            "pooled_acc_pct": 92.41233825556866,
+            "page_mean_acc_pct": 89.48963925590843
+          }
+        },
+        "comparisons": {
+          "visual_prev_minus_baseline": {
+            "delta_cer": -3.3220935833762436e-05,
+            "delta_pp": 0.0033220935833762435,
+            "ci95_cer": [
+              -8.011762971952321e-05,
+              4.9278244200677005e-06
+            ],
+            "ci95_acc_pp": [
+              -0.00049278244200677,
+              0.008011762971952321
+            ],
+            "leave_one_doc_out_cer": {
+              "min": -4.021463123183161e-05,
+              "max": -1.751773670841727e-05
+            },
+            "better_pages": 5,
+            "worse_pages": 1,
+            "tied_pages": 136
+          },
+          "pysr_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 142
+          },
+          "linear_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 142
+          },
+          "pysr_minus_visual_prev": {
+            "delta_cer": 3.3220935833762436e-05,
+            "delta_pp": -0.0033220935833762435,
+            "ci95_cer": [
+              -4.9278244200677064e-06,
+              8.01176297195232e-05
+            ],
+            "ci95_acc_pp": [
+              -0.00801176297195232,
+              0.0004927824420067707
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 1.751773670841727e-05,
+              "max": 4.021463123183161e-05
+            },
+            "better_pages": 1,
+            "worse_pages": 5,
+            "tied_pages": 136
+          },
+          "pysr_minus_linear": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 142
+          }
+        }
+      }
+    },
+    "chart": {
+      "pages_with_region": 12,
+      "edits": {
+        "visual_prev": 0,
+        "pysr": 0,
+        "linear": 0
+      },
+      "page_level_summary": {
+        "pages": 12,
+        "documents": 12,
+        "ref_chars": 16564,
+        "methods": {
+          "baseline": {
+            "edit_distance": 4569,
+            "pooled_cer": 0.27583916928278196,
+            "pooled_acc_pct": 72.4160830717218,
+            "page_mean_acc_pct": 67.59060148794482
+          },
+          "visual_prev": {
+            "edit_distance": 4569,
+            "pooled_cer": 0.27583916928278196,
+            "pooled_acc_pct": 72.4160830717218,
+            "page_mean_acc_pct": 67.59060148794482
+          },
+          "pysr": {
+            "edit_distance": 4569,
+            "pooled_cer": 0.27583916928278196,
+            "pooled_acc_pct": 72.4160830717218,
+            "page_mean_acc_pct": 67.59060148794482
+          },
+          "linear": {
+            "edit_distance": 4569,
+            "pooled_cer": 0.27583916928278196,
+            "pooled_acc_pct": 72.4160830717218,
+            "page_mean_acc_pct": 67.59060148794482
+          }
+        },
+        "comparisons": {
+          "visual_prev_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 12
+          },
+          "pysr_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 12
+          },
+          "linear_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 12
+          },
+          "pysr_minus_visual_prev": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 12
+          },
+          "pysr_minus_linear": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 12
+          }
+        }
+      }
+    },
+    "footer": {
+      "pages_with_region": 32,
+      "edits": {
+        "visual_prev": 0,
+        "pysr": 0,
+        "linear": 0
+      },
+      "page_level_summary": {
+        "pages": 32,
+        "documents": 20,
+        "ref_chars": 44395,
+        "methods": {
+          "baseline": {
+            "edit_distance": 5546,
+            "pooled_cer": 0.12492397792544205,
+            "pooled_acc_pct": 87.50760220745579,
+            "page_mean_acc_pct": 84.72992776599618
+          },
+          "visual_prev": {
+            "edit_distance": 5545,
+            "pooled_cer": 0.12490145286631378,
+            "pooled_acc_pct": 87.50985471336861,
+            "page_mean_acc_pct": 84.7332000173051
+          },
+          "pysr": {
+            "edit_distance": 5546,
+            "pooled_cer": 0.12492397792544205,
+            "pooled_acc_pct": 87.50760220745579,
+            "page_mean_acc_pct": 84.72992776599618
+          },
+          "linear": {
+            "edit_distance": 5546,
+            "pooled_cer": 0.12492397792544205,
+            "pooled_acc_pct": 87.50760220745579,
+            "page_mean_acc_pct": 84.72992776599618
+          }
+        },
+        "comparisons": {
+          "visual_prev_minus_baseline": {
+            "delta_cer": -2.2525059128280213e-05,
+            "delta_pp": 0.002252505912828021,
+            "ci95_cer": [
+              -7.092412371641386e-05,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              0.007092412371641386
+            ],
+            "leave_one_doc_out_cer": {
+              "min": -3.096166945321692e-05,
+              "max": 0.0
+            },
+            "better_pages": 1,
+            "worse_pages": 0,
+            "tied_pages": 31
+          },
+          "pysr_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 32
+          },
+          "linear_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 32
+          },
+          "pysr_minus_visual_prev": {
+            "delta_cer": 2.2525059128280213e-05,
+            "delta_pp": -0.002252505912828021,
+            "ci95_cer": [
+              0.0,
+              7.092412371641386e-05
+            ],
+            "ci95_acc_pp": [
+              -0.007092412371641386,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 3.096166945321692e-05
+            },
+            "better_pages": 0,
+            "worse_pages": 1,
+            "tied_pages": 31
+          },
+          "pysr_minus_linear": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 32
+          }
+        }
+      }
+    },
+    "header": {
+      "pages_with_region": 103,
+      "edits": {
+        "visual_prev": 0,
+        "pysr": 0,
+        "linear": 0
+      },
+      "page_level_summary": {
+        "pages": 103,
+        "documents": 33,
+        "ref_chars": 144628,
+        "methods": {
+          "baseline": {
+            "edit_distance": 8275,
+            "pooled_cer": 0.057215753519373844,
+            "pooled_acc_pct": 94.27842464806263,
+            "page_mean_acc_pct": 92.88615716559647
+          },
+          "visual_prev": {
+            "edit_distance": 8270,
+            "pooled_cer": 0.05718118206709628,
+            "pooled_acc_pct": 94.28188179329037,
+            "page_mean_acc_pct": 92.88923640435299
+          },
+          "pysr": {
+            "edit_distance": 8275,
+            "pooled_cer": 0.057215753519373844,
+            "pooled_acc_pct": 94.27842464806263,
+            "page_mean_acc_pct": 92.88615716559647
+          },
+          "linear": {
+            "edit_distance": 8275,
+            "pooled_cer": 0.057215753519373844,
+            "pooled_acc_pct": 94.27842464806263,
+            "page_mean_acc_pct": 92.88615716559647
+          }
+        },
+        "comparisons": {
+          "visual_prev_minus_baseline": {
+            "delta_cer": -3.457145227756728e-05,
+            "delta_pp": 0.0034571452277567275,
+            "ci95_cer": [
+              -9.536708412671317e-05,
+              8.316109528450235e-06
+            ],
+            "ci95_acc_pp": [
+              -0.0008316109528450235,
+              0.009536708412671317
+            ],
+            "leave_one_doc_out_cer": {
+              "min": -4.345149726617663e-05,
+              "max": -1.478480713219096e-05
+            },
+            "better_pages": 4,
+            "worse_pages": 1,
+            "tied_pages": 98
+          },
+          "pysr_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 103
+          },
+          "linear_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 103
+          },
+          "pysr_minus_visual_prev": {
+            "delta_cer": 3.457145227756728e-05,
+            "delta_pp": -0.0034571452277567275,
+            "ci95_cer": [
+              -8.31610952845024e-06,
+              9.536708412671316e-05
+            ],
+            "ci95_acc_pp": [
+              -0.009536708412671317,
+              0.000831610952845024
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 1.478480713219096e-05,
+              "max": 4.345149726617663e-05
+            },
+            "better_pages": 1,
+            "worse_pages": 4,
+            "tied_pages": 98
+          },
+          "pysr_minus_linear": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 103
+          }
+        }
+      }
+    },
+    "image": {
+      "pages_with_region": 15,
+      "edits": {
+        "visual_prev": 0,
+        "pysr": 0,
+        "linear": 0
+      },
+      "page_level_summary": {
+        "pages": 15,
+        "documents": 7,
+        "ref_chars": 16541,
+        "methods": {
+          "baseline": {
+            "edit_distance": 1472,
+            "pooled_cer": 0.08899099208028535,
+            "pooled_acc_pct": 91.10090079197147,
+            "page_mean_acc_pct": 89.87086367725237
+          },
+          "visual_prev": {
+            "edit_distance": 1472,
+            "pooled_cer": 0.08899099208028535,
+            "pooled_acc_pct": 91.10090079197147,
+            "page_mean_acc_pct": 89.87086367725237
+          },
+          "pysr": {
+            "edit_distance": 1472,
+            "pooled_cer": 0.08899099208028535,
+            "pooled_acc_pct": 91.10090079197147,
+            "page_mean_acc_pct": 89.87086367725237
+          },
+          "linear": {
+            "edit_distance": 1472,
+            "pooled_cer": 0.08899099208028535,
+            "pooled_acc_pct": 91.10090079197147,
+            "page_mean_acc_pct": 89.87086367725237
+          }
+        },
+        "comparisons": {
+          "visual_prev_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 15
+          },
+          "pysr_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 15
+          },
+          "linear_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 15
+          },
+          "pysr_minus_visual_prev": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 15
+          },
+          "pysr_minus_linear": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 15
+          }
+        }
+      }
+    },
+    "stamp": {
+      "pages_with_region": 2,
+      "edits": {
+        "visual_prev": 0,
+        "pysr": 0,
+        "linear": 0
+      },
+      "page_level_summary": {
+        "pages": 2,
+        "documents": 2,
+        "ref_chars": 2632,
+        "methods": {
+          "baseline": {
+            "edit_distance": 1022,
+            "pooled_cer": 0.3882978723404255,
+            "pooled_acc_pct": 61.170212765957444,
+            "page_mean_acc_pct": 64.92945937164167
+          },
+          "visual_prev": {
+            "edit_distance": 1022,
+            "pooled_cer": 0.3882978723404255,
+            "pooled_acc_pct": 61.170212765957444,
+            "page_mean_acc_pct": 64.92945937164167
+          },
+          "pysr": {
+            "edit_distance": 1022,
+            "pooled_cer": 0.3882978723404255,
+            "pooled_acc_pct": 61.170212765957444,
+            "page_mean_acc_pct": 64.92945937164167
+          },
+          "linear": {
+            "edit_distance": 1022,
+            "pooled_cer": 0.3882978723404255,
+            "pooled_acc_pct": 61.170212765957444,
+            "page_mean_acc_pct": 64.92945937164167
+          }
+        },
+        "comparisons": {
+          "visual_prev_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 2
+          },
+          "pysr_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 2
+          },
+          "linear_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 2
+          },
+          "pysr_minus_visual_prev": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 2
+          },
+          "pysr_minus_linear": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 2
+          }
+        }
+      }
+    },
+    "table": {
+      "pages_with_region": 16,
+      "edits": {
+        "visual_prev": 0,
+        "pysr": 0,
+        "linear": 0
+      },
+      "page_level_summary": {
+        "pages": 16,
+        "documents": 12,
+        "ref_chars": 17859,
+        "methods": {
+          "baseline": {
+            "edit_distance": 2964,
+            "pooled_cer": 0.16596673945909626,
+            "pooled_acc_pct": 83.40332605409037,
+            "page_mean_acc_pct": 76.58731946774873
+          },
+          "visual_prev": {
+            "edit_distance": 2962,
+            "pooled_cer": 0.165854751105885,
+            "pooled_acc_pct": 83.4145248894115,
+            "page_mean_acc_pct": 76.59436966515426
+          },
+          "pysr": {
+            "edit_distance": 2964,
+            "pooled_cer": 0.16596673945909626,
+            "pooled_acc_pct": 83.40332605409037,
+            "page_mean_acc_pct": 76.58731946774873
+          },
+          "linear": {
+            "edit_distance": 2964,
+            "pooled_cer": 0.16596673945909626,
+            "pooled_acc_pct": 83.40332605409037,
+            "page_mean_acc_pct": 76.58731946774873
+          }
+        },
+        "comparisons": {
+          "visual_prev_minus_baseline": {
+            "delta_cer": -0.00011198835321126603,
+            "delta_pp": 0.011198835321126603,
+            "ci95_cer": [
+              -0.000358169397336301,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              0.0358169397336301
+            ],
+            "leave_one_doc_out_cer": {
+              "min": -0.00013395847287340923,
+              "max": 0.0
+            },
+            "better_pages": 1,
+            "worse_pages": 0,
+            "tied_pages": 15
+          },
+          "pysr_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 16
+          },
+          "linear_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 16
+          },
+          "pysr_minus_visual_prev": {
+            "delta_cer": 0.00011198835321126603,
+            "delta_pp": -0.011198835321126603,
+            "ci95_cer": [
+              0.0,
+              0.00035816939733630094
+            ],
+            "ci95_acc_pp": [
+              -0.03581693973363009,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.00013395847287340923
+            },
+            "better_pages": 0,
+            "worse_pages": 1,
+            "tied_pages": 15
+          },
+          "pysr_minus_linear": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 16
+          }
+        }
+      }
+    },
+    "watermark": {
+      "pages_with_region": 7,
+      "edits": {
+        "visual_prev": 0,
+        "pysr": 0,
+        "linear": 0
+      },
+      "page_level_summary": {
+        "pages": 7,
+        "documents": 2,
+        "ref_chars": 13746,
+        "methods": {
+          "baseline": {
+            "edit_distance": 793,
+            "pooled_cer": 0.057689509675541976,
+            "pooled_acc_pct": 94.2310490324458,
+            "page_mean_acc_pct": 93.19743200416691
+          },
+          "visual_prev": {
+            "edit_distance": 793,
+            "pooled_cer": 0.057689509675541976,
+            "pooled_acc_pct": 94.2310490324458,
+            "page_mean_acc_pct": 93.19743200416691
+          },
+          "pysr": {
+            "edit_distance": 793,
+            "pooled_cer": 0.057689509675541976,
+            "pooled_acc_pct": 94.2310490324458,
+            "page_mean_acc_pct": 93.19743200416691
+          },
+          "linear": {
+            "edit_distance": 793,
+            "pooled_cer": 0.057689509675541976,
+            "pooled_acc_pct": 94.2310490324458,
+            "page_mean_acc_pct": 93.19743200416691
+          }
+        },
+        "comparisons": {
+          "visual_prev_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 7
+          },
+          "pysr_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 7
+          },
+          "linear_minus_baseline": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 7
+          },
+          "pysr_minus_visual_prev": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 7
+          },
+          "pysr_minus_linear": {
+            "delta_cer": 0.0,
+            "delta_pp": -0.0,
+            "ci95_cer": [
+              0.0,
+              0.0
+            ],
+            "ci95_acc_pp": [
+              -0.0,
+              -0.0
+            ],
+            "leave_one_doc_out_cer": {
+              "min": 0.0,
+              "max": 0.0
+            },
+            "better_pages": 0,
+            "worse_pages": 0,
+            "tied_pages": 7
+          }
+        }
+      }
+    }
+  },
+  "diagnostics": {
+    "visual_prev": {
+      "accepted_edits": 8,
+      "outcomes": {
+        "abstained": 905,
+        "unaligned": 3,
+        "wrong_to_right": 5
+      },
+      "gate": {
+        "candidates": 910,
+        "pixel_pass": 82,
+        "lm_pass": 24,
+        "guard_blocked": 6,
+        "outside_word": 10,
+        "split_word": 0,
+        "accepted": 8
+      },
+      "precision_w2r_over_proposed": 0.625,
+      "recall_w2r_over_base_errors": 0.021186,
+      "by_pair": {
+        "คด": {
+          "wrong_to_right": 1
+        },
+        "คต": {
+          "unaligned": 1,
+          "wrong_to_right": 2
+        },
+        "ดต": {
+          "wrong_to_right": 1,
+          "unaligned": 1
+        },
+        "ตด": {
+          "unaligned": 1,
+          "wrong_to_right": 1
+        }
+      }
+    },
+    "pysr": {
+      "accepted_edits": 0,
+      "outcomes": {
+        "abstained": 924
+      },
+      "gate": {
+        "candidates": 910,
+        "pixel_pass": 10,
+        "lm_pass": 4,
+        "guard_blocked": 4,
+        "outside_word": 0,
+        "split_word": 0
+      },
+      "precision_w2r_over_proposed": null,
+      "recall_w2r_over_base_errors": 0.0,
+      "by_pair": {}
+    },
+    "linear": {
+      "accepted_edits": 0,
+      "outcomes": {
+        "abstained": 924
+      },
+      "gate": {
+        "candidates": 910,
+        "pixel_pass": 0,
+        "lm_pass": 0,
+        "guard_blocked": 0,
+        "outside_word": 0,
+        "split_word": 0
+      },
+      "precision_w2r_over_proposed": null,
+      "recall_w2r_over_base_errors": 0.0,
+      "by_pair": {}
+    }
+  },
+  "worse_pages": {
+    "visual_prev": [
+      {
+        "id": "ws3_50924",
+        "category": "old_books",
+        "dist_baseline": 57,
+        "dist_method": 58,
+        "delta_dist": 1
+      }
+    ],
+    "pysr": [],
+    "linear": []
+  },
+  "timing": {
+    "pages": 16,
+    "runs_per_page_per_method": 2,
+    "threads": "2",
+    "total_ms": {
+      "baseline": {
+        "median_ms": 4423.808,
+        "p95_ms": 10235.028,
+        "mean_ms": 5138.907
+      },
+      "visual_prev": {
+        "median_ms": 4354.418,
+        "p95_ms": 9948.525,
+        "mean_ms": 5218.354
+      },
+      "pysr": {
+        "median_ms": 4477.55,
+        "p95_ms": 9252.81,
+        "mean_ms": 5352.365
+      },
+      "linear": {
+        "median_ms": 4586.372,
+        "p95_ms": 10918.267,
+        "mean_ms": 5397.885
+      }
+    },
+    "verifier_only_ms": {
+      "baseline": {
+        "median_ms": 0.0,
+        "p95_ms": 0.0,
+        "mean_ms": 0.0
+      },
+      "visual_prev": {
+        "median_ms": 1.342,
+        "p95_ms": 6.235,
+        "mean_ms": 2.052
+      },
+      "pysr": {
+        "median_ms": 0.063,
+        "p95_ms": 0.277,
+        "mean_ms": 0.093
+      },
+      "linear": {
+        "median_ms": 0.067,
+        "p95_ms": 0.156,
+        "mean_ms": 0.07
+      }
+    }
+  }
+}
