@@ -1,0 +1,648 @@
+{
+  "base_rev": "e9d707a",
+  "new_rev": "baecd54b3505cc2b603e2079a67365ff3bdf823a",
+  "threads": "2",
+  "unseen_142": {
+    "screening": {
+      "candidates": 143,
+      "kept": 142,
+      "excluded_total": 1,
+      "exclusions_by_reason": {
+        "near_duplicate_prior_text": 1
+      },
+      "excluded_items": [
+        {
+          "id": "ty_89D28873",
+          "source": "thaiocrbench_fresh",
+          "reason": "near_duplicate_prior_text"
+        }
+      ]
+    },
+    "baseline_spot_check": {
+      "rev": "e9d707a",
+      "pages": [
+        "ty_00A7F6E1",
+        "ty_3C4E8714",
+        "ty_3F29C686",
+        "ws3_43404"
+      ],
+      "exact_match": 4
+    },
+    "region_membership_valid": 142,
+    "overall": {
+      "pages": 142,
+      "documents": 43,
+      "ref_chars": 180609,
+      "pooled_cer_base": 0.07587661744431341,
+      "pooled_cer_new": 0.07578802828209004,
+      "pooled_delta_cer": -8.85891622233665e-05,
+      "pooled_delta_pp": 0.00885891622233665,
+      "pooled_ci95_cer": [
+        -0.00031474753287461904,
+        0.0
+      ],
+      "pooled_ci95_acc_pp": [
+        -0.0,
+        0.0314747532874619
+      ],
+      "leave_one_doc_out_cer": {
+        "min": -9.494872768704899e-05,
+        "max": 0.0
+      },
+      "page_mean_acc_base_pct": 89.4896429577465,
+      "page_mean_acc_new_pct": 89.50814507042254,
+      "page_mean_delta_pp": 0.018502112676056334,
+      "page_mean_ci95_pp": [
+        0.0,
+        0.06460573770491802
+      ],
+      "better": 1,
+      "worse": 0,
+      "tied": 141,
+      "changed": 1
+    },
+    "by_category": {
+      "general": {
+        "pages": 71,
+        "documents": 15,
+        "ref_chars": 108641,
+        "pooled_cer_base": 0.028295026739444593,
+        "pooled_cer_new": 0.028295026739444593,
+        "pooled_delta_cer": 0.0,
+        "pooled_delta_pp": -0.0,
+        "pooled_ci95_cer": [
+          0.0,
+          0.0
+        ],
+        "pooled_ci95_acc_pp": [
+          -0.0,
+          -0.0
+        ],
+        "leave_one_doc_out_cer": {
+          "min": 0.0,
+          "max": 0.0
+        },
+        "page_mean_acc_base_pct": 96.19738450704226,
+        "page_mean_acc_new_pct": 96.19738450704226,
+        "page_mean_delta_pp": 0.0,
+        "page_mean_ci95_pp": [
+          0.0,
+          0.0
+        ],
+        "better": 0,
+        "worse": 0,
+        "tied": 71,
+        "changed": 0
+      },
+      "tables": {
+        "pages": 5,
+        "documents": 5,
+        "ref_chars": 8379,
+        "pooled_cer_base": 0.027807614273779688,
+        "pooled_cer_new": 0.027807614273779688,
+        "pooled_delta_cer": 0.0,
+        "pooled_delta_pp": -0.0,
+        "pooled_ci95_cer": [
+          0.0,
+          0.0
+        ],
+        "pooled_ci95_acc_pp": [
+          -0.0,
+          -0.0
+        ],
+        "leave_one_doc_out_cer": {
+          "min": 0.0,
+          "max": 0.0
+        },
+        "page_mean_acc_base_pct": 97.12229999999998,
+        "page_mean_acc_new_pct": 97.12229999999998,
+        "page_mean_delta_pp": 0.0,
+        "page_mean_ci95_pp": [
+          0.0,
+          0.0
+        ],
+        "better": 0,
+        "worse": 0,
+        "tied": 5,
+        "changed": 0
+      },
+      "old_books": {
+        "pages": 54,
+        "documents": 11,
+        "ref_chars": 47025,
+        "pooled_cer_base": 0.12393407761828815,
+        "pooled_cer_new": 0.12393407761828815,
+        "pooled_delta_cer": 0.0,
+        "pooled_delta_pp": -0.0,
+        "pooled_ci95_cer": [
+          0.0,
+          0.0
+        ],
+        "pooled_ci95_acc_pp": [
+          -0.0,
+          -0.0
+        ],
+        "leave_one_doc_out_cer": {
+          "min": 0.0,
+          "max": 0.0
+        },
+        "page_mean_acc_base_pct": 84.82993333333334,
+        "page_mean_acc_new_pct": 84.82993333333334,
+        "page_mean_delta_pp": 0.0,
+        "page_mean_ci95_pp": [
+          0.0,
+          0.0
+        ],
+        "better": 0,
+        "worse": 0,
+        "tied": 54,
+        "changed": 0
+      },
+      "charts": {
+        "pages": 12,
+        "documents": 12,
+        "ref_chars": 16564,
+        "pooled_cer_base": 0.27583916928278196,
+        "pooled_cer_new": 0.27487321902922,
+        "pooled_delta_cer": -0.0009659502535619416,
+        "pooled_delta_pp": 0.09659502535619416,
+        "pooled_ci95_cer": [
+          -0.0035322817454878763,
+          0.0
+        ],
+        "pooled_ci95_acc_pp": [
+          -0.0,
+          0.35322817454878763
+        ],
+        "leave_one_doc_out_cer": {
+          "min": -0.0011734506784011735,
+          "max": 0.0
+        },
+        "page_mean_acc_base_pct": 67.59059166666667,
+        "page_mean_acc_new_pct": 67.80953333333333,
+        "page_mean_delta_pp": 0.21894166666666662,
+        "page_mean_ci95_pp": [
+          0.0,
+          0.6568249999999999
+        ],
+        "better": 1,
+        "worse": 0,
+        "tied": 11,
+        "changed": 1
+      }
+    },
+    "changed_pages": [
+      {
+        "id": "ty_A448D1F5",
+        "category": "charts",
+        "delta_acc_pp": 2.6273,
+        "acc_base_pct": 2.13,
+        "acc_new_pct": 4.76,
+        "lines_base": 144,
+        "lines_new": 144,
+        "dist_base": 596,
+        "dist_new": 580,
+        "ref_chars": 609
+      }
+    ],
+    "elapsed_s": 115.8
+  },
+  "timing_32_pairs": {
+    "summary": {
+      "pages": 16,
+      "pairs": 32,
+      "runs": 64,
+      "threads": "2",
+      "deterministic_repeatability_ok": true,
+      "region_membership_valid": 64,
+      "base_mean_ms": 3475.06,
+      "new_mean_ms": 3472.73,
+      "base_median_ms": 3128.64,
+      "new_median_ms": 3120.03,
+      "base_p95_ms": 5582.79,
+      "new_p95_ms": 5595.12,
+      "total_change_pct": -0.067,
+      "median_pair_diff_ms": -1.07,
+      "mean_pair_diff_ms": -2.32,
+      "mean_json_byte_diff": 0.1
+    },
+    "rows": [
+      {
+        "category": "government",
+        "page": "ws3_46262",
+        "trial": 0,
+        "new_first": false,
+        "base_ms": 2814.969,
+        "base_bytes": 25745,
+        "base_lines": 25,
+        "new_ms": 2797.776,
+        "new_bytes": 25743,
+        "new_lines": 25,
+        "diff_ms": -17.193
+      },
+      {
+        "category": "government",
+        "page": "ws3_46262",
+        "trial": 1,
+        "new_first": true,
+        "new_ms": 2806.215,
+        "new_bytes": 25743,
+        "new_lines": 25,
+        "base_ms": 2827.478,
+        "base_bytes": 25744,
+        "base_lines": 25,
+        "diff_ms": -21.263
+      },
+      {
+        "category": "government",
+        "page": "ws3_58753",
+        "trial": 0,
+        "new_first": true,
+        "new_ms": 2756.407,
+        "new_bytes": 30066,
+        "new_lines": 31,
+        "base_ms": 2753.877,
+        "base_bytes": 30067,
+        "base_lines": 31,
+        "diff_ms": 2.53
+      },
+      {
+        "category": "government",
+        "page": "ws3_58753",
+        "trial": 1,
+        "new_first": false,
+        "base_ms": 2732.329,
+        "base_bytes": 30067,
+        "base_lines": 31,
+        "new_ms": 2696.058,
+        "new_bytes": 30066,
+        "new_lines": 31,
+        "diff_ms": -36.271
+      },
+      {
+        "category": "old_books",
+        "page": "ws3_40663",
+        "trial": 0,
+        "new_first": false,
+        "base_ms": 2379.671,
+        "base_bytes": 24008,
+        "base_lines": 42,
+        "new_ms": 2389.21,
+        "new_bytes": 24008,
+        "new_lines": 42,
+        "diff_ms": 9.539
+      },
+      {
+        "category": "old_books",
+        "page": "ws3_40663",
+        "trial": 1,
+        "new_first": true,
+        "new_ms": 2374.781,
+        "new_bytes": 24003,
+        "new_lines": 42,
+        "base_ms": 2361.958,
+        "base_bytes": 24007,
+        "base_lines": 42,
+        "diff_ms": 12.823
+      },
+      {
+        "category": "old_books",
+        "page": "ws3_55364",
+        "trial": 0,
+        "new_first": true,
+        "new_ms": 3341.392,
+        "new_bytes": 22014,
+        "new_lines": 44,
+        "base_ms": 3303.531,
+        "base_bytes": 22013,
+        "base_lines": 44,
+        "diff_ms": 37.861
+      },
+      {
+        "category": "old_books",
+        "page": "ws3_55364",
+        "trial": 1,
+        "new_first": false,
+        "base_ms": 3309.864,
+        "base_bytes": 22014,
+        "base_lines": 44,
+        "new_ms": 3286.588,
+        "new_bytes": 22012,
+        "new_lines": 44,
+        "diff_ms": -23.276
+      },
+      {
+        "category": "business",
+        "page": "ty_45DCCC07",
+        "trial": 0,
+        "new_first": false,
+        "base_ms": 2953.739,
+        "base_bytes": 35607,
+        "base_lines": 60,
+        "new_ms": 2953.464,
+        "new_bytes": 35607,
+        "new_lines": 60,
+        "diff_ms": -0.275
+      },
+      {
+        "category": "business",
+        "page": "ty_45DCCC07",
+        "trial": 1,
+        "new_first": true,
+        "new_ms": 2923.085,
+        "new_bytes": 35607,
+        "new_lines": 60,
+        "base_ms": 2934.875,
+        "base_bytes": 35607,
+        "base_lines": 60,
+        "diff_ms": -11.79
+      },
+      {
+        "category": "business",
+        "page": "ty_CF96EBCD",
+        "trial": 0,
+        "new_first": true,
+        "new_ms": 4875.047,
+        "new_bytes": 31484,
+        "new_lines": 62,
+        "base_ms": 4871.144,
+        "base_bytes": 31482,
+        "base_lines": 62,
+        "diff_ms": 3.903
+      },
+      {
+        "category": "business",
+        "page": "ty_CF96EBCD",
+        "trial": 1,
+        "new_first": false,
+        "base_ms": 4880.818,
+        "base_bytes": 31482,
+        "base_lines": 62,
+        "new_ms": 4906.339,
+        "new_bytes": 31484,
+        "new_lines": 62,
+        "diff_ms": 25.521
+      },
+      {
+        "category": "photos",
+        "page": "ty_66F7F33B",
+        "trial": 0,
+        "new_first": false,
+        "base_ms": 2364.678,
+        "base_bytes": 15270,
+        "base_lines": 42,
+        "new_ms": 2316.783,
+        "new_bytes": 15271,
+        "new_lines": 42,
+        "diff_ms": -47.895
+      },
+      {
+        "category": "photos",
+        "page": "ty_66F7F33B",
+        "trial": 1,
+        "new_first": true,
+        "new_ms": 2301.33,
+        "new_bytes": 15272,
+        "new_lines": 42,
+        "base_ms": 2298.222,
+        "base_bytes": 15272,
+        "base_lines": 42,
+        "diff_ms": 3.108
+      },
+      {
+        "category": "photos",
+        "page": "ty_BBBBF073",
+        "trial": 0,
+        "new_first": true,
+        "new_ms": 3799.164,
+        "new_bytes": 24339,
+        "new_lines": 13,
+        "base_ms": 3796.362,
+        "base_bytes": 24339,
+        "base_lines": 13,
+        "diff_ms": 2.802
+      },
+      {
+        "category": "photos",
+        "page": "ty_BBBBF073",
+        "trial": 1,
+        "new_first": false,
+        "base_ms": 3752.317,
+        "base_bytes": 24337,
+        "base_lines": 13,
+        "new_ms": 3769.587,
+        "new_bytes": 24338,
+        "new_lines": 13,
+        "diff_ms": 17.27
+      },
+      {
+        "category": "forms_tables",
+        "page": "ty_1F0C7CF4",
+        "trial": 0,
+        "new_first": false,
+        "base_ms": 1985.899,
+        "base_bytes": 21587,
+        "base_lines": 43,
+        "new_ms": 1974.966,
+        "new_bytes": 21588,
+        "new_lines": 43,
+        "diff_ms": -10.933
+      },
+      {
+        "category": "forms_tables",
+        "page": "ty_1F0C7CF4",
+        "trial": 1,
+        "new_first": true,
+        "new_ms": 1960.797,
+        "new_bytes": 21587,
+        "new_lines": 43,
+        "base_ms": 1966.229,
+        "base_bytes": 21587,
+        "base_lines": 43,
+        "diff_ms": -5.432
+      },
+      {
+        "category": "forms_tables",
+        "page": "ty_A7E5538E",
+        "trial": 0,
+        "new_first": true,
+        "new_ms": 2510.049,
+        "new_bytes": 31438,
+        "new_lines": 57,
+        "base_ms": 2528.19,
+        "base_bytes": 31434,
+        "base_lines": 57,
+        "diff_ms": -18.141
+      },
+      {
+        "category": "forms_tables",
+        "page": "ty_A7E5538E",
+        "trial": 1,
+        "new_first": false,
+        "base_ms": 2515.512,
+        "base_bytes": 31438,
+        "base_lines": 57,
+        "new_ms": 2497.487,
+        "new_bytes": 31438,
+        "new_lines": 57,
+        "diff_ms": -18.025
+      },
+      {
+        "category": "receipts",
+        "page": "ty_5007AA99",
+        "trial": 0,
+        "new_first": false,
+        "base_ms": 6791.233,
+        "base_bytes": 9082,
+        "base_lines": 33,
+        "new_ms": 6786.347,
+        "new_bytes": 9083,
+        "new_lines": 33,
+        "diff_ms": -4.886
+      },
+      {
+        "category": "receipts",
+        "page": "ty_5007AA99",
+        "trial": 1,
+        "new_first": true,
+        "new_ms": 6435.567,
+        "new_bytes": 9083,
+        "new_lines": 33,
+        "base_ms": 6415.953,
+        "base_bytes": 9082,
+        "base_lines": 33,
+        "diff_ms": 19.614
+      },
+      {
+        "category": "receipts",
+        "page": "ty_B272389D",
+        "trial": 0,
+        "new_first": true,
+        "new_ms": 2109.965,
+        "new_bytes": 18946,
+        "new_lines": 44,
+        "base_ms": 2129.818,
+        "base_bytes": 18946,
+        "base_lines": 44,
+        "diff_ms": -19.853
+      },
+      {
+        "category": "receipts",
+        "page": "ty_B272389D",
+        "trial": 1,
+        "new_first": false,
+        "base_ms": 2094.396,
+        "base_bytes": 18947,
+        "base_lines": 44,
+        "new_ms": 2095.234,
+        "new_bytes": 18946,
+        "new_lines": 44,
+        "diff_ms": 0.838
+      },
+      {
+        "category": "reports",
+        "page": "n16_18",
+        "trial": 0,
+        "new_first": false,
+        "base_ms": 3843.452,
+        "base_bytes": 23077,
+        "base_lines": 64,
+        "new_ms": 3866.113,
+        "new_bytes": 23077,
+        "new_lines": 64,
+        "diff_ms": 22.661
+      },
+      {
+        "category": "reports",
+        "page": "n16_18",
+        "trial": 1,
+        "new_first": true,
+        "new_ms": 3839.626,
+        "new_bytes": 23077,
+        "new_lines": 64,
+        "base_ms": 3841.483,
+        "base_bytes": 23077,
+        "base_lines": 64,
+        "diff_ms": -1.857
+      },
+      {
+        "category": "reports",
+        "page": "n26_20",
+        "trial": 0,
+        "new_first": true,
+        "new_ms": 3800.511,
+        "new_bytes": 22553,
+        "new_lines": 69,
+        "base_ms": 3804.155,
+        "base_bytes": 22553,
+        "base_lines": 69,
+        "diff_ms": -3.644
+      },
+      {
+        "category": "reports",
+        "page": "n26_20",
+        "trial": 1,
+        "new_first": false,
+        "base_ms": 3800.799,
+        "base_bytes": 22553,
+        "base_lines": 69,
+        "new_ms": 3797.874,
+        "new_bytes": 22553,
+        "new_lines": 69,
+        "diff_ms": -2.925
+      },
+      {
+        "category": "reports",
+        "page": "n46_4",
+        "trial": 0,
+        "new_first": false,
+        "base_ms": 4894.483,
+        "base_bytes": 42159,
+        "base_lines": 108,
+        "new_ms": 4907.479,
+        "new_bytes": 42158,
+        "new_lines": 108,
+        "diff_ms": 12.996
+      },
+      {
+        "category": "reports",
+        "page": "n46_4",
+        "trial": 1,
+        "new_first": true,
+        "new_ms": 4881.091,
+        "new_bytes": 42160,
+        "new_lines": 108,
+        "base_ms": 4901.118,
+        "base_bytes": 42159,
+        "base_lines": 108,
+        "diff_ms": -20.027
+      },
+      {
+        "category": "reports",
+        "page": "n6_56",
+        "trial": 0,
+        "new_first": true,
+        "new_ms": 4682.507,
+        "new_bytes": 34773,
+        "new_lines": 127,
+        "base_ms": 4679.861,
+        "base_bytes": 34771,
+        "base_lines": 127,
+        "diff_ms": 2.646
+      },
+      {
+        "category": "reports",
+        "page": "n6_56",
+        "trial": 1,
+        "new_first": false,
+        "base_ms": 4673.37,
+        "base_bytes": 34773,
+        "base_lines": 127,
+        "new_ms": 4688.656,
+        "new_bytes": 34773,
+        "new_lines": 127,
+        "diff_ms": 15.286
+      }
+    ]
+  }
+}

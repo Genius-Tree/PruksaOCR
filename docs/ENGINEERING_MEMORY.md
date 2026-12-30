@@ -6,7 +6,7 @@
 
 ### ปรับลำดับคอลัมน์ หัวกระดาษ และกู้แถบข้อความความละเอียดต่ำ · 30 ธันวาคม 2026
 
-**สาขา `feat/layout-column-and-orphan-fixes`** (แตกจาก `e9d707a` ที่ปิดผลวิจัย `thai-pysr`) รวมการปรับรอบที่ 1 (`45d795b`) และรอบที่ 2 (commit ล่าสุด) โดยไม่มีการลบตัวอักษร (`0` deleted chars ทั้ง 132 หน้า RC1; เพิ่มเฉพาะ `+58` ตัวที่กู้คืนได้จริงบน `ty_B272389D`):
+**สาขา `feat/layout-column-and-orphan-fixes`** (แตกจาก `e9d707a` ที่ปิดผลวิจัย `thai-pysr`; รายงานเต็ม: [layout-column-and-orphan-fixes.md](layout-column-and-orphan-fixes.md) · [JSON](../eval/layout_fixes_results.json) · [ผลรายหน้าปิดผนึก](../eval/layout_fixes_unseen_pages.jsonl) · [สคริปต์](../eval/bench_layout_fixes.py)) รวมการปรับรอบที่ 1 (`45d795b`) และรอบที่ 2 (`baecd54`) โดยไม่มีการลบตัวอักษร (`0` deleted chars ทั้ง 132 หน้า RC1; เพิ่มเฉพาะ `+58` ตัวที่กู้คืนได้จริงบน `ty_B272389D`):
 
 1. **`assign_lines` (`aksonocr_lite/pipeline.py`)**: เพิ่ม `figure_title` เข้า `_NO_ORPHAN_ABSORB_LABELS`, กัน `HEADING_LABELS` (`paragraph_title`, `doc_title`) ไม่ให้ดึงบรรทัดเหนือขอบบน, กันการดึงบรรทัดข้ามบล็อกที่ไม่ใช่รูปภาพในคอลัมน์เดียวกัน (`>= 25%` ของความกว้างแคบกว่า), และกันการรวม orphan ข้ามศูนย์กลางแนวตั้งของบล็อกที่มีข้อความอยู่
 2. **`sort_block_lines` / `_is_paired_key_value_cols` / `_cluster_rows` (`aksonocr_lite/pipeline.py`)**: รองรับการแยกคอลัมน์แบบ DPI-adaptive (`gap_thr = max(12.0, 1.35 * med_h)`) รอบแถบกว้างและหัวข้อกึ่งกลาง (`_is_single_span` แยกออกจากแถบที่ทับซ้อนด้วย padding เล็กน้อย), ละเว้นบรรทัดคู่ในตัวเอง (`_SELF_KV_RE` เช่น `แผ่นที่ : 1/1`, `วันที่ : 6 ก.พ. 2567`) เมื่อคำนวณ `r_ratio` ฝั่งขวา, ใช้ `max(len(r) for r in _cluster_rows(band, lines)) >= 4` สำหรับเกณฑ์แถวตารางกว้าง 4 ช่อง, และกันไม่ให้แยกรายการคู่ `label:` / `: value`, รายชื่อบุคคลหรือกรรมาธิการไทย 2 คอลัมน์ (`_NAME_RE`), และคอลัมน์ label สั้น `< 3` บรรทัด (median `< 25` ตัวอักษร)
@@ -21,6 +21,14 @@
   - `all_132` (n=132): `88.679% → 89.262%` (**`+0.583 pp`**, 95% CI **`[+0.189, +1.064]`**, **9/0/123**)
   - หน้าที่ดีขึ้น: `ty_B272389D` (+16.605 pp), `ty_41C6B25C` (+14.687 pp), `ty_66F7F33B` (+12.994 pp), `ty_A336836F` (+10.405 pp), `ty_80D11A41` (+9.147 pp), `ty_C584460B` (+6.227 pp), `ws3_43382` (+3.944 pp), `ty_1F7EC6DA` (+2.685 pp), `ty_557BFDF4` (+0.315 pp) · ไม่พบหน้าถดถอยในทุก 7 หมวด
 - **ชุดทางการ `OpenThaiOCR-Bench-v1` (415 หน้า, `ocrbench_score.py --ref base`)**: `missing=0`, `mean CER 0.099181 → 0.099082` (**`delta_cer = -0.0000982`**, 95% CI `[-0.0003091, +0.0000145]`, `acc 90.082% → 90.092%`); `royal_gazette` `0.046085`, `budget` `0.233543`, `old_books` `0.160426`, `ocr104` `0.013967` คงเดิม `0.0000` และ `thaiocrbench` ดีขึ้น `0.041881 → 0.041390` (`BE5569A1` **+8.769 pp**, `607413B9` **+1.514 pp**, `77009AF9` −0.706 pp, เปลี่ยนแปลงรวม 7/415 หน้า และปิดจุดถดถอยจากรอบก่อนครบ 5/5 หน้า: `gazette_p0002`, `p0010`, `p0088`, `84AE897C`, `048AEF1B`)
+- **ชุดเอกสารปิดผนึก 142 หน้า (43 เอกสาร, 180,609 อักขระ; ไม่เคยเปิดดูระหว่างพัฒนา)**: ตรวจฐาน `e9d707a` ตรงแบบ bit-exact `4/4` หน้า และ `regions` ครบ `142/142` หน้า · Pooled CER `0.075877 → 0.075788` (**`+0.0089 pp`**, 95% CI `[-0.000315, 0.000000]`), Page-mean `89.490% → 89.508%` (**`+0.019 pp`**, 95% CI `[+0.000, +0.065]`, **B/W/T = `1 / 0 / 141`**; `general` 71, `tables` 5, `old_books` 54 คงเดิม, `charts` 12 ดีขึ้นจาก `ty_A448D1F5` `2.13% → 4.76%` **`+2.627 pp`**, `lines 144→144`)
+- **วัดเวลา CPU แบบสลับคู่ (16 หน้า RC1 × 2 รอบกลับลำดับ = 32 คู่ / 64 ครั้ง, `AKSONOCR_THREADS=2`)**: `base mean=3,475.06 ms` (`med=3,128.64`, `p95=5,582.79`) vs `new mean=3,472.73 ms` (`med=3,120.03`, `p95=5,595.12`), ผลต่างรวม **`−0.067%`**, มัธยฐานรายคู่ **`−1.07 ms`**, deterministic `16/16` หน้า, `regions` ครบ `64/64` ครั้ง
+- **ตรวจแพ็กเกจและหลายรุ่น Python (macOS ARM64)**:
+  - `sdist → wheel` ผ่าน `twine check --strict` ทั้งคู่ (`aksonocr_lite/` 48 ไฟล์ ไม่มี `.onnx`/`.cache`/`.venv`/`weights`/`.img`), SHA-256 wheel `d74a7fc1d010648c9412f8fcd4d820da4f8b0ae78b99e75e71dce84e09846f15`
+  - Python `3.10.19`: `1394 passed, 10 skipped, 4 deselected` (19.03 s) + `--help` ทั้ง 2 CLI
+  - Python `3.13.14`: `1394 passed, 10 skipped, 4 deselected` (18.58 s) + `--help` ทั้ง 2 CLI
+  - Python `3.12` (ชุดเต็มรวม E2E/Space บน `baecd54`): `1417 passed` (52.58 s)
+  - ติดตั้ง wheel ใน `.cache/layout_fixes_eval/wheel_venv` + `uv pip check` (51 แพ็กเกจผ่าน) และรัน `pruksaocr` (`standard`) กับ `aksonocr --mode table` จาก `/tmp` บน `n54_38.img` ได้ `lines=145, regions=7` ทั้งคู่ (5.99 s / 5.95 s)
 
 **สถานะสาขาและการส่งต่อข้ามทีม (Branch & PR Topology)**
 
@@ -53,10 +61,13 @@
   - **ห้ามใช้ `_cluster_rows` แทน `ybands` แบบกวาดทั้งบล็อกใน `sort_block_lines`**: เพราะกล่องผังองค์กร 2 บรรทัดบน `thaiocrbench/607413B9` ซ้อนทับแนวตั้ง ~11 px ข้ามชั้น ทำให้คะแนนตก −1.78 pp ให้ใช้ `_is_single_span` + `span_break` เฉพาะบรรทัดที่พาดกว้างหรืออยู่กึ่งกลางเท่านั้น
   - **สิ่งตกค้างจาก PDF layer ที่ห้ามเลียนแบบใน OCR**: ราชกิจจาฯ แทบทุกหน้าใน `royal_gazette` (CER ~0.06–0.11) มีท้ายกระดาษ 33 ตัวอักษร `Powered by TCPDF (www.tcpdf.org)` อยู่ใน PDF text layer และหน้า `budget` 4 หน้า (`parliament_spec_year_60_00001155_p0070`, `61_00001149_p0005`, `62_00001312_p0002`, `62_00001312_p0035`) มีคำเฉลย mojibake จากฟอนต์ PDF เดิม (CER ~0.98–1.00) ซึ่งไม่ใช่ความผิดของ OCR
 
-**ขั้นตอนก่อนรวมเข้า `main`**
+**ขั้นตอนก่อนรวมเข้า `main` (พร้อม push / เปิด PR)**
 
-- รัน CI บน Ubuntu ทั้ง 3 งาน (Python 3.10, 3.13, 3.12 E2E) และตรวจ wheel ด้วย `twine check --strict` ตามมาตรฐาน PR #25/#26
-- หมายเหตุเรื่องความซื่อสัตย์ของการวัดผล: ชุด RC1 (132 หน้า) และ `OpenThaiOCR-Bench-v1` (415 หน้า) ถูกใช้ตรวจและรัดกุมเงื่อนไขกันถดถอยในรอบนี้แล้ว หากต้องการอ้างผลเพิ่มความแม่นยำบนแม่แบบที่ไม่เคยเห็นมาก่อนก่อนตัดรุ่นถัดไป ให้สุ่มยืนยันบนเอกสารชุดใหม่ที่คัดซ้ำตามคิวงานข้อ 4 เพิ่มอีกชั้น
+- ยังไม่ได้ push สาขาหรือเปิด PR เพื่อรอการตัดสินใจของทีม คำสั่งพร้อมใช้งาน:
+  - `git push -u origin research/thai-pysr` (แยก PR วิจัย PySR ที่ไม่แตะ `aksonocr_lite/`)
+  - `git push -u origin feat/layout-column-and-orphan-fixes` (หรือ cherry-pick เฉพาะ commit ของ layout ลงบน `origin/main` หากต้องการแยก PR จาก `research/thai-pysr`)
+  - หลังเปิด PR ให้ตรวจ GitHub Actions บน Ubuntu ทั้ง 3 งาน (`Python 3.10`, `Python 3.13`, `Python 3.12 E2E`) และห้ามใช้ tag `v*` ทดสอบเพราะ `release.yml` จะเผยแพร่แพ็กเกจจริง
+- ผลยืนยันบนชุดปิดผนึก 142 หน้า (`1/0/141`, ไม่พบการถดถอย), วัดเวลา CPU 32 คู่ (`−0.067%`), และตรวจ wheel / `twine check --strict` / Python `3.10`, `3.12`, `3.13` ผ่านครบแล้วบน macOS ARM64
 
 ### วิจัยรุ่นถัดไป · 30 ธันวาคม 2026
 
