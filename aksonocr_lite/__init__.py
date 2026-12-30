@@ -50,6 +50,10 @@ __all__ = [
 def load(**kw) -> Converter:
     """Build a converter. Keyword arguments are Config fields, e.g. load(device="cpu", dewarp=True, audit=True).
 
+    Page regions are included by default. Set thai_regions=False for compact output.
+    mode="table" separates grids in charts and mode="historical" reports quotation pairs.
+    The default mode is "standard". These modes leave recognized text and its order intact.
+
     A CLI flag keeps its Config name here: `--cell-recovery` is `table_cell_recovery=True` (`cell_recovery=True`
     is accepted too). An unknown name raises TypeError naming the closest field."""
     from .models import touch_manifest

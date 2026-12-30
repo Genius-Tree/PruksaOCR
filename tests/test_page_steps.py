@@ -71,6 +71,20 @@ def dots(img, x, y, n, step=12):
         cv2.circle(img, (x + k * step, y), 2, (0, 0, 0), -1, cv2.LINE_AA)
 
 
+def test_default_regions_only_add_metadata_to_the_original_page():
+    text = [line("นางสาวเกื้อกูล แซ่ตั้ง", 60, 90, 450, 124),
+            line("วันที่ ๑๙ มิถุนายน", 60, 155, 450, 185)]
+    image = draw(paper(), text)
+    layout = [("text", 40, 75, 540, 200)]
+    old = converter(layout, text, timings=False, thai_regions=False).page(image).to_dict()
+    assert "regions" not in old
+    assert [entry["text"] for entry in old["lines"]] == [entry["text"] for entry in text]
+    page = converter(layout, text, timings=False).page(image).to_dict()
+    regions = page.pop("regions")
+    assert [(r["kind"], r["line_ids"]) for r in regions] == [("body", [0, 1])]
+    assert page == old
+
+
 def test_only_the_first_recognizer_judges_a_pattern():
     text = [line("ข้อความจริงของหน้านี้", 60, 40 + 50 * k, 700, 70 + 50 * k) for k in range(5)]
     seals = [line("06QS๗ขMวค8"[k], 60 + 60 * k, 400, 90 + 60 * k, 430, 0.85) for k in range(10)]
@@ -219,3 +233,47 @@ def test_the_flags_of_the_command_line_reach_the_converter(monkeypatch, flags, o
     monkeypatch.setattr(aksonocr_lite, "load", lambda **settings: got.update(settings) or Nothing())
     main(["page.png", "-q", *flags])
     assert (got["dotted_blanks"], got["table_dashes"], got["raised_numbers"], got["skip_stamps"], got["skip_watermark"], got["second_rec_path"]) == (on, on, on, on, on, second)
+
+
+@pytest.mark.parametrize("flags, expected", [
+    ([], (True, False, False)),
+    (["--mode", "standard"], (True, False, False)),
+    (["--thai-regions"], (True, False, False)),
+    (["--no-thai-regions"], (False, False, False)),
+    (["--mode", "table"], (True, True, False)),
+    (["--thai-chart-tables"], (True, True, False)),
+    (["--mode", "historical"], (True, False, True)),
+])
+def test_document_modes_reach_the_cli_converter(monkeypatch, flags, expected):
+    import aksonocr_lite
+    from aksonocr_lite.cli import main
+
+    def load(**options):
+        cfg = Config(**options)
+        assert (cfg.thai_regions, cfg.thai_chart_tables, cfg.thai_quote_adaptive) == expected
+        assert not (cfg.thai_quote_order or cfg.thai_reading_order or cfg.thai_recovery)
+        return SimpleNamespace(convert=lambda *args, **kw: [])
+
+    monkeypatch.setattr(aksonocr_lite, "load", load)
+    main(["page.png", "-q", "-f", "json", *flags])
+
+
+@pytest.mark.parametrize("flags", [
+    ["--mode", "table"], ["--thai-chart-tables"], ["--region-reference", "absent.txt"],
+])
+def test_cli_rejects_region_requests_with_regions_disabled(flags, capsys):
+    from aksonocr_lite.cli import main
+
+    with pytest.raises(SystemExit) as err:
+        main(["page.png", "-f", "json", "--no-thai-regions", *flags])
+    assert err.value.code == 2
+    assert "--no-thai-regions" in capsys.readouterr().err.split("error:")[-1]
+
+
+def test_invalid_modes_fail_before_loading_models():
+    import aksonocr_lite
+
+    with pytest.raises(ValueError, match="document mode"):
+        aksonocr_lite.load(mode="typo")
+    with pytest.raises(ValueError, match="require thai_regions"):
+        Config(mode="table", thai_regions=False)

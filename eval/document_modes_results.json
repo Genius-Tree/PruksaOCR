@@ -1,0 +1,26 @@
+{
+  "standard": {
+    "pages": 132,
+    "identical_to_rc1_except_metadata": 132,
+    "lines": 8407,
+    "regions": 1400,
+    "quote_pairs": 0,
+    "chart_table_lines": 0
+  },
+  "table": {
+    "pages": 32,
+    "identical_to_rc1_except_metadata": 32,
+    "lines": 3413,
+    "regions": 251,
+    "quote_pairs": 0,
+    "chart_table_lines": 114
+  },
+  "historical": {
+    "pages": 5,
+    "identical_to_rc1_except_metadata": 5,
+    "lines": 185,
+    "regions": 21,
+    "quote_pairs": 0,
+    "chart_table_lines": 0
+  }
+}

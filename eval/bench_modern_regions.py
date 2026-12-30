@@ -61,6 +61,9 @@ def init(mode, reader_root=None, overrides=None):
     options = {} if mode in ("baseline", "plain_regions") else dict(OPTIONS, thai_visual_path=str(REPORT/"thai_visual_real.npz"))
     if mode in ("regions", "plain_regions"):
         options["thai_regions"] = True
+    elif mode == "latest" and source == Path("."):
+        # The fallback control must retain the pre-regions schema even on newer checkouts.
+        options["thai_regions"] = False
     options.update(overrides or {})
     converter = aksonocr_lite.Converter(device="cpu", **options)
     implementation = mode

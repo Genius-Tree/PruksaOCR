@@ -84,7 +84,7 @@ class Page:
     flattened: bool = False      # a photographed page flattened after those turns (Config.dewarp). The coordinates refer to
                                  # the flat picture, which `Converter.picture(image, page)` returns
     rectified: bool = False      # a card cut out of its photo and squared up by `mobile_preprocess`
-    regions: list[dict] | None = None  # read-only geometry and indices into lines, when requested
+    regions: list[dict] | None = None  # read-only geometry and indices into lines, omitted when disabled
 
     @property
     def text(self) -> str:

@@ -175,13 +175,40 @@ do not are `--cell-recovery` → `table_cell_recovery` (`cell_recovery=True` is 
 `--line-flip on|off|auto` → `line_flip=True|False|"auto"` (`auto` is the default: a line is read upside down as well only when its upright reading is unsure).
 A name `load()` does not know raises `TypeError` naming the closest field.
 
-### Thai document review in 1.0.0rc1
+### Document modes
 
-The Thai experiments are off by default. Use `pruksaocr report.pdf -f json --thai-chart-tables`
-to add `regions` with references to the existing lines. This option preserves the text and Markdown.
-For a read-only review, leave correction, recovery and reordering options off.
-The experimental cell ordering code in `tools/` requires a source checkout.
-See the [RC test results, limitations and installation steps (Thai)](docs/release-1.0.0rc1.md).
+The CPU page reader now includes `regions` by default. Each region has a `kind`, `bbox`, `basis`
+and `line_ids` pointing to `page.lines`. The modes preserve recognized text, block order and
+Markdown. Use JSON to see the annotations.
+
+| Mode | What the reader reports |
+|---|---|
+| `standard` (default) | Body, headers, footers, tables, charts, images, stamps and watermarks |
+| `table` | Standard regions plus grids found inside chart regions |
+| `historical` | Standard regions plus possible quotation pairs in `audit_issues` on scanned pages |
+
+```bash
+pruksaocr report.pdf -f json
+pruksaocr report.pdf --mode table -f json
+pruksaocr scan.jpg --mode historical -f json
+pruksaocr report.pdf --no-thai-regions -f json
+```
+
+```python
+import aksonocr_lite
+
+reader = aksonocr_lite.load(mode="table")
+for page in reader.convert("report.pdf"):
+    for region in page.regions:
+        if region["kind"] == "table":
+            print([page.lines[i].text for i in region["line_ids"]])
+```
+
+Use `thai_regions=False` or `--no-thai-regions` with standard mode for the compact RC1 JSON schema.
+Table mode, `--thai-chart-tables` and `--region-reference` require regions. Text correction,
+recovery and reordering stay off unless explicitly requested. Experimental cell ordering
+still requires the repository tools. See [measurements and limits (Thai)](docs/document-modes.md)
+and the [RC1 test report (Thai)](docs/release-1.0.0rc1.md).
 
 ---
 

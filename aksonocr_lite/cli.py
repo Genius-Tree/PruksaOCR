@@ -7,11 +7,16 @@ import sys
 import time
 from pathlib import Path
 
+from .pipeline import DOCUMENT_MODES
+
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="aksonocr", description="Thai document OCR: PDF/image -> Markdown, text or JSON.")
     ap.add_argument("inputs", nargs="+", help="PDF or image files")
     ap.add_argument("--format", "-f", choices=["md", "text", "json"], default="md")
+    ap.add_argument("--mode", choices=DOCUMENT_MODES, default="standard",
+                    help="JSON annotations: standard regions (default), table grids in charts, "
+                         "or historical quote detection. These modes preserve text and Markdown.")
     ap.add_argument("--out", "-o", help="output directory (default: print to stdout)")
     ap.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     ap.add_argument("--dpi", type=int, default=150, help="PDF render resolution")
@@ -110,12 +115,12 @@ def main(argv=None):
                     help="report visual Thai quote pairs in page audit issues (experimental)")
     ap.add_argument("--thai-quote-order", action="store_true",
                     help="also reorder detached closing quotes confirmed by paired ink (experimental)")
-    ap.add_argument("--thai-regions", action="store_true",
-                    help="include read-only text region metadata in JSON")
+    ap.add_argument("--thai-regions", action=argparse.BooleanOptionalAction, default=True,
+                    help="include read-only text regions in JSON (default on, disable for compact RC1 output)")
     ap.add_argument("--thai-chart-tables", action="store_true",
-                    help="separate data grids within chart regions in JSON (implies --thai-regions)")
+                    help="separate data grids within chart regions in JSON (requires --thai-regions)")
     ap.add_argument("--region-reference", type=Path,
-                    help="compare a single page with a UTF-8 transcript after OCR (implies --thai-regions, JSON only)")
+                    help="compare a single page with a UTF-8 transcript after OCR (requires --thai-regions, JSON only)")
     ap.add_argument("--thai-quote-adaptive", action="store_true",
                     help="report extra Thai quote pairs using local thresholds and two image scales (read-only)")
     ap.add_argument("--line-flip", choices=["on", "off", "auto"], default="auto",
@@ -130,6 +135,8 @@ def main(argv=None):
                     help="opt-in conservative AksonNum-H64 rescue on syntax-error / low-margin numeric cells (audited)")
     ap.add_argument("--quiet", "-q", action="store_true")
     a = ap.parse_args(argv)
+    if not a.thai_regions and (a.mode == "table" or a.thai_chart_tables or a.region_reference is not None):
+        ap.error("--no-thai-regions conflicts with --mode table, --thai-chart-tables and --region-reference")
     reference = None
     if a.region_reference is not None:
         if len(a.inputs) != 1 or a.format != "json":
@@ -137,7 +144,6 @@ def main(argv=None):
         reference = a.region_reference.read_text(encoding="utf-8-sig")
         if not reference.strip():
             ap.error("--region-reference is empty")
-        a.thai_regions = True
     if a.no_lm and a.lm_path:
         ap.error("--lm-path has no effect together with --no-lm")
     if a.thai_consonants_only and not a.thai_visual_path:
@@ -150,7 +156,7 @@ def main(argv=None):
     flip_val = {"on": True, "off": False, "auto": "auto"}[a.line_flip]
     verifier_val = None if a.verifier == "none" else a.verifier
     conv = load(
-        device=a.device, dpi=a.dpi, dewarp=a.dewarp, mobile_preprocess=a.mobile_preprocess,
+        mode=a.mode, device=a.device, dpi=a.dpi, dewarp=a.dewarp, mobile_preprocess=a.mobile_preprocess,
         rotate=not a.no_rotate, tables=not a.no_tables,
         table_model=a.table_model, table_cell_det=not a.no_table_cell_det, table_cell_recovery=a.cell_recovery,
         det_model=a.det_model,
