@@ -1,0 +1,79 @@
+--- a/aksonocr_lite/cli.py
++++ b/aksonocr_lite/cli.py
+@@ -80,8 +80,6 @@
+                     help="also reorder detached closing quotes confirmed by paired ink (experimental)")
+     ap.add_argument("--thai-regions", action="store_true",
+                     help="include read-only text region metadata in JSON")
+-    ap.add_argument("--thai-chart-tables", action="store_true",
+-                    help="separate data grids within chart regions in JSON (implies --thai-regions)")
+     ap.add_argument("--region-reference", type=Path,
+                     help="compare a single page with a UTF-8 transcript after OCR (implies --thai-regions, JSON only)")
+     ap.add_argument("--thai-quote-adaptive", action="store_true",
+@@ -132,7 +130,6 @@
+         thai_line_segmentation=a.thai_line_segmentation, thai_small_boxes=a.thai_small_boxes,
+         thai_quote_pairs=a.thai_quote_pairs, thai_quote_order=a.thai_quote_order,
+         thai_quote_adaptive=a.thai_quote_adaptive, thai_regions=a.thai_regions,
+-        thai_chart_tables=a.thai_chart_tables,
+         audit=a.audit or (verifier_val is not None), audit_threshold=a.audit_threshold,
+         verifier=verifier_val, verifier_dir=a.verifier_dir, numeric_rescue=a.numeric_rescue,
+     )
+--- a/aksonocr_lite/pipeline.py
++++ b/aksonocr_lite/pipeline.py
+@@ -145,12 +145,9 @@
+     thai_quote_order: bool = False        # also place detached closing boxes after their quoted text
+     thai_quote_adaptive: bool = False     # additional multiscale matches are report-only
+     thai_regions: bool = False            # attach region metadata without changing the page
+-    thai_chart_tables: bool = False       # split table cells out of chart metadata
+     extra: dict = field(default_factory=dict)
+ 
+     def __post_init__(self) -> None:
+-        if self.thai_chart_tables:
+-            self.thai_regions = True
+         if self.thai_quote_order or self.thai_quote_adaptive:
+             self.thai_quote_pairs = True
+         if self.thai_ornaments:
+@@ -327,11 +324,7 @@
+             apply_pairs(page, quote_pairs, reorder=cfg.thai_quote_order)
+         if getattr(cfg, "thai_regions", False):
+             from .thai_regions import assign
+-            hints = page.regions or []
+-            page.regions = assign(page, hints)
+-            if getattr(cfg, "thai_chart_tables", False):
+-                from .thai_chart_tables import split
+-                page.regions = split(page, page.regions, hints)
++            page.regions = assign(page, page.regions or [])
+         return page
+ 
+     def _capture(self, read, *args, **kwargs):
+@@ -497,7 +490,7 @@
+         regions = None
+         if self.cfg.thai_regions:
+             from .thai_regions import capture
+-            regions = capture(img, blocks, lines, chart_tables=self.cfg.thai_chart_tables)
++            regions = capture(img, blocks, lines)
+         effective_order = self.cfg.reading_order
+         effective_cell_recovery = self.cfg.table_cell_recovery
+         if effective_order == "auto":
+--- a/aksonocr_lite/thai_regions.py
++++ b/aksonocr_lite/thai_regions.py
+@@ -70,7 +70,7 @@
+             yield [x/scale, y/scale, (x+dx)/scale, (y+dy)/scale]
+ 
+ 
+-def capture(img, blocks, lines, *, chart_tables=False):
++def capture(img, blocks, lines):
+     """Take a compact snapshot while the page is in the OCR coordinate frame."""
+     h, w = img.shape[:2]
+     result = []
+@@ -91,11 +91,6 @@
+         if not any(r["kind"] == "stamp" and _inside(box, r["bbox"]) > .6 for r in result):
+             result.append(_region("stamp", box, "ink"))
+     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+-    if chart_tables:
+-        from .thai_chart_tables import rulings
+-        for hint in result:
+-            if hint["kind"] == "chart":
+-                hint["rules"] = rulings(gray, hint["bbox"])
+     for line in lines:
+         x, y, r, b = (max(0, int(t)) for t in line["bbox"])
+         if r-x < .16*w or b-y < 4:

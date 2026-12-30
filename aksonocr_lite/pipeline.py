@@ -7,7 +7,7 @@ import statistics
 import time
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Iterator
+from typing import Iterable, Iterator
 
 import cv2
 import numpy as np
@@ -130,9 +130,41 @@ class Config:
     verifier_risk_gate: float = 0.0      # 0.0 = verify all numeric lines; >0 = verify only risk >= gate
     verifier_dir: str | None = None      # optional directory for verifier weights (e.g. .cache/akson_num_h64)
     numeric_rescue: bool = False         # opt-in conservative H64 rescue on syntax-error / low-margin numeric cells (audited)
+    thai_visual_path: str | None = None  # experimental Thai cluster verifier, disabled unless weights are supplied
+    thai_consonants_only: bool = False   # keep every vowel and tone identical to the original OCR output
+    thai_repeat: bool = False            # require corroboration from another line in this document
+    thai_repeat_bonus: bool = False      # reward repeated words but allow strong uncorroborated readings
+    thai_context_names: bool = False     # repeat bonus with context-sensitive name protection
+    thai_overlap: bool = False           # verify short, nested noise rows against full Thai lines
+    thai_ornaments: bool = False         # include Latin fragments and decorative rules
+    thai_recovery: bool = False          # recover unboxed printed text, insertions only
+    thai_reading_order: bool = False     # permute intact Thai boxes after all text decisions
+    thai_line_segmentation: bool = False  # regroup existing OCR boxes by physical baseline
+    thai_small_boxes: bool = False        # place raised right-edge markers after their hosts
+    thai_quote_pairs: bool = False        # report printed opening/closing quotes from image evidence
+    thai_quote_order: bool = False        # also place detached closing boxes after their quoted text
+    thai_quote_adaptive: bool = False     # additional multiscale matches are report-only
+    thai_regions: bool = False            # attach region metadata without changing the page
+    thai_chart_tables: bool = False       # split table cells out of chart metadata
     extra: dict = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        if self.thai_chart_tables:
+            self.thai_regions = True
+        if self.thai_quote_order or self.thai_quote_adaptive:
+            self.thai_quote_pairs = True
+        if self.thai_ornaments:
+            self.thai_overlap = True
+        if self.thai_context_names:
+            self.thai_repeat_bonus = True
+        if self.thai_repeat and self.thai_repeat_bonus:
+            raise ValueError("Select only one Thai repeat policy")
+        if self.thai_repeat or self.thai_repeat_bonus:
+            if not self.lm or not self.thai_visual_path:
+                raise ValueError("Thai repeat policies require thai_visual_path and the language model")
+            self.thai_consonants_only = True
+        if self.thai_consonants_only and not self.thai_visual_path:
+            raise ValueError("thai_consonants_only requires thai_visual_path")
         if self.figure_text not in ("keep", "confident", "drop"):
             raise ValueError(f"unsupported figure_text: {self.figure_text!r} (expected 'keep', 'confident' or 'drop')")
         if not (isinstance(self.line_flip, bool) or self.line_flip == "auto"):
@@ -169,6 +201,9 @@ def config_from_kwargs(**kw) -> Config:
 
 
 class Converter:
+    _repeat_words = None
+    _repeat_bonus = False
+
     def __init__(self, config: Config | None = None, **kw):
         self.cfg = config or config_from_kwargs(**kw)
         c = self.cfg
@@ -195,6 +230,20 @@ class Converter:
                                              alpha=c.lm_alpha, gate=c.lm_gate, margin=c.lm_margin,
                                              min_thai=c.lm_min_thai,
                                              latin_words=default_latin_document_words() if c.lm_latin else None)
+        if c.thai_visual_path:
+            from .thai_visual import ThaiVisual
+            self.rec.visual = ThaiVisual(c.thai_visual_path, self.rec.rescorer,
+                                         consonants_only=c.thai_consonants_only)
+            if c.thai_repeat or c.thai_repeat_bonus:
+                from .thai_repeat import ThaiWords
+                if not self.rec.visual.require_lm:
+                    raise ValueError("Thai repeat policies require visual weights with language confirmation")
+                if c.thai_context_names:
+                    from .thai_names import ThaiNameGuard
+                    self._repeat_words = ThaiNameGuard()
+                else:
+                    self._repeat_words = ThaiWords()
+                self._repeat_bonus = c.thai_repeat_bonus
         if c.verifier == "openthai22":
             self.verifier = OpenThai22Verifier(local_dir=c.verifier_dir)
             self._verifier_label = "OpenThai2.2"
@@ -227,15 +276,87 @@ class Converter:
     # ---------------------------------------------------------------- public API
     def convert(self, src, max_pages: int | None = None, pages: list[int] | None = None) -> Iterator[schema.Page]:
         """Yield one Page per input page (path, bytes, PIL image or BGR numpy array)."""
+        yield from self.document(load_pages(src, dpi=self.cfg.dpi, max_pages=max_pages, pages=pages))
+
+    def document(self, images: Iterable[np.ndarray]) -> Iterator[schema.Page]:
+        """Process BGR pages, buffering results for document-level confirmation or recovery."""
         self._last_table_carry = None
         prev_carry: dict | None = None
-        for i, img in enumerate(load_pages(src, dpi=self.cfg.dpi, max_pages=max_pages, pages=pages)):
-            pg = self.page(img, index=i, _table_carry=prev_carry)
+        pending = []
+        recoveries = []
+        quote_pages = []
+        recovering = getattr(getattr(self, "cfg", None), "thai_recovery", False)
+        for i, img in enumerate(images):
+            if self._repeat_words is None and not recovering:
+                pg = self.page(img, index=i, _table_carry=prev_carry)
+            else:
+                kwargs = {"_recoveries": recoveries} if recovering else {}
+                if getattr(getattr(self, "cfg", None), "thai_quote_pairs", False):
+                    kwargs["_quote_pages"] = quote_pages
+                if self._repeat_words is None:
+                    pg, records = self._page(img, index=i, _table_carry=prev_carry, **kwargs), {}
+                else:
+                    pg, records = self._capture(self._page, img, index=i, _table_carry=prev_carry, **kwargs)
+                pending.append((pg, records))
             prev_carry = self._last_table_carry
-            yield pg
+            if self._repeat_words is None and not recovering:
+                yield pg
+        if pending:
+            if self._repeat_words is not None:
+                from .thai_repeat import confirm
+                confirm(pending, self._repeat_words, bonus=self._repeat_bonus)
+            if recovering:
+                from .thai_recovery import recover
+                recover([pg for pg, _ in pending], recoveries)
+            for index, (pg, _) in enumerate(pending):
+                yield self._final_order(pg, quote_pages[index] if quote_pages else ())
+
+    def _final_order(self, page: schema.Page, quote_pairs=()) -> schema.Page:
+        cfg = getattr(self, "cfg", None)
+        if getattr(cfg, "thai_reading_order", False):
+            from .thai_order import reorder
+            reorder(page)
+        if getattr(cfg, "thai_line_segmentation", False):
+            from .thai_segmentation import segment
+            segment(page)
+        if getattr(cfg, "thai_small_boxes", False):
+            from .thai_small_boxes import place_small_boxes
+            place_small_boxes(page)
+        if quote_pairs:
+            from .thai_quotes import apply_pairs
+            apply_pairs(page, quote_pairs, reorder=cfg.thai_quote_order)
+        if getattr(cfg, "thai_regions", False):
+            from .thai_regions import assign
+            hints = page.regions or []
+            page.regions = assign(page, hints)
+            if getattr(cfg, "thai_chart_tables", False):
+                from .thai_chart_tables import split
+                page.regions = split(page, page.regions, hints)
+        return page
+
+    def _capture(self, read, *args, **kwargs):
+        from .thai_repeat import Capture
+        verifier = self.rec.visual
+        recorder = Capture(verifier)
+        try:
+            self.rec.visual = recorder
+            return read(*args, **kwargs), recorder.observations
+        finally:
+            self.rec.visual = verifier
 
     def ocr(self, img: np.ndarray) -> list[schema.Line]:
         """Text lines only (no layout), in top-to-bottom order."""
+        if self._repeat_words is None:
+            return self._ocr(img)
+        from .thai_repeat import confirm
+        lines, records = self._capture(self._ocr, img)
+        text = "\n".join(line.text for line in lines)
+        block = schema.Block(0, "text", [], 1., 0., text, line_ids=list(range(len(lines))))
+        shell = schema.Page(0, img.shape[1], img.shape[0], 0, False, text, lines, [block], {})
+        confirm([(shell, records)], self._repeat_words, bonus=self._repeat_bonus)
+        return lines
+
+    def _ocr(self, img: np.ndarray) -> list[schema.Line]:
         audit_on = self.cfg.audit or self.verifier is not None
         raw_lines = self._lines(img, self.cfg.det_unclip_ratio, keep_crops=self.verifier is not None)
         if audit_on:
@@ -257,6 +378,24 @@ class Converter:
         return [schema.Line(**{k: v for k, v in l.items() if not k.startswith("_")}) for l in raw_lines]
 
     def page(self, img: np.ndarray, index: int = 0, _table_carry: dict | None = None) -> schema.Page:
+        recoveries = []
+        quote_pages = []
+        kwargs = {"_recoveries": recoveries} if getattr(getattr(self, "cfg", None), "thai_recovery", False) else {}
+        if getattr(getattr(self, "cfg", None), "thai_quote_pairs", False):
+            kwargs["_quote_pages"] = quote_pages
+        if self._repeat_words is None:
+            page = self._page(img, index, _table_carry, **kwargs)
+        else:
+            from .thai_repeat import confirm
+            page, records = self._capture(self._page, img, index, _table_carry, **kwargs)
+            confirm([(page, records)], self._repeat_words, bonus=self._repeat_bonus)
+        if recoveries:
+            from .thai_recovery import recover
+            recover([page], recoveries)
+        return self._final_order(page, quote_pages[0] if quote_pages else ())
+
+    def _page(self, img: np.ndarray, index: int = 0, _table_carry: dict | None = None, *,
+              _recoveries: list | None = None, _quote_pages: list | None = None) -> schema.Page:
         t, T = time.perf_counter(), {}
         audit_on = self.cfg.audit or self.verifier is not None
         keep_crops = self.verifier is not None
@@ -354,6 +493,11 @@ class Converter:
                 if bx1 > bx0 and by1 > by0 and is_likely_chart_crop(img[by0:by1, bx0:bx1], b["bbox"], blocks):
                     b["label"] = "chart"
 
+        # Keep original visual geometry before fallback or figure-to-text promotion.
+        regions = None
+        if self.cfg.thai_regions:
+            from .thai_regions import capture
+            regions = capture(img, blocks, lines, chart_tables=self.cfg.thai_chart_tables)
         effective_order = self.cfg.reading_order
         effective_cell_recovery = self.cfg.table_cell_recovery
         if effective_order == "auto":
@@ -604,12 +748,34 @@ class Converter:
             )
             for l in lines
         ]
-        return schema.Page(
+        page = schema.Page(
             index=index, width=w, height=h, rotation=angle, dewarped=dewarped,
             markdown=format_html_tables("\n\n".join(md)), lines=schema_lines,
             blocks=out_blocks, timings=T if self.cfg.timings else {},
-            audit_issues=audit_issues, audit_summary=audit_summary,
+            audit_issues=audit_issues, audit_summary=audit_summary, regions=regions,
         )
+        if self.cfg.thai_overlap:
+            from .thai_overlap import suppress
+            suppress(page, img, self.rec)
+            tick("thai_overlap")
+        if self.cfg.thai_ornaments:
+            from .thai_ornaments import suppress_artifacts
+            suppress_artifacts(page, img, self.rec)
+            tick("thai_ornaments")
+        if _recoveries is not None:
+            from .thai_recovery import propose
+            readings, _ = propose(page, img, self.det, self.rec)
+            _recoveries.append(readings)
+            tick("thai_recovery")
+        if _quote_pages is not None:
+            # Keep only coordinates while waiting for document-wide text decisions.
+            if self.cfg.thai_quote_adaptive:
+                from .thai_quote_adaptive import detect_adaptive as detect
+            else:
+                from .thai_quotes import detect
+            _quote_pages.append(detect(page, img))
+            tick("thai_quote_pairs")
+        return page
 
     # ---------------------------------------------------------------- stages
     def _recognize_quads(self, img, quads, keep_crops: bool = False, empty_drops: list[dict] | None = None):

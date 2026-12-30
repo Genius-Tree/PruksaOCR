@@ -1,0 +1,488 @@
+{
+  "pages": 88,
+  "books": 15,
+  "reference_chars": 106278,
+  "modes": {
+    "baseline": {
+      "accuracy_pct": 81.33872910808284,
+      "edit_distance": 15272,
+      "micro_cer_pct": 14.369860178023673,
+      "distance_without_spaces": 14516
+    },
+    "adaptive_only": {
+      "accuracy_pct": 81.33872910808284,
+      "edit_distance": 15272,
+      "micro_cer_pct": 14.369860178023673,
+      "distance_without_spaces": 14516
+    },
+    "latest": {
+      "accuracy_pct": 82.01763563465737,
+      "edit_distance": 14766,
+      "micro_cer_pct": 13.89375035284819,
+      "distance_without_spaces": 14017
+    },
+    "adaptive": {
+      "accuracy_pct": 82.01763563465737,
+      "edit_distance": 14766,
+      "micro_cer_pct": 13.89375035284819,
+      "distance_without_spaces": 14017
+    }
+  },
+  "comparisons": {
+    "adaptive_only_vs_baseline": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 88,
+      "edits_saved": 0
+    },
+    "latest_vs_baseline": {
+      "delta_pp": 0.6789065265745303,
+      "ci95_pp": [
+        0.25152892431985363,
+        1.204775368520744
+      ],
+      "equal_book_delta_pp": 0.7218212727782768,
+      "changed_pages": 29,
+      "better": 26,
+      "worse": 0,
+      "same_cer": 62,
+      "edits_saved": 506
+    },
+    "adaptive_vs_baseline": {
+      "delta_pp": 0.6789065265745303,
+      "ci95_pp": [
+        0.25152892431985363,
+        1.204775368520744
+      ],
+      "equal_book_delta_pp": 0.7218212727782768,
+      "changed_pages": 29,
+      "better": 26,
+      "worse": 0,
+      "same_cer": 62,
+      "edits_saved": 506
+    },
+    "latest_vs_adaptive_only": {
+      "delta_pp": 0.6789065265745303,
+      "ci95_pp": [
+        0.25152892431985363,
+        1.204775368520744
+      ],
+      "equal_book_delta_pp": 0.7218212727782768,
+      "changed_pages": 29,
+      "better": 26,
+      "worse": 0,
+      "same_cer": 62,
+      "edits_saved": 506
+    },
+    "adaptive_vs_adaptive_only": {
+      "delta_pp": 0.6789065265745303,
+      "ci95_pp": [
+        0.25152892431985363,
+        1.204775368520744
+      ],
+      "equal_book_delta_pp": 0.7218212727782768,
+      "changed_pages": 29,
+      "better": 26,
+      "worse": 0,
+      "same_cer": 62,
+      "edits_saved": 506
+    },
+    "adaptive_vs_latest": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 88,
+      "edits_saved": 0
+    }
+  },
+  "page_ids_sha256": "2d6b679bada74a528c54f779de8572087b10f43eb16a194bc3bf6122c3e515b4",
+  "per_book": [
+    {
+      "book": "กม ร ๕ - ๒๔๓๙.pdf",
+      "pages": 6,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "คหก กรุงเก่า ขุนหลวงฯ หลวงประเสริฐ - ๒๕๑๕.pdf",
+      "pages": 6,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "คาถาทำนา - ครูอ้วน - ๒๕๐๘.pdf",
+      "pages": 6,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "คำวินิจฉัย ของศาล รธน (๒๕๕๖-๐๕).pdf",
+      "pages": 6,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "คำสั่งตามมาตรา ๑๗ ทุกฉบับ.pdf",
+      "pages": 6,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "จุลยุทธการวงศ์ ผูก ๒ (๒๔๖๓).pdf",
+      "pages": 6,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ตำนานพระปริตรและพระปริตร - ๒๕๐๙.pdf",
+      "pages": 6,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ประกาศ คปค.djvu",
+      "pages": 6,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรบ ค้ามนุษย์ ๒๕๕๑ (๑).djvu",
+      "pages": 6,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรบ เอกสิทธิ ๒๕๒๗.pdf",
+      "pages": 6,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรบ แก้ไขเพิ่มเติมฯ ความรับผิดในทางอาญาของผู้แทนนิติบุคคล พศ ๒๕๖๐.pdf",
+      "pages": 6,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "อธิบายเครื่องบูชา - ดำรง - ๒๔๗๓.pdf",
+      "pages": 5,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "เปิดกรุ (๑) - เหม เวชกร - ๒๕๓๘.pdf",
+      "pages": 6,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "แผนพัฒนาการเมืองฯ (พป).pdf",
+      "pages": 6,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ไชยสุริยา - ๒๔๙๕.pdf",
+      "pages": 5,
+      "delta_pp": 0.0
+    }
+  ],
+  "planned": 101,
+  "fetched": 100,
+  "omitted": {
+    "overlapping_book": 12,
+    "single_page_book": 0
+  },
+  "verified_pages": 88,
+  "sample_audit": {
+    "sample_pages": 30,
+    "latest": {
+      "found": 11,
+      "missed": 39,
+      "extra": 1,
+      "actual": 50,
+      "reported": 12,
+      "recall_pct": 22.0,
+      "precision_pct": 91.66666666666667
+    },
+    "adaptive": {
+      "found": 24,
+      "missed": 26,
+      "extra": 2,
+      "actual": 50,
+      "reported": 26,
+      "recall_pct": 48.0,
+      "precision_pct": 92.3076923076923
+    },
+    "pages": [
+      {
+        "id": "ws3_37743",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_36072",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_40161",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_40192",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_55933",
+        "total": 4,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_48153",
+        "total": 5,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_39890",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_39895",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_71155",
+        "total": 4,
+        "found": 4,
+        "reported": 4,
+        "old": 2,
+        "old_found": 2
+      },
+      {
+        "id": "ws3_71564",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_43703",
+        "total": 5,
+        "found": 2,
+        "reported": 3,
+        "old": 1,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_43704",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_68712",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_68713",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_44382",
+        "total": 4,
+        "found": 0,
+        "reported": 1,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_44359",
+        "total": 1,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_78938",
+        "total": 8,
+        "found": 3,
+        "reported": 3,
+        "old": 2,
+        "old_found": 2
+      },
+      {
+        "id": "ws3_78939",
+        "total": 1,
+        "found": 1,
+        "reported": 1,
+        "old": 1,
+        "old_found": 1
+      },
+      {
+        "id": "ws3_56869",
+        "total": 2,
+        "found": 2,
+        "reported": 2,
+        "old": 2,
+        "old_found": 2
+      },
+      {
+        "id": "ws3_56877",
+        "total": 2,
+        "found": 2,
+        "reported": 2,
+        "old": 1,
+        "old_found": 1
+      },
+      {
+        "id": "ws3_43661",
+        "total": 1,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_44705",
+        "total": 2,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_51985",
+        "total": 8,
+        "found": 8,
+        "reported": 8,
+        "old": 3,
+        "old_found": 3
+      },
+      {
+        "id": "ws3_52013",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_50081",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_50082",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_63597",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_63603",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_89238",
+        "total": 1,
+        "found": 1,
+        "reported": 1,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_89241",
+        "total": 2,
+        "found": 1,
+        "reported": 1,
+        "old": 0,
+        "old_found": 0
+      }
+    ]
+  },
+  "reports_latest": 16,
+  "reports_adaptive": 34,
+  "plan_sha256": "b13460789e39675d9d200ae8da82db1d0ecc03eaeca5003015be23de614aa1d4",
+  "sample_sha256": "3fea0c9014f8a5a1cfab5213ef9955dbe7b8c133ea4df93537ad00837b9620c1",
+  "code_sha256": "d9b777177f458e5279833670b4a982336c063c99173c86867164cfba6c65eb89",
+  "visual_audit": {
+    "latest": {
+      "total": 16,
+      "correct": 15,
+      "wrong": 1,
+      "uncertain": 0,
+      "precision_pct": 93.75
+    },
+    "adaptive": {
+      "total": 34,
+      "correct": 32,
+      "wrong": 2,
+      "uncertain": 0,
+      "precision_pct": 94.11764705882354
+    },
+    "additional": {
+      "total": 18,
+      "correct": 17,
+      "wrong": 1,
+      "uncertain": 0,
+      "precision_pct": 94.44444444444444
+    }
+  },
+  "labels_sha256": "f5e8016cf0a7b21240208fcc99847ece55d647e010b43ab2603fb462c73a88de"
+}

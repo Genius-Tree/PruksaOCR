@@ -1,0 +1,276 @@
+{
+  "real": {
+    "counts": {
+      "numeric": 120,
+      "exact": 120
+    },
+    "tables": [
+      {
+        "key": "1projecta_152",
+        "table": 0,
+        "counts": {
+          "numeric": 15,
+          "exact": 15
+        }
+      },
+      {
+        "key": "1projecta_191",
+        "table": 0,
+        "counts": {
+          "numeric": 15,
+          "exact": 15
+        }
+      },
+      {
+        "key": "1projecta_207",
+        "table": 0,
+        "counts": {
+          "numeric": 15,
+          "exact": 15
+        }
+      },
+      {
+        "key": "1projecta_255",
+        "table": 0,
+        "counts": {
+          "numeric": 15,
+          "exact": 15
+        }
+      },
+      {
+        "key": "1projecta_290",
+        "table": 0,
+        "counts": {
+          "numeric": 15,
+          "exact": 15
+        }
+      },
+      {
+        "key": "1projecta_378",
+        "table": 0,
+        "counts": {
+          "numeric": 15,
+          "exact": 15
+        }
+      },
+      {
+        "key": "1projecta_402",
+        "table": 0,
+        "counts": {
+          "numeric": 15,
+          "exact": 15
+        }
+      },
+      {
+        "key": "1projecta_415",
+        "table": 0,
+        "counts": {
+          "numeric": 15,
+          "exact": 15
+        }
+      }
+    ]
+  },
+  "synthetic": {
+    "counts": {
+      "numeric": 960,
+      "exact": 959,
+      "different": 1
+    },
+    "tables": [
+      {
+        "key": "synth1_1",
+        "table": 0,
+        "counts": {
+          "numeric": 39,
+          "exact": 39
+        }
+      },
+      {
+        "key": "synth1_1",
+        "table": 1,
+        "counts": {
+          "numeric": 30,
+          "exact": 30
+        }
+      },
+      {
+        "key": "synth1_2",
+        "table": 0,
+        "counts": {
+          "numeric": 30,
+          "exact": 30
+        }
+      },
+      {
+        "key": "synth1_2",
+        "table": 1,
+        "counts": {
+          "numeric": 36,
+          "exact": 36
+        }
+      },
+      {
+        "key": "synth1_3",
+        "table": 0,
+        "counts": {
+          "numeric": 48,
+          "exact": 48
+        }
+      },
+      {
+        "key": "synth1_3",
+        "table": 1,
+        "counts": {
+          "numeric": 56,
+          "exact": 56
+        }
+      },
+      {
+        "key": "synth1_4",
+        "table": 0,
+        "counts": {
+          "numeric": 42,
+          "exact": 42
+        }
+      },
+      {
+        "key": "synth1_4",
+        "table": 1,
+        "counts": {
+          "numeric": 39,
+          "exact": 39
+        }
+      },
+      {
+        "key": "synth2_1",
+        "table": 0,
+        "counts": {
+          "numeric": 39,
+          "exact": 39
+        }
+      },
+      {
+        "key": "synth2_1",
+        "table": 1,
+        "counts": {
+          "numeric": 30,
+          "exact": 30
+        }
+      },
+      {
+        "key": "synth2_2",
+        "table": 0,
+        "counts": {
+          "numeric": 30,
+          "exact": 30
+        }
+      },
+      {
+        "key": "synth2_2",
+        "table": 1,
+        "counts": {
+          "numeric": 36,
+          "exact": 36
+        }
+      },
+      {
+        "key": "synth2_3",
+        "table": 0,
+        "counts": {
+          "numeric": 48,
+          "exact": 48
+        }
+      },
+      {
+        "key": "synth2_3",
+        "table": 1,
+        "counts": {
+          "numeric": 56,
+          "exact": 56
+        }
+      },
+      {
+        "key": "synth2_4",
+        "table": 0,
+        "counts": {
+          "numeric": 42,
+          "exact": 42
+        }
+      },
+      {
+        "key": "synth2_4",
+        "table": 1,
+        "counts": {
+          "numeric": 39,
+          "exact": 39
+        }
+      },
+      {
+        "key": "synth3_1",
+        "table": 0,
+        "counts": {
+          "numeric": 39,
+          "exact": 39
+        }
+      },
+      {
+        "key": "synth3_1",
+        "table": 1,
+        "counts": {
+          "numeric": 30,
+          "exact": 29,
+          "different": 1
+        }
+      },
+      {
+        "key": "synth3_2",
+        "table": 0,
+        "counts": {
+          "numeric": 30,
+          "exact": 30
+        }
+      },
+      {
+        "key": "synth3_2",
+        "table": 1,
+        "counts": {
+          "numeric": 36,
+          "exact": 36
+        }
+      },
+      {
+        "key": "synth3_3",
+        "table": 0,
+        "counts": {
+          "numeric": 48,
+          "exact": 48
+        }
+      },
+      {
+        "key": "synth3_3",
+        "table": 1,
+        "counts": {
+          "numeric": 56,
+          "exact": 56
+        }
+      },
+      {
+        "key": "synth3_4",
+        "table": 0,
+        "counts": {
+          "numeric": 42,
+          "exact": 42
+        }
+      },
+      {
+        "key": "synth3_4",
+        "table": 1,
+        "counts": {
+          "numeric": 39,
+          "exact": 39
+        }
+      }
+    ]
+  }
+}

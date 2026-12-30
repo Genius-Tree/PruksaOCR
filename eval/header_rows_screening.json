@@ -1,0 +1,232 @@
+{
+  "previous": 4041,
+  "train": 232,
+  "dev": 64,
+  "plan_sha256": "22a3ebf4c24c23b689336664acddccc294486a39ace1c384fc9e95c963a1e0e0",
+  "checks": [
+    {
+      "key": "p15_1",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 39.47733,
+      "reference_sha256": "e25f73749597e6eabd7d0303a83961c5a823daf7d5f0cb9f69efe436ed48c7d3"
+    },
+    {
+      "key": "p5_16",
+      "nearest": null,
+      "phash_distance": 16,
+      "max_similarity": 33.02663,
+      "reference_sha256": "e8570c6fbdcfbc26ef6f3dc1aa674fe2df11efbe622c5d9483ee6270ad5bd83a"
+    },
+    {
+      "key": "p5_23",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 34.78952,
+      "reference_sha256": "0bbd4ed6b202ebf5ef97c0e1997b64629a9f9b020bc8d09a53112d311b180f5a"
+    },
+    {
+      "key": "p5_24",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 38.23135,
+      "reference_sha256": "31cbc531bf6820a4fc626f68ba7c6c4a2fd824d8443154eb2ad493da92f8a0a3"
+    },
+    {
+      "key": "p5_38",
+      "nearest": null,
+      "phash_distance": 18,
+      "max_similarity": 33.83031,
+      "reference_sha256": "8288d36a78a4a3cd5bcf79658230c82405f0c3de0ee26bbc0250545737e84eba"
+    },
+    {
+      "key": "p7_17",
+      "nearest": null,
+      "phash_distance": 10,
+      "max_similarity": 31.86646,
+      "reference_sha256": "c2cdcb61171bfc5cdc41a37fc2184c6481d274e2a35ba1520364a3565ceb478e"
+    },
+    {
+      "key": "p7_26",
+      "nearest": null,
+      "phash_distance": 16,
+      "max_similarity": 35.03808,
+      "reference_sha256": "9fad2ee01f68a2a80e174584dad411187821cb083ec5be228c4f6ed6be2d57b7"
+    },
+    {
+      "key": "p12_32",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 37.39551,
+      "reference_sha256": "2935e93b974ddd04956567d9551eba4b324dc4e0d87e7e1a3e9b62e7062282c4"
+    },
+    {
+      "key": "p12_33",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 36.74419,
+      "reference_sha256": "8ba6c318a86b99966c47cfb1cb4d59d78c9ab297f18946ff4e48a593ab661b70"
+    },
+    {
+      "key": "p12_68",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 35.55936,
+      "reference_sha256": "fb8ad066130a351ea209fef0498420b2e99166eb5c8b70650a89b6a9513ac52f"
+    },
+    {
+      "key": "p13_45",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 33.7771,
+      "reference_sha256": "ab5069646ac6f062429e04e19a93c5cfac4f6f448cb1602688f59924c3f6ceb3"
+    },
+    {
+      "key": "p13_51",
+      "nearest": null,
+      "phash_distance": 16,
+      "max_similarity": 37.29433,
+      "reference_sha256": "2ef38d437faeb6ab1f1ca0db253e0229d66ad5029a0c33d462526ab382a296e2"
+    },
+    {
+      "key": "p13_54",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 82.06359,
+      "reference_sha256": "18d92b6bbad1100d79e9474f5698b2b75c92e9e8108ab01cd2fce0557984cd31"
+    },
+    {
+      "key": "p14_20",
+      "nearest": null,
+      "phash_distance": 16,
+      "max_similarity": 34.33769,
+      "reference_sha256": "d378d3c43554f9c406c03a70f76448705c1f7e7c05d667781561a95120888faf"
+    },
+    {
+      "key": "p14_22",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 40.11322,
+      "reference_sha256": "0f2866d5f0436113c23d7749e9838f9e60104d20b57920485e8c2ae33641741c"
+    },
+    {
+      "key": "p14_29",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 39.2877,
+      "reference_sha256": "60d67ab7db87e8aff2b09d6be5b555e28fa422bcee2a558301f71afced4262e8"
+    },
+    {
+      "key": "p14_44",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 47.0948,
+      "reference_sha256": "3acd7f2f3682cdcf115546ddfedfac0bf997f96e818ee092c1e3bf2e2c4ab834"
+    },
+    {
+      "key": "p14_48",
+      "nearest": null,
+      "phash_distance": 10,
+      "max_similarity": 75.77197,
+      "reference_sha256": "eb729cc81caa97753dd60cc06dae2831b72e5e55b1d5797b701cf759ab7d972f"
+    },
+    {
+      "key": "p28_12",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 33.20802,
+      "reference_sha256": "94550ff5e0428161b630f337c7885edb00ccc9a8b29f8a5420193f31128a9ac6"
+    },
+    {
+      "key": "p28_52",
+      "nearest": null,
+      "phash_distance": 10,
+      "max_similarity": 33.88906,
+      "reference_sha256": "846a91463b235b03f3871d2d2516a07bf92aabc2fa1a2bb73e43e521bd3606e1"
+    },
+    {
+      "key": "p28_53",
+      "nearest": null,
+      "phash_distance": 10,
+      "max_similarity": 33.52976,
+      "reference_sha256": "1faa3e98a15425e7e6da3ef7ab2bd738ed525c94c7f41b904aa8a094aad189d5"
+    },
+    {
+      "key": "p30_26",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 40.2439,
+      "reference_sha256": "0440aedbd791f0f583535a242c3aef9f678991c870154d4ace3ad475d8027e87"
+    },
+    {
+      "key": "p30_31",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 39.79221,
+      "reference_sha256": "f087070513ceadc453fd708f44121abcf202b42638bd90122aa1bcc97a7da27b"
+    },
+    {
+      "key": "p30_39",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 50.04075,
+      "reference_sha256": "9177a4a2c7695ee475dc5103b98385561bcbf6b0ecbb725b8889489c6b4008c5"
+    },
+    {
+      "key": "p32_9",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 36.17372,
+      "reference_sha256": "3cf81f3ba20454edbd47f73ffb134866dd67d02bdcd483b6d96b1ae6b2f8c8d0"
+    },
+    {
+      "key": "p32_10",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 37.47158,
+      "reference_sha256": "517c840e509ac3d6ab9113c8852725eb2721309e6ed32fb1c0d3f9aec8040b87"
+    },
+    {
+      "key": "p32_44",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 41.02564,
+      "reference_sha256": "93b719e1e12162cc5c745f015dd1231280365b71bedfb75dccad1938de452c55"
+    },
+    {
+      "key": "p33_18",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 38.49658,
+      "reference_sha256": "9a2f4890bb9502be2639d0762bdf25659ce62ed4ad2b24281c7b8e769427ad73"
+    },
+    {
+      "key": "p33_19",
+      "nearest": "425bd52ea3b1a123e41df2613eaec518a13e5f2fd8d1b754e009a5b55d763bf9",
+      "phash_distance": 8,
+      "max_similarity": 45.10433,
+      "reference_sha256": "8aba26bdc65efed3c371e84cf88fb958fc6b6588976d0481625ef6b5f1902b54"
+    },
+    {
+      "key": "p33_21",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 47.84141,
+      "reference_sha256": "34c63bd7407f5ad35b26aed4430dc605fc30f268bc5a03035aedbadcfbfa431f"
+    },
+    {
+      "key": "p33_29",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 53.73134,
+      "reference_sha256": "d1482b40f841797bf853da2a7307cd1901ab476a5848e999c5a9e71aef0e04d2"
+    },
+    {
+      "key": "p33_30",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 51.64882,
+      "reference_sha256": "90c882552d60fd212553797b7fca6d2c4757571063f05c29e8cb53919d45926f"
+    }
+  ]
+}

@@ -1,0 +1,422 @@
+{
+  "pages": 171,
+  "books": 18,
+  "reference_chars": 192896,
+  "modes": {
+    "baseline": {
+      "accuracy_pct": 90.61797186518751,
+      "edit_distance": 14085,
+      "micro_cer_pct": 7.301862143331121,
+      "distance_without_spaces": 12497
+    },
+    "small_only": {
+      "accuracy_pct": 90.61797186518751,
+      "edit_distance": 14085,
+      "micro_cer_pct": 7.301862143331121,
+      "distance_without_spaces": 12497
+    },
+    "layout": {
+      "accuracy_pct": 91.37394165720296,
+      "edit_distance": 12925,
+      "micro_cer_pct": 6.700501824817518,
+      "distance_without_spaces": 11283
+    },
+    "layout_small": {
+      "accuracy_pct": 91.37394165720296,
+      "edit_distance": 12925,
+      "micro_cer_pct": 6.700501824817518,
+      "distance_without_spaces": 11283
+    },
+    "latest": {
+      "accuracy_pct": 91.43471696398983,
+      "edit_distance": 12832,
+      "micro_cer_pct": 6.652289316522893,
+      "distance_without_spaces": 11228
+    },
+    "small": {
+      "accuracy_pct": 91.43471696398983,
+      "edit_distance": 12832,
+      "micro_cer_pct": 6.652289316522893,
+      "distance_without_spaces": 11228
+    }
+  },
+  "comparisons": {
+    "small_only_vs_baseline": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 171,
+      "edits_saved": 0
+    },
+    "layout_vs_baseline": {
+      "delta_pp": 0.755969792015445,
+      "ci95_pp": [
+        0.24349513120888933,
+        1.3640014939791036
+      ],
+      "equal_book_delta_pp": 0.7217211294782311,
+      "changed_pages": 42,
+      "better": 36,
+      "worse": 0,
+      "same_cer": 135,
+      "edits_saved": 1160
+    },
+    "layout_small_vs_baseline": {
+      "delta_pp": 0.755969792015445,
+      "ci95_pp": [
+        0.24349513120888933,
+        1.3640014939791036
+      ],
+      "equal_book_delta_pp": 0.7217211294782311,
+      "changed_pages": 42,
+      "better": 36,
+      "worse": 0,
+      "same_cer": 135,
+      "edits_saved": 1160
+    },
+    "latest_vs_baseline": {
+      "delta_pp": 0.8167450988023146,
+      "ci95_pp": [
+        0.2708746234490643,
+        1.460970544690678
+      ],
+      "equal_book_delta_pp": 0.7801790882301387,
+      "changed_pages": 47,
+      "better": 43,
+      "worse": 0,
+      "same_cer": 128,
+      "edits_saved": 1253
+    },
+    "small_vs_baseline": {
+      "delta_pp": 0.8167450988023146,
+      "ci95_pp": [
+        0.2708746234490643,
+        1.460970544690678
+      ],
+      "equal_book_delta_pp": 0.7801790882301387,
+      "changed_pages": 47,
+      "better": 43,
+      "worse": 0,
+      "same_cer": 128,
+      "edits_saved": 1253
+    },
+    "layout_vs_small_only": {
+      "delta_pp": 0.755969792015445,
+      "ci95_pp": [
+        0.24349513120888933,
+        1.3640014939791036
+      ],
+      "equal_book_delta_pp": 0.7217211294782311,
+      "changed_pages": 42,
+      "better": 36,
+      "worse": 0,
+      "same_cer": 135,
+      "edits_saved": 1160
+    },
+    "layout_small_vs_small_only": {
+      "delta_pp": 0.755969792015445,
+      "ci95_pp": [
+        0.24349513120888933,
+        1.3640014939791036
+      ],
+      "equal_book_delta_pp": 0.7217211294782311,
+      "changed_pages": 42,
+      "better": 36,
+      "worse": 0,
+      "same_cer": 135,
+      "edits_saved": 1160
+    },
+    "latest_vs_small_only": {
+      "delta_pp": 0.8167450988023146,
+      "ci95_pp": [
+        0.2708746234490643,
+        1.460970544690678
+      ],
+      "equal_book_delta_pp": 0.7801790882301387,
+      "changed_pages": 47,
+      "better": 43,
+      "worse": 0,
+      "same_cer": 128,
+      "edits_saved": 1253
+    },
+    "small_vs_small_only": {
+      "delta_pp": 0.8167450988023146,
+      "ci95_pp": [
+        0.2708746234490643,
+        1.460970544690678
+      ],
+      "equal_book_delta_pp": 0.7801790882301387,
+      "changed_pages": 47,
+      "better": 43,
+      "worse": 0,
+      "same_cer": 128,
+      "edits_saved": 1253
+    },
+    "layout_small_vs_layout": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 171,
+      "edits_saved": 0
+    },
+    "latest_vs_layout": {
+      "delta_pp": 0.06077530678686962,
+      "ci95_pp": [
+        0.02232112297110816,
+        0.10425522045956616
+      ],
+      "equal_book_delta_pp": 0.058457958751907894,
+      "changed_pages": 25,
+      "better": 25,
+      "worse": 0,
+      "same_cer": 146,
+      "edits_saved": 93
+    },
+    "small_vs_layout": {
+      "delta_pp": 0.06077530678686962,
+      "ci95_pp": [
+        0.02232112297110816,
+        0.10425522045956616
+      ],
+      "equal_book_delta_pp": 0.058457958751907894,
+      "changed_pages": 25,
+      "better": 25,
+      "worse": 0,
+      "same_cer": 146,
+      "edits_saved": 93
+    },
+    "latest_vs_layout_small": {
+      "delta_pp": 0.06077530678686962,
+      "ci95_pp": [
+        0.02232112297110816,
+        0.10425522045956616
+      ],
+      "equal_book_delta_pp": 0.058457958751907894,
+      "changed_pages": 25,
+      "better": 25,
+      "worse": 0,
+      "same_cer": 146,
+      "edits_saved": 93
+    },
+    "small_vs_layout_small": {
+      "delta_pp": 0.06077530678686962,
+      "ci95_pp": [
+        0.02232112297110816,
+        0.10425522045956616
+      ],
+      "equal_book_delta_pp": 0.058457958751907894,
+      "changed_pages": 25,
+      "better": 25,
+      "worse": 0,
+      "same_cer": 146,
+      "edits_saved": 93
+    },
+    "small_vs_latest": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 171,
+      "edits_saved": 0
+    }
+  },
+  "page_ids_sha256": "8afbd5e8e454b1023aa9a3ccc519d9552d8778856e9638282b3c224dc982b5f2",
+  "per_book": [
+    {
+      "book": "กม ร ๕ - ๒๔๔๐.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "คำวินิจฉัยศาล รธน ๒๕๖๔-๐๔ (กลาง).pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ฎีกา ๒๕๖๓-๖๕๗.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ตำราไสยศาสตร์ (อนันต์ คุณานุรักษ์, ๒๕๐๘).pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ธศย ๒๔๗๗ (๐๒) ๒๔๘๒.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "นิราศเดือน - มี - ๒๔๖๖.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ประกาศเลิกใช้กฎอัยการศึก ๒๕๓๔.djvu",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ประชุมพงศาวดาร (ภาค ๗๔) - ๒๕๐๒.pdf",
+      "pages": 9,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พญาระกา (คำพิพากษา) - ดำรงราชานุภาพ และอื่น ๆ - ๒๔๕๓.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรฎ เปลี่ยนนามอำเภอ เมษายน ๒๔๘๒.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรบ ความเท่าเทียมระหว่างเพศ ๒๕๕๘.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรบ มธ ๒๕๕๘ (๑).pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรบ ลิขสิทธิ์ พศ ๒๕๒๑.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรบ วิ ปกครอง ๒๕๓๙ (๐๓) ๒๕๖๒.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พระราชบัญญัติโรคติดต่อ พ.ศ. ๒๕๕๘.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ระเบียบ ศย (๒๕๔๖-๐๑-๑๐).pdf",
+      "pages": 4,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "รายงานการประชุม สผ (๒๔๗๕-๐๘-๐๑).pdf",
+      "pages": 8,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "สัญญา สยาม-อังกฤษ (๒๔๕๑-๐๓-๑๐).pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    }
+  ],
+  "counts": {
+    "small_only": {
+      "lines_checked": 6267,
+      "blocks_checked": 1492,
+      "changed_blocks": 0,
+      "changed_pages": 0,
+      "markers_moved": 0,
+      "vowel": 55833,
+      "consonant": 114322,
+      "tone": 13874,
+      "digit": 5052,
+      "space": 14710,
+      "symbol": 2970,
+      "other_letter": 1803,
+      "other_thai_mark": 2201
+    },
+    "layout_small": {
+      "lines_checked": 6267,
+      "blocks_checked": 1492,
+      "changed_blocks": 0,
+      "changed_pages": 0,
+      "markers_moved": 0,
+      "vowel": 55833,
+      "consonant": 114322,
+      "tone": 13874,
+      "digit": 5052,
+      "space": 14710,
+      "symbol": 2970,
+      "other_letter": 1803,
+      "other_thai_mark": 2201
+    },
+    "small": {
+      "lines_checked": 6267,
+      "blocks_checked": 1492,
+      "changed_blocks": 0,
+      "changed_pages": 0,
+      "markers_moved": 0,
+      "vowel": 55833,
+      "consonant": 114322,
+      "tone": 13874,
+      "digit": 5007,
+      "space": 14676,
+      "symbol": 2968,
+      "other_letter": 1797,
+      "other_thai_mark": 2201
+    }
+  },
+  "moves": {
+    "small_only": [],
+    "layout_small": [],
+    "small": []
+  },
+  "review": [
+    {
+      "id": "ws3_71761",
+      "marker": 7,
+      "host": 6
+    },
+    {
+      "id": "ws3_57163",
+      "marker": 18,
+      "host": 22
+    },
+    {
+      "id": "ws3_57163",
+      "marker": 36,
+      "host": 41
+    }
+  ],
+  "model_sha256": "2139017c3fb936d877c052018ef299a4c7719e2f83676d0f3f9a26d32917396e",
+  "inherited_edits": {
+    "removed_boxes": 28,
+    "consonants": 4
+  },
+  "inherited_additions": [],
+  "verified_original_pages": 171,
+  "verified_live_pages": 171,
+  "cohort": "random",
+  "planned": 240,
+  "fetched": 172,
+  "omitted": {
+    "near_duplicate_text": 1,
+    "single_page_book": 0
+  },
+  "code_sha256": {
+    "thai_segmentation": "8a34c4167e715ae391ddc15344ca8c20cf91df17523d35de55b75fd85637d82e",
+    "thai_small_boxes": "1531f1d03e242eaeb4b1db2fb8cd40efc2fca6031a8106140291c99b5d1e51be"
+  },
+  "plan_sha256": "2da9f4b8b4975536d5bc145c5db5eb4914e985d4c6a97fa169a0a7561d395f93"
+}

@@ -1,0 +1,376 @@
+{
+  "pages": 64,
+  "books": 7,
+  "reference_chars": 53248,
+  "modes": {
+    "baseline": {
+      "accuracy_pct": 85.63459496142023,
+      "edit_distance": 6907,
+      "micro_cer_pct": 12.97137920673077,
+      "distance_without_spaces": 6206
+    },
+    "small_only": {
+      "accuracy_pct": 85.63459496142023,
+      "edit_distance": 6907,
+      "micro_cer_pct": 12.97137920673077,
+      "distance_without_spaces": 6206
+    },
+    "layout": {
+      "accuracy_pct": 86.1407386063226,
+      "edit_distance": 6602,
+      "micro_cer_pct": 12.398587740384615,
+      "distance_without_spaces": 5884
+    },
+    "layout_small": {
+      "accuracy_pct": 86.1407386063226,
+      "edit_distance": 6602,
+      "micro_cer_pct": 12.398587740384615,
+      "distance_without_spaces": 5884
+    },
+    "latest": {
+      "accuracy_pct": 86.15398302479905,
+      "edit_distance": 6593,
+      "micro_cer_pct": 12.381685697115385,
+      "distance_without_spaces": 5878
+    },
+    "small": {
+      "accuracy_pct": 86.15398302479905,
+      "edit_distance": 6593,
+      "micro_cer_pct": 12.381685697115385,
+      "distance_without_spaces": 5878
+    }
+  },
+  "comparisons": {
+    "small_only_vs_baseline": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 64,
+      "edits_saved": 0
+    },
+    "layout_vs_baseline": {
+      "delta_pp": 0.5061436449023637,
+      "ci95_pp": [
+        0.14884352314925325,
+        0.9829262077496508
+      ],
+      "equal_book_delta_pp": 0.5535268209221232,
+      "changed_pages": 14,
+      "better": 9,
+      "worse": 1,
+      "same_cer": 54,
+      "edits_saved": 305
+    },
+    "layout_small_vs_baseline": {
+      "delta_pp": 0.5061436449023637,
+      "ci95_pp": [
+        0.14884352314925325,
+        0.9829262077496508
+      ],
+      "equal_book_delta_pp": 0.5535268209221232,
+      "changed_pages": 14,
+      "better": 9,
+      "worse": 1,
+      "same_cer": 54,
+      "edits_saved": 305
+    },
+    "latest_vs_baseline": {
+      "delta_pp": 0.5193880633788173,
+      "ci95_pp": [
+        0.16187821965571028,
+        0.992415829491646
+      ],
+      "equal_book_delta_pp": 0.5658877860419503,
+      "changed_pages": 16,
+      "better": 12,
+      "worse": 1,
+      "same_cer": 51,
+      "edits_saved": 314
+    },
+    "small_vs_baseline": {
+      "delta_pp": 0.5193880633788173,
+      "ci95_pp": [
+        0.16187821965571028,
+        0.992415829491646
+      ],
+      "equal_book_delta_pp": 0.5658877860419503,
+      "changed_pages": 16,
+      "better": 12,
+      "worse": 1,
+      "same_cer": 51,
+      "edits_saved": 314
+    },
+    "layout_vs_small_only": {
+      "delta_pp": 0.5061436449023637,
+      "ci95_pp": [
+        0.14884352314925325,
+        0.9829262077496508
+      ],
+      "equal_book_delta_pp": 0.5535268209221232,
+      "changed_pages": 14,
+      "better": 9,
+      "worse": 1,
+      "same_cer": 54,
+      "edits_saved": 305
+    },
+    "layout_small_vs_small_only": {
+      "delta_pp": 0.5061436449023637,
+      "ci95_pp": [
+        0.14884352314925325,
+        0.9829262077496508
+      ],
+      "equal_book_delta_pp": 0.5535268209221232,
+      "changed_pages": 14,
+      "better": 9,
+      "worse": 1,
+      "same_cer": 54,
+      "edits_saved": 305
+    },
+    "latest_vs_small_only": {
+      "delta_pp": 0.5193880633788173,
+      "ci95_pp": [
+        0.16187821965571028,
+        0.992415829491646
+      ],
+      "equal_book_delta_pp": 0.5658877860419503,
+      "changed_pages": 16,
+      "better": 12,
+      "worse": 1,
+      "same_cer": 51,
+      "edits_saved": 314
+    },
+    "small_vs_small_only": {
+      "delta_pp": 0.5193880633788173,
+      "ci95_pp": [
+        0.16187821965571028,
+        0.992415829491646
+      ],
+      "equal_book_delta_pp": 0.5658877860419503,
+      "changed_pages": 16,
+      "better": 12,
+      "worse": 1,
+      "same_cer": 51,
+      "edits_saved": 314
+    },
+    "layout_small_vs_layout": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 64,
+      "edits_saved": 0
+    },
+    "latest_vs_layout": {
+      "delta_pp": 0.01324441847645357,
+      "ci95_pp": [
+        0.003180452327402167,
+        0.025694485657206275
+      ],
+      "equal_book_delta_pp": 0.012360965119827105,
+      "changed_pages": 5,
+      "better": 5,
+      "worse": 0,
+      "same_cer": 59,
+      "edits_saved": 9
+    },
+    "small_vs_layout": {
+      "delta_pp": 0.01324441847645357,
+      "ci95_pp": [
+        0.003180452327402167,
+        0.025694485657206275
+      ],
+      "equal_book_delta_pp": 0.012360965119827105,
+      "changed_pages": 5,
+      "better": 5,
+      "worse": 0,
+      "same_cer": 59,
+      "edits_saved": 9
+    },
+    "latest_vs_layout_small": {
+      "delta_pp": 0.01324441847645357,
+      "ci95_pp": [
+        0.003180452327402167,
+        0.025694485657206275
+      ],
+      "equal_book_delta_pp": 0.012360965119827105,
+      "changed_pages": 5,
+      "better": 5,
+      "worse": 0,
+      "same_cer": 59,
+      "edits_saved": 9
+    },
+    "small_vs_layout_small": {
+      "delta_pp": 0.01324441847645357,
+      "ci95_pp": [
+        0.003180452327402167,
+        0.025694485657206275
+      ],
+      "equal_book_delta_pp": 0.012360965119827105,
+      "changed_pages": 5,
+      "better": 5,
+      "worse": 0,
+      "same_cer": 59,
+      "edits_saved": 9
+    },
+    "small_vs_latest": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 64,
+      "edits_saved": 0
+    }
+  },
+  "page_ids_sha256": "7b5186ae88831abf7f978c0c5cc0558cea2c99c190b7dd3d992f9006c3436254",
+  "per_book": [
+    {
+      "book": "รายงานการประชุม สผ (๒๔๗๕-๐๖-๒๘).pdf",
+      "pages": 14,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "รายงานการประชุม สผ (๒๔๗๕-๑๑-๒๙).pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "รายงานการประชุม สผ (๒๔๗๕-๑๒-๐๒).pdf",
+      "pages": 7,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "รายงานการประชุม สผ (๒๔๗๕-๑๒-๐๓).pdf",
+      "pages": 7,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "รายงานการประชุม สผ (๒๔๗๕-๑๒-๐๙).pdf",
+      "pages": 9,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "รายงานการประชุม สผ (๒๔๗๕-๑๒-๒๐).pdf",
+      "pages": 6,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "รายงานการประชุม สผ (๒๔๘๒-๐๘-๒๖).pdf",
+      "pages": 11,
+      "delta_pp": 0.0
+    }
+  ],
+  "counts": {
+    "small_only": {
+      "lines_checked": 2022,
+      "blocks_checked": 550,
+      "changed_blocks": 0,
+      "changed_pages": 0,
+      "markers_moved": 0,
+      "symbol": 630,
+      "space": 3725,
+      "consonant": 30877,
+      "vowel": 15038,
+      "digit": 1179,
+      "other_letter": 2662,
+      "tone": 4159,
+      "other_thai_mark": 755
+    },
+    "layout_small": {
+      "lines_checked": 2022,
+      "blocks_checked": 550,
+      "changed_blocks": 0,
+      "changed_pages": 0,
+      "markers_moved": 0,
+      "symbol": 630,
+      "space": 3725,
+      "consonant": 30877,
+      "vowel": 15038,
+      "digit": 1179,
+      "other_letter": 2662,
+      "tone": 4159,
+      "other_thai_mark": 755
+    },
+    "small": {
+      "lines_checked": 2022,
+      "blocks_checked": 550,
+      "changed_blocks": 0,
+      "changed_pages": 0,
+      "markers_moved": 0,
+      "symbol": 630,
+      "space": 3722,
+      "consonant": 30877,
+      "vowel": 15038,
+      "digit": 1178,
+      "other_letter": 2660,
+      "tone": 4159,
+      "other_thai_mark": 755
+    }
+  },
+  "moves": {
+    "small_only": [],
+    "layout_small": [],
+    "small": []
+  },
+  "review": [
+    {
+      "id": "ws3_52834",
+      "marker": 29,
+      "host": 28
+    },
+    {
+      "id": "ws3_53908",
+      "marker": 8,
+      "host": 11
+    },
+    {
+      "id": "ws3_53908",
+      "marker": 32,
+      "host": 31
+    },
+    {
+      "id": "ws3_53908",
+      "marker": 39,
+      "host": 41
+    },
+    {
+      "id": "ws3_52822",
+      "marker": 32,
+      "host": 31
+    }
+  ],
+  "model_sha256": "2139017c3fb936d877c052018ef299a4c7719e2f83676d0f3f9a26d32917396e",
+  "inherited_edits": {
+    "removed_boxes": 2,
+    "consonants": 3
+  },
+  "inherited_additions": [],
+  "verified_original_pages": 64,
+  "verified_live_pages": 64,
+  "cohort": "minutes",
+  "planned": 80,
+  "fetched": 64,
+  "omitted": {
+    "single_page_book": 0
+  },
+  "code_sha256": {
+    "thai_segmentation": "8a34c4167e715ae391ddc15344ca8c20cf91df17523d35de55b75fd85637d82e",
+    "thai_small_boxes": "1531f1d03e242eaeb4b1db2fb8cd40efc2fca6031a8106140291c99b5d1e51be"
+  },
+  "plan_sha256": "d06daba3f2551aed526145425873409ec4b5b97abadeb9a234f2d3ceb026c361"
+}

@@ -42,6 +42,8 @@ class Recognizer:
     width. On CUDA the batch size is also rounded up to a power of two, because every new input shape costs
     a cuDNN algorithm search."""
 
+    visual = None  # optional ThaiVisual, installed by Converter
+
     def __init__(self, device: str = "auto", budget: int = 3_000_000, flip: bool | str = True,
                  flip_margin: float = 0.05, bucket: int | None = None, rescorer=None, analyzer=None,
                  flip_auto_cconf: float = 0.92, flip_auto_min: float = 0.72, model_name: str = "rec.onnx"):
@@ -145,7 +147,16 @@ class Recognizer:
                         better = self.rescorer(p[t, :T])
                         if better and better != text:
                             greedy, text = text, better
+                    visual_from = None
+                    if self.visual is not None and greedy is None and text:
+                        proposal = self.visual.propose(xs[k], W, p.shape[1], p[t, :T],
+                                                       ids[t, :T], pr[t, :T], self.chars)
+                        # Preserve LM corrections and never reduce Thai dictionary coverage.
+                        if proposal and (self.rescorer is None or self.rescorer.oov(proposal) <= self.rescorer.oov(text)):
+                            visual_from, text = text, proposal
                     raw_audit = self.analyzer.analyze(p[t, :T], text) if want_audit else None
+                    if raw_audit is not None and visual_from is not None:
+                        raw_audit["visual_rescored"] = {"from": visual_from, "to": text, "conf": float(cconf)}
                     if raw_audit is not None and greedy is not None:
                         # the language model overrode the recognizer's first reading: keep that reading on record
                         raw_audit["lm_rescored"] = {"from": greedy, "to": text, "conf": round(float(cconf), 4)}

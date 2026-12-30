@@ -1,0 +1,247 @@
+{
+  "previous": 3707,
+  "train": 232,
+  "dev": 64,
+  "checks": [
+    {
+      "id": "ty_279F48BD",
+      "phash_distance": 14,
+      "nearest": null,
+      "max_reference_similarity": 34.2802
+    },
+    {
+      "id": "ty_1A4908FD",
+      "phash_distance": 10,
+      "nearest": null,
+      "max_reference_similarity": 32.6923
+    },
+    {
+      "id": "ty_5FFC11BC",
+      "phash_distance": 14,
+      "nearest": null,
+      "max_reference_similarity": 33.8425
+    },
+    {
+      "id": "ty_BFA5B4C9",
+      "phash_distance": 12,
+      "nearest": null,
+      "max_reference_similarity": 34.4326
+    },
+    {
+      "id": "ty_0EF2E786",
+      "phash_distance": 12,
+      "nearest": null,
+      "max_reference_similarity": 38.1102
+    },
+    {
+      "id": "ty_E7721AE9",
+      "phash_distance": 14,
+      "nearest": null,
+      "max_reference_similarity": 37.3903
+    },
+    {
+      "id": "ty_F1DD6523",
+      "phash_distance": 16,
+      "nearest": null,
+      "max_reference_similarity": 38.913
+    },
+    {
+      "id": "ty_DB30D0B6",
+      "phash_distance": 8,
+      "nearest": "15e6b31cd62ff450c209a0191c73191335b9e40239cbf6b2c9192dfb01076160",
+      "max_reference_similarity": 35.0588
+    },
+    {
+      "id": "ty_3AB96CB7",
+      "phash_distance": 10,
+      "nearest": null,
+      "max_reference_similarity": 35.7497
+    },
+    {
+      "id": "ty_E074E8C0",
+      "phash_distance": 18,
+      "nearest": null,
+      "max_reference_similarity": 32.095
+    },
+    {
+      "id": "ty_CBC2842E",
+      "phash_distance": 18,
+      "nearest": null,
+      "max_reference_similarity": 31.2673
+    },
+    {
+      "id": "ty_6BA3DF6E",
+      "phash_distance": 14,
+      "nearest": null,
+      "max_reference_similarity": 35.4545
+    },
+    {
+      "id": "ty_23CEE09E",
+      "phash_distance": 14,
+      "nearest": null,
+      "max_reference_similarity": 25.8352
+    },
+    {
+      "id": "ty_1787188A",
+      "phash_distance": 14,
+      "nearest": null,
+      "max_reference_similarity": 31.6327
+    },
+    {
+      "id": "ty_4AC0562A",
+      "phash_distance": 14,
+      "nearest": null,
+      "max_reference_similarity": 26.9972
+    },
+    {
+      "id": "ty_62E17B4C",
+      "phash_distance": 16,
+      "nearest": null,
+      "max_reference_similarity": 32.1036
+    },
+    {
+      "id": "ty_48102FAC",
+      "phash_distance": 14,
+      "nearest": null,
+      "max_reference_similarity": 32.428
+    },
+    {
+      "id": "ty_F89F3EF8",
+      "phash_distance": 16,
+      "nearest": null,
+      "max_reference_similarity": 29.9757
+    },
+    {
+      "id": "ty_0696086C",
+      "phash_distance": 16,
+      "nearest": null,
+      "max_reference_similarity": 29.5421
+    },
+    {
+      "id": "ty_8A51D2E3",
+      "phash_distance": 20,
+      "nearest": null,
+      "max_reference_similarity": 28.3298
+    },
+    {
+      "id": "ty_88F6B1C3",
+      "phash_distance": 18,
+      "nearest": null,
+      "max_reference_similarity": 23.6735
+    },
+    {
+      "id": "ty_2138222D",
+      "phash_distance": 14,
+      "nearest": null,
+      "max_reference_similarity": 31.3054
+    },
+    {
+      "id": "ty_C4E3FAEF",
+      "phash_distance": 12,
+      "nearest": null,
+      "max_reference_similarity": 31.7837
+    },
+    {
+      "id": "ty_4744FC42",
+      "phash_distance": 12,
+      "nearest": null,
+      "max_reference_similarity": 32.4548
+    },
+    {
+      "id": "ty_533AD832",
+      "phash_distance": 16,
+      "nearest": null,
+      "max_reference_similarity": 31.2222
+    },
+    {
+      "id": "ty_C42E8212",
+      "phash_distance": 12,
+      "nearest": null,
+      "max_reference_similarity": 33.9623
+    },
+    {
+      "id": "ty_75AB3679",
+      "phash_distance": 14,
+      "nearest": null,
+      "max_reference_similarity": 31.4711
+    },
+    {
+      "id": "ty_ACF978D5",
+      "phash_distance": 12,
+      "nearest": null,
+      "max_reference_similarity": 30.1128
+    },
+    {
+      "id": "ty_8CBB5478",
+      "phash_distance": 12,
+      "nearest": null,
+      "max_reference_similarity": 33.2334
+    },
+    {
+      "id": "ty_8F02635D",
+      "phash_distance": 12,
+      "nearest": null,
+      "max_reference_similarity": 32.1821
+    },
+    {
+      "id": "ws3_51622",
+      "phash_distance": 8,
+      "nearest": "ws3_92805",
+      "max_reference_similarity": 69.5985
+    },
+    {
+      "id": "ws3_51623",
+      "phash_distance": 14,
+      "nearest": null,
+      "max_reference_similarity": 41.4282
+    },
+    {
+      "id": "ws3_51624",
+      "phash_distance": 10,
+      "nearest": null,
+      "max_reference_similarity": 46.9558
+    },
+    {
+      "id": "ws3_51704",
+      "phash_distance": 12,
+      "nearest": null,
+      "max_reference_similarity": 70.7557
+    },
+    {
+      "id": "ws3_51705",
+      "phash_distance": 16,
+      "nearest": null,
+      "max_reference_similarity": 69.8718
+    },
+    {
+      "id": "ws3_42655",
+      "phash_distance": 16,
+      "nearest": null,
+      "max_reference_similarity": 33.3506
+    },
+    {
+      "id": "ws3_42656",
+      "phash_distance": 12,
+      "nearest": null,
+      "max_reference_similarity": 34.4371
+    },
+    {
+      "id": "ws3_43867",
+      "phash_distance": 14,
+      "nearest": null,
+      "max_reference_similarity": 80.1255
+    },
+    {
+      "id": "ws3_43868",
+      "phash_distance": 12,
+      "nearest": null,
+      "max_reference_similarity": 45.2528
+    },
+    {
+      "id": "ws3_42658",
+      "phash_distance": 12,
+      "nearest": null,
+      "max_reference_similarity": 33.936
+    }
+  ]
+}

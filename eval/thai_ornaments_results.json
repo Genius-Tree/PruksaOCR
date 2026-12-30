@@ -1,0 +1,1903 @@
+{
+  "pages": 171,
+  "books": 18,
+  "reference_chars": 150828,
+  "modes": {
+    "baseline": {
+      "accuracy_pct": 86.07320529746656,
+      "edit_distance": 21044,
+      "micro_cer_pct": 13.952316545999416,
+      "distance_without_spaces": 18736
+    },
+    "previous": {
+      "accuracy_pct": 86.30021227211742,
+      "edit_distance": 20703,
+      "micro_cer_pct": 13.72623120375527,
+      "distance_without_spaces": 18552
+    },
+    "expanded": {
+      "accuracy_pct": 86.3398210634887,
+      "edit_distance": 20647,
+      "micro_cer_pct": 13.689102819105205,
+      "distance_without_spaces": 18527
+    }
+  },
+  "comparisons": {
+    "previous_vs_baseline": {
+      "delta_pp": 0.22700697465086342,
+      "ci95_pp": [
+        0.1400840551716756,
+        0.3270313512797905
+      ],
+      "equal_book_delta_pp": 0.23779227914602286,
+      "changed_pages": 63,
+      "better": 63,
+      "worse": 0,
+      "same_cer": 108,
+      "edits_saved": 341
+    },
+    "expanded_vs_baseline": {
+      "delta_pp": 0.26661576602213105,
+      "ci95_pp": [
+        0.16436038208841453,
+        0.3870599662076115
+      ],
+      "equal_book_delta_pp": 0.27949772624020897,
+      "changed_pages": 67,
+      "better": 67,
+      "worse": 0,
+      "same_cer": 104,
+      "edits_saved": 397
+    },
+    "expanded_vs_previous": {
+      "delta_pp": 0.039608791371267695,
+      "ci95_pp": [
+        0.013982212741537424,
+        0.07127119247804589
+      ],
+      "equal_book_delta_pp": 0.04170544709418606,
+      "changed_pages": 13,
+      "better": 13,
+      "worse": 0,
+      "same_cer": 158,
+      "edits_saved": 56
+    }
+  },
+  "page_ids_sha256": "b5fcefb78e9adfe828311e4707156bf699b264846804b4a440d2ffe433654c31",
+  "per_book": [
+    {
+      "book": "กม ร ๕ - ๒๔๕๑.pdf",
+      "pages": 10,
+      "delta_pp": 0.03472222222222224
+    },
+    {
+      "book": "กม ร ๗ - ๒๔๗๖.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "การสิ้นสุดสภาพนอกอาณาเขต - ดิเรก ชัยนาม - ๒๔๗๙.pdf",
+      "pages": 9,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "จมห เจ้าพระยาภูธราภัยฯ ปราบฮ่อ - ๒๔๖๖.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ตำนานธาตุเมืองนคร - ๒๕๐๓.pdf",
+      "pages": 10,
+      "delta_pp": 0.17342330612821866
+    },
+    {
+      "book": "ตำนานพระปริตร - ดำรง - ๒๔๖๒.pdf",
+      "pages": 10,
+      "delta_pp": 0.06020213706208283
+    },
+    {
+      "book": "ประชุมพงศาวดาร (ภาค ๑๔) - ๒๔๗๒ a.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ประวัติดำรง - ๒๔๘๗.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ปัญญาส (๑๔) - ๒๔๗๐.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พระราชนิยม - ศิลปากร - ๒๕๑๒.pdf",
+      "pages": 7,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พระราชบัญญัติจราจรทางบก พ.ศ. ๒๕๒๒.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "มูลเหตุแห่งการสร้างวัดฯ - ดำรง - ๒๔๗๑.pdf",
+      "pages": 10,
+      "delta_pp": 0.053333333333333295
+    },
+    {
+      "book": "รัฐธรรมนูญ ๒๕๓๔.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "รัฐธรรมนูญบริติช (ดิเรก ชัยนาม, 2490).pdf",
+      "pages": 8,
+      "delta_pp": 0.03999999999999993
+    },
+    {
+      "book": "ลัทธิฯ (๒๖) - ๒๔๗๙ a.pdf",
+      "pages": 10,
+      "delta_pp": 0.15669018203529894
+    },
+    {
+      "book": "อาการวัตตาสูตร - ๒๔๗๓.pdf",
+      "pages": 10,
+      "delta_pp": 0.014367816091954701
+    },
+    {
+      "book": "เลือกตั้ง - สนง โฆษณา - ๒๔๘๑.pdf",
+      "pages": 7,
+      "delta_pp": 0.2179590508222386
+    },
+    {
+      "book": "ไปลังกา - ดำรง - ๒๔๖๙.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    }
+  ],
+  "model_sha256": "2139017c3fb936d877c052018ef299a4c7719e2f83676d0f3f9a26d32917396e",
+  "previous_counts": {
+    "reread_lines": 91,
+    "candidate_boxes": 101,
+    "removed_rows": 87,
+    "removed_boxes": 96
+  },
+  "artifact_counts": {
+    "verified_rows": 13,
+    "removed_visible_chars": 27,
+    "removed_latin_chars": 15,
+    "latin_rereads": 13,
+    "latin_removed_rows": 13
+  },
+  "removals": [
+    {
+      "id": "ws3_60314",
+      "kind": "numeric",
+      "line": 12,
+      "host": 15,
+      "text": "2",
+      "bbox": [
+        813.0,
+        478.0,
+        943.0,
+        517.0
+      ],
+      "confidence": 0.85838
+    },
+    {
+      "id": "ws3_60286",
+      "kind": "numeric",
+      "line": 8,
+      "host": 9,
+      "text": "44",
+      "bbox": [
+        587.0,
+        445.0,
+        650.0,
+        477.0
+      ],
+      "confidence": 0.83531
+    },
+    {
+      "id": "ws3_60311",
+      "kind": "numeric",
+      "line": 28,
+      "host": 29,
+      "text": "48",
+      "bbox": [
+        232.0,
+        1036.0,
+        302.0,
+        1080.0
+      ],
+      "confidence": 0.87675
+    },
+    {
+      "id": "ws3_60311",
+      "kind": "numeric",
+      "line": 10,
+      "host": 11,
+      "text": "2.4 4",
+      "bbox": [
+        570.0,
+        510.0,
+        659.0,
+        541.0
+      ],
+      "confidence": 0.87223
+    },
+    {
+      "id": "ws3_78385",
+      "kind": "numeric",
+      "line": 34,
+      "host": 33,
+      "text": "1?",
+      "bbox": [
+        220.0,
+        403.0,
+        249.0,
+        416.0
+      ],
+      "confidence": 0.83959
+    },
+    {
+      "id": "ws3_78385",
+      "kind": "latin",
+      "line": 21,
+      "host": 20,
+      "bbox": [
+        136.0,
+        285.0,
+        149.0,
+        299.0
+      ],
+      "text": "K",
+      "confidence": 0.88471
+    },
+    {
+      "id": "ws3_78407",
+      "kind": "numeric",
+      "line": 32,
+      "host": 33,
+      "text": "84",
+      "bbox": [
+        173.0,
+        379.0,
+        216.0,
+        394.0
+      ],
+      "confidence": 0.90466
+    },
+    {
+      "id": "ws3_39455",
+      "kind": "numeric",
+      "line": 23,
+      "host": 22,
+      "text": "0๒๗ ๗",
+      "bbox": [
+        270.0,
+        1492.0,
+        360.0,
+        1520.0
+      ],
+      "confidence": 0.85152
+    },
+    {
+      "id": "ws3_39465",
+      "kind": "numeric",
+      "line": 33,
+      "host": 34,
+      "text": "22๑",
+      "bbox": [
+        797.0,
+        1291.0,
+        934.0,
+        1333.0
+      ],
+      "confidence": 0.93343
+    },
+    {
+      "id": "ws3_39468",
+      "kind": "numeric",
+      "line": 30,
+      "host": 31,
+      "text": "๘๓๒๙",
+      "bbox": [
+        469.0,
+        1094.0,
+        589.0,
+        1136.0
+      ],
+      "confidence": 0.86939
+    },
+    {
+      "id": "ws3_39468",
+      "kind": "numeric",
+      "line": 26,
+      "host": 27,
+      "text": "4.9",
+      "bbox": [
+        375.0,
+        925.0,
+        491.0,
+        973.0
+      ],
+      "confidence": 0.9004
+    },
+    {
+      "id": "ws3_39468",
+      "kind": "numeric",
+      "line": 5,
+      "host": 7,
+      "text": "8",
+      "bbox": [
+        457.0,
+        366.0,
+        500.0,
+        407.0
+      ],
+      "confidence": 0.91848
+    },
+    {
+      "id": "ws3_39477",
+      "kind": "numeric",
+      "line": 25,
+      "host": 24,
+      "text": "๔",
+      "bbox": [
+        601.0,
+        1008.0,
+        648.0,
+        1050.0
+      ],
+      "confidence": 0.92848
+    },
+    {
+      "id": "ws3_39477",
+      "kind": "numeric",
+      "line": 7,
+      "host": 6,
+      "text": "8 4",
+      "bbox": [
+        1014.0,
+        520.0,
+        1092.0,
+        562.0
+      ],
+      "confidence": 0.82452
+    },
+    {
+      "id": "ws3_39487",
+      "kind": "latin",
+      "line": 18,
+      "host": 19,
+      "bbox": [
+        271.0,
+        760.0,
+        306.0,
+        797.0
+      ],
+      "text": "A",
+      "confidence": 0.96881
+    },
+    {
+      "id": "ws3_38548",
+      "kind": "numeric",
+      "line": 36,
+      "host": 38,
+      "text": "44",
+      "bbox": [
+        632.0,
+        1229.0,
+        742.0,
+        1272.0
+      ],
+      "confidence": 0.96544
+    },
+    {
+      "id": "ws3_38558",
+      "kind": "numeric",
+      "line": 37,
+      "host": 39,
+      "text": "5",
+      "bbox": [
+        1007.0,
+        1517.0,
+        1112.0,
+        1560.0
+      ],
+      "confidence": 0.93928
+    },
+    {
+      "id": "ws3_38568",
+      "kind": "numeric",
+      "line": 52,
+      "host": 53,
+      "text": "5",
+      "bbox": [
+        375.0,
+        1519.0,
+        523.0,
+        1555.0
+      ],
+      "confidence": 0.86685
+    },
+    {
+      "id": "ws3_54715",
+      "kind": "numeric",
+      "line": 35,
+      "host": 36,
+      "text": "8",
+      "bbox": [
+        792.0,
+        1070.0,
+        822.0,
+        1106.0
+      ],
+      "confidence": 0.95346
+    },
+    {
+      "id": "ws3_54715",
+      "kind": "numeric",
+      "line": 20,
+      "host": 21,
+      "text": "68",
+      "bbox": [
+        234.0,
+        674.0,
+        291.0,
+        711.0
+      ],
+      "confidence": 0.96449
+    },
+    {
+      "id": "ws3_54717",
+      "kind": "numeric",
+      "line": 52,
+      "host": 53,
+      "text": "84",
+      "bbox": [
+        362.0,
+        1736.0,
+        461.0,
+        1781.0
+      ],
+      "confidence": 0.98292
+    },
+    {
+      "id": "ws3_54717",
+      "kind": "numeric",
+      "line": 26,
+      "host": 27,
+      "text": "1 ๑๑",
+      "bbox": [
+        646.0,
+        693.0,
+        794.0,
+        731.0
+      ],
+      "confidence": 0.94519
+    },
+    {
+      "id": "ws3_54717",
+      "kind": "numeric",
+      "line": 1,
+      "host": 3,
+      "text": "๘๘",
+      "bbox": [
+        1124.0,
+        206.0,
+        1210.0,
+        245.0
+      ],
+      "confidence": 0.98715
+    },
+    {
+      "id": "ws3_54729",
+      "kind": "numeric",
+      "line": 12,
+      "host": 14,
+      "text": "๘๔",
+      "bbox": [
+        738.0,
+        628.0,
+        849.0,
+        667.0
+      ],
+      "confidence": 0.96206
+    },
+    {
+      "id": "ws3_54729",
+      "kind": "latin",
+      "line": 36,
+      "host": 37,
+      "bbox": [
+        1131.0,
+        1284.0,
+        1223.0,
+        1324.0
+      ],
+      "text": "x4",
+      "confidence": 0.96206
+    },
+    {
+      "id": "ws3_54749",
+      "kind": "latin",
+      "line": 55,
+      "host": 56,
+      "bbox": [
+        466.0,
+        1649.0,
+        505.0,
+        1683.0
+      ],
+      "text": "A",
+      "confidence": 0.97099
+    },
+    {
+      "id": "ws3_54750",
+      "kind": "numeric",
+      "line": 31,
+      "host": 32,
+      "text": "99๘๘",
+      "bbox": [
+        1096.0,
+        1351.0,
+        1189.0,
+        1398.0
+      ],
+      "confidence": 0.93117
+    },
+    {
+      "id": "ws3_54750",
+      "kind": "numeric",
+      "line": 7,
+      "host": 9,
+      "text": "?99",
+      "bbox": [
+        268.0,
+        500.0,
+        345.0,
+        536.0
+      ],
+      "confidence": 0.96893
+    },
+    {
+      "id": "ws3_54750",
+      "kind": "numeric",
+      "line": 8,
+      "host": 9,
+      "text": "๙8",
+      "bbox": [
+        966.0,
+        496.0,
+        1022.0,
+        533.0
+      ],
+      "confidence": 0.96893
+    },
+    {
+      "id": "ws3_54753",
+      "kind": "numeric",
+      "line": 54,
+      "host": 55,
+      "text": "4 4 4",
+      "bbox": [
+        898.0,
+        1598.0,
+        1006.0,
+        1632.0
+      ],
+      "confidence": 0.96901
+    },
+    {
+      "id": "ws3_54753",
+      "kind": "numeric",
+      "line": 44,
+      "host": 45,
+      "text": "๙๘",
+      "bbox": [
+        1105.0,
+        1366.0,
+        1163.0,
+        1401.0
+      ],
+      "confidence": 0.93508
+    },
+    {
+      "id": "ws3_62469",
+      "kind": "numeric",
+      "line": 14,
+      "host": 16,
+      "text": "68",
+      "bbox": [
+        403.0,
+        499.0,
+        433.0,
+        520.0
+      ],
+      "confidence": 0.97642
+    },
+    {
+      "id": "ws3_62471",
+      "kind": "numeric",
+      "line": 17,
+      "host": 18,
+      "text": "54",
+      "bbox": [
+        168.0,
+        369.0,
+        201.0,
+        390.0
+      ],
+      "confidence": 0.97457
+    },
+    {
+      "id": "ws3_62473",
+      "kind": "numeric",
+      "line": 32,
+      "host": 33,
+      "text": "๒๕ ๘",
+      "bbox": [
+        260.0,
+        641.0,
+        313.0,
+        660.0
+      ],
+      "confidence": 0.98966
+    },
+    {
+      "id": "ws3_62473",
+      "kind": "numeric",
+      "line": 16,
+      "host": 17,
+      "text": "%",
+      "bbox": [
+        296.0,
+        335.0,
+        316.0,
+        355.0
+      ],
+      "confidence": 0.97865
+    },
+    {
+      "id": "ws3_62483",
+      "kind": "numeric",
+      "line": 12,
+      "host": 13,
+      "text": "9",
+      "bbox": [
+        160.0,
+        342.0,
+        180.0,
+        361.0
+      ],
+      "confidence": 0.99267
+    },
+    {
+      "id": "ws3_62483",
+      "kind": "numeric",
+      "line": 3,
+      "host": 4,
+      "text": "0",
+      "bbox": [
+        191.0,
+        185.0,
+        209.0,
+        203.0
+      ],
+      "confidence": 0.97973
+    },
+    {
+      "id": "ws3_62483",
+      "kind": "latin",
+      "line": 20,
+      "host": 21,
+      "bbox": [
+        310.0,
+        419.0,
+        357.0,
+        439.0
+      ],
+      "text": "97A",
+      "confidence": 0.9831
+    },
+    {
+      "id": "ws3_62486",
+      "kind": "numeric",
+      "line": 11,
+      "host": 13,
+      "text": "9",
+      "bbox": [
+        276.0,
+        299.0,
+        292.0,
+        317.0
+      ],
+      "confidence": 0.94644
+    },
+    {
+      "id": "ws3_62486",
+      "kind": "numeric",
+      "line": 12,
+      "host": 13,
+      "text": "99",
+      "bbox": [
+        356.0,
+        299.0,
+        396.0,
+        318.0
+      ],
+      "confidence": 0.94644
+    },
+    {
+      "id": "ws3_62486",
+      "kind": "numeric",
+      "line": 1,
+      "host": 2,
+      "text": "  ๒8",
+      "bbox": [
+        162.0,
+        112.0,
+        287.0,
+        130.0
+      ],
+      "confidence": 0.92293
+    },
+    {
+      "id": "ws3_62486",
+      "kind": "latin",
+      "line": 14,
+      "host": 16,
+      "bbox": [
+        60.0,
+        343.0,
+        81.0,
+        361.0
+      ],
+      "text": "A",
+      "confidence": 0.98854
+    },
+    {
+      "id": "ws3_62486",
+      "kind": "latin",
+      "line": 15,
+      "host": 16,
+      "bbox": [
+        165.0,
+        341.0,
+        196.0,
+        361.0
+      ],
+      "text": "9y",
+      "confidence": 0.98854
+    },
+    {
+      "id": "ws3_62488",
+      "kind": "numeric",
+      "line": 25,
+      "host": 24,
+      "text": "8๒69.",
+      "bbox": [
+        128.0,
+        423.0,
+        212.0,
+        441.0
+      ],
+      "confidence": 0.94453
+    },
+    {
+      "id": "ws3_62228",
+      "kind": "numeric",
+      "line": 4,
+      "host": 5,
+      "text": "๔๑ ๑ 6",
+      "bbox": [
+        250.0,
+        157.0,
+        323.0,
+        175.0
+      ],
+      "confidence": 0.91227
+    },
+    {
+      "id": "ws3_52250",
+      "kind": "numeric",
+      "line": 34,
+      "host": 33,
+      "text": "0 6",
+      "bbox": [
+        200.0,
+        480.0,
+        261.0,
+        499.0
+      ],
+      "confidence": 0.97881
+    },
+    {
+      "id": "ws3_52270",
+      "kind": "numeric",
+      "line": 32,
+      "host": 31,
+      "text": "๔๒",
+      "bbox": [
+        159.0,
+        475.0,
+        191.0,
+        485.0
+      ],
+      "confidence": 0.98995
+    },
+    {
+      "id": "ws3_52289",
+      "kind": "numeric",
+      "line": 27,
+      "host": 26,
+      "text": "6",
+      "bbox": [
+        359.0,
+        338.0,
+        373.0,
+        352.0
+      ],
+      "confidence": 0.99746
+    },
+    {
+      "id": "ws3_52293",
+      "kind": "numeric",
+      "line": 22,
+      "host": 23,
+      "text": "4 ๐",
+      "bbox": [
+        133.0,
+        340.0,
+        174.0,
+        353.0
+      ],
+      "confidence": 0.99393
+    },
+    {
+      "id": "ws3_55087",
+      "kind": "numeric",
+      "line": 1,
+      "host": 2,
+      "text": "44",
+      "bbox": [
+        532.0,
+        416.0,
+        641.0,
+        479.0
+      ],
+      "confidence": 0.78073
+    },
+    {
+      "id": "ws3_55132",
+      "kind": "numeric",
+      "line": 20,
+      "host": 19,
+      "text": "44 8",
+      "bbox": [
+        748.0,
+        1423.0,
+        890.0,
+        1480.0
+      ],
+      "confidence": 0.91237
+    },
+    {
+      "id": "ws3_55137",
+      "kind": "numeric",
+      "line": 7,
+      "host": 8,
+      "text": "44",
+      "bbox": [
+        613.0,
+        699.0,
+        752.0,
+        755.0
+      ],
+      "confidence": 0.95195
+    },
+    {
+      "id": "ws3_62246",
+      "kind": "numeric",
+      "line": 42,
+      "host": 44,
+      "text": "141",
+      "bbox": [
+        570.0,
+        1566.0,
+        674.0,
+        1632.0
+      ],
+      "confidence": 0.81681
+    },
+    {
+      "id": "ws3_62246",
+      "kind": "numeric",
+      "line": 43,
+      "host": 44,
+      "text": "89",
+      "bbox": [
+        790.0,
+        1579.0,
+        863.0,
+        1625.0
+      ],
+      "confidence": 0.81681
+    },
+    {
+      "id": "ws3_62246",
+      "kind": "numeric",
+      "line": 23,
+      "host": 25,
+      "text": "4",
+      "bbox": [
+        136.0,
+        1016.0,
+        210.0,
+        1064.0
+      ],
+      "confidence": 0.9085
+    },
+    {
+      "id": "ws3_62252",
+      "kind": "numeric",
+      "line": 40,
+      "host": 41,
+      "text": "4๙",
+      "bbox": [
+        237.0,
+        980.0,
+        303.0,
+        1019.0
+      ],
+      "confidence": 0.94608
+    },
+    {
+      "id": "ws3_62252",
+      "kind": "numeric",
+      "line": 39,
+      "host": 41,
+      "text": "4",
+      "bbox": [
+        419.0,
+        973.0,
+        450.0,
+        1012.0
+      ],
+      "confidence": 0.94608
+    },
+    {
+      "id": "ws3_62257",
+      "kind": "numeric",
+      "line": 15,
+      "host": 16,
+      "text": "28",
+      "bbox": [
+        986.0,
+        455.0,
+        1059.0,
+        501.0
+      ],
+      "confidence": 0.86697
+    },
+    {
+      "id": "ws3_62262",
+      "kind": "numeric",
+      "line": 36,
+      "host": 37,
+      "text": "8",
+      "bbox": [
+        343.0,
+        1175.0,
+        384.0,
+        1219.0
+      ],
+      "confidence": 0.89585
+    },
+    {
+      "id": "ws3_62265",
+      "kind": "numeric",
+      "line": 18,
+      "host": 19,
+      "text": "9",
+      "bbox": [
+        1104.0,
+        706.0,
+        1143.0,
+        749.0
+      ],
+      "confidence": 0.97095
+    },
+    {
+      "id": "ws3_62282",
+      "kind": "numeric",
+      "line": 30,
+      "host": 31,
+      "text": "8?",
+      "bbox": [
+        504.0,
+        975.0,
+        563.0,
+        1018.0
+      ],
+      "confidence": 0.98751
+    },
+    {
+      "id": "ws3_62282",
+      "kind": "numeric",
+      "line": 19,
+      "host": 18,
+      "text": "๒๒",
+      "bbox": [
+        795.0,
+        584.0,
+        880.0,
+        616.0
+      ],
+      "confidence": 0.97436
+    },
+    {
+      "id": "ws3_62282",
+      "kind": "numeric",
+      "line": 2,
+      "host": 3,
+      "text": "2 4 4",
+      "bbox": [
+        965.0,
+        246.0,
+        1113.0,
+        294.0
+      ],
+      "confidence": 0.93987
+    },
+    {
+      "id": "ws3_62385",
+      "kind": "numeric",
+      "line": 25,
+      "host": 24,
+      "text": "๑๔ ๘",
+      "bbox": [
+        314.0,
+        766.0,
+        405.0,
+        800.0
+      ],
+      "confidence": 0.94467
+    },
+    {
+      "id": "ws3_62385",
+      "kind": "numeric",
+      "line": 26,
+      "host": 24,
+      "text": "0.",
+      "bbox": [
+        449.0,
+        772.0,
+        482.0,
+        794.0
+      ],
+      "confidence": 0.94467
+    },
+    {
+      "id": "ws3_62393",
+      "kind": "numeric",
+      "line": 31,
+      "host": 30,
+      "text": "9",
+      "bbox": [
+        614.0,
+        836.0,
+        640.0,
+        860.0
+      ],
+      "confidence": 0.91063
+    },
+    {
+      "id": "ws3_62393",
+      "kind": "numeric",
+      "line": 29,
+      "host": 30,
+      "text": "9",
+      "bbox": [
+        971.0,
+        824.0,
+        1006.0,
+        860.0
+      ],
+      "confidence": 0.91063
+    },
+    {
+      "id": "ws3_62393",
+      "kind": "latin",
+      "line": 33,
+      "host": 32,
+      "bbox": [
+        151.0,
+        912.0,
+        174.0,
+        936.0
+      ],
+      "text": "P",
+      "confidence": 0.97601
+    },
+    {
+      "id": "ws3_62393",
+      "kind": "latin",
+      "line": 34,
+      "host": 32,
+      "bbox": [
+        226.0,
+        906.0,
+        260.0,
+        939.0
+      ],
+      "text": "9",
+      "confidence": 0.97601
+    },
+    {
+      "id": "ws3_62402",
+      "kind": "latin",
+      "line": 28,
+      "host": 29,
+      "bbox": [
+        849.0,
+        1303.0,
+        892.0,
+        1336.0
+      ],
+      "text": "P",
+      "confidence": 0.95925
+    },
+    {
+      "id": "ws3_62427",
+      "kind": "numeric",
+      "line": 51,
+      "host": 52,
+      "text": "9",
+      "bbox": [
+        575.0,
+        1336.0,
+        617.0,
+        1370.0
+      ],
+      "confidence": 0.97768
+    },
+    {
+      "id": "ws3_62427",
+      "kind": "numeric",
+      "line": 13,
+      "host": 14,
+      "text": "๙๒",
+      "bbox": [
+        502.0,
+        364.0,
+        543.0,
+        396.0
+      ],
+      "confidence": 0.96738
+    },
+    {
+      "id": "ws3_62427",
+      "kind": "numeric",
+      "line": 8,
+      "host": 9,
+      "text": "6๙",
+      "bbox": [
+        715.0,
+        219.0,
+        771.0,
+        249.0
+      ],
+      "confidence": 0.98413
+    },
+    {
+      "id": "ws3_62427",
+      "kind": "latin",
+      "line": 10,
+      "host": 12,
+      "bbox": [
+        178.0,
+        290.0,
+        242.0,
+        327.0
+      ],
+      "text": "o d",
+      "confidence": 0.98009
+    },
+    {
+      "id": "ws3_62427",
+      "kind": "latin",
+      "line": 11,
+      "host": 12,
+      "bbox": [
+        743.0,
+        291.0,
+        839.0,
+        329.0
+      ],
+      "text": "64",
+      "confidence": 0.98009
+    },
+    {
+      "id": "ws3_64716",
+      "kind": "numeric",
+      "line": 0,
+      "host": 2,
+      "text": "1",
+      "bbox": [
+        282.0,
+        116.0,
+        394.0,
+        140.0
+      ],
+      "confidence": 0.94593
+    },
+    {
+      "id": "ws3_60834",
+      "kind": "latin",
+      "line": 27,
+      "host": 30,
+      "bbox": [
+        77.0,
+        408.0,
+        96.0,
+        428.0
+      ],
+      "text": "9",
+      "confidence": 0.90701
+    },
+    {
+      "id": "ws3_60834",
+      "kind": "latin",
+      "line": 28,
+      "host": 30,
+      "bbox": [
+        152.0,
+        412.0,
+        199.0,
+        431.0
+      ],
+      "text": "4P",
+      "confidence": 0.90701
+    },
+    {
+      "id": "ws3_60837",
+      "kind": "numeric",
+      "line": 4,
+      "host": 6,
+      "text": "1",
+      "bbox": [
+        354.0,
+        189.0,
+        389.0,
+        208.0
+      ],
+      "confidence": 0.94001
+    },
+    {
+      "id": "ws3_60837",
+      "kind": "numeric",
+      "line": 5,
+      "host": 6,
+      "text": "4",
+      "bbox": [
+        421.0,
+        186.0,
+        440.0,
+        206.0
+      ],
+      "confidence": 0.94001
+    },
+    {
+      "id": "ws3_60837",
+      "kind": "latin",
+      "line": 23,
+      "host": 22,
+      "bbox": [
+        82.0,
+        518.0,
+        135.0,
+        539.0
+      ],
+      "text": " 5",
+      "confidence": 0.89495
+    },
+    {
+      "id": "ws3_60837",
+      "kind": "latin",
+      "line": 24,
+      "host": 22,
+      "bbox": [
+        311.0,
+        518.0,
+        342.0,
+        538.0
+      ],
+      "text": "a",
+      "confidence": 0.89495
+    },
+    {
+      "id": "ws3_60852",
+      "kind": "numeric",
+      "line": 43,
+      "host": 45,
+      "text": "4",
+      "bbox": [
+        134.0,
+        592.0,
+        168.0,
+        612.0
+      ],
+      "confidence": 0.92592
+    },
+    {
+      "id": "ws3_60852",
+      "kind": "numeric",
+      "line": 41,
+      "host": 42,
+      "text": "๗",
+      "bbox": [
+        146.0,
+        555.0,
+        219.0,
+        574.0
+      ],
+      "confidence": 0.96684
+    },
+    {
+      "id": "ws3_60865",
+      "kind": "numeric",
+      "line": 42,
+      "host": 43,
+      "text": "14",
+      "bbox": [
+        33.0,
+        639.0,
+        74.0,
+        663.0
+      ],
+      "confidence": 0.80975
+    },
+    {
+      "id": "ws3_49728",
+      "kind": "numeric",
+      "line": 12,
+      "host": 13,
+      "text": "24",
+      "bbox": [
+        151.0,
+        538.0,
+        229.0,
+        576.0
+      ],
+      "confidence": 0.96351
+    },
+    {
+      "id": "ws3_49728",
+      "kind": "numeric",
+      "line": 5,
+      "host": 6,
+      "text": "89",
+      "bbox": [
+        561.0,
+        378.0,
+        621.0,
+        421.0
+      ],
+      "confidence": 0.983
+    },
+    {
+      "id": "ws3_49743",
+      "kind": "numeric",
+      "line": 1,
+      "host": 2,
+      "text": "44",
+      "bbox": [
+        1046.0,
+        237.0,
+        1130.0,
+        269.0
+      ],
+      "confidence": 0.97428
+    },
+    {
+      "id": "ws3_58811",
+      "kind": "numeric",
+      "line": 23,
+      "host": 24,
+      "text": "8",
+      "bbox": [
+        632.0,
+        1077.0,
+        669.0,
+        1118.0
+      ],
+      "confidence": 0.93312
+    },
+    {
+      "id": "ws3_58813",
+      "kind": "numeric",
+      "line": 9,
+      "host": 10,
+      "text": "45",
+      "bbox": [
+        497.0,
+        592.0,
+        618.0,
+        653.0
+      ],
+      "confidence": 0.94823
+    },
+    {
+      "id": "ws3_58813",
+      "kind": "numeric",
+      "line": 6,
+      "host": 7,
+      "text": "4",
+      "bbox": [
+        875.0,
+        503.0,
+        915.0,
+        552.0
+      ],
+      "confidence": 0.95052
+    },
+    {
+      "id": "ws3_58817",
+      "kind": "numeric",
+      "line": 33,
+      "host": 34,
+      "text": "8",
+      "bbox": [
+        640.0,
+        1169.0,
+        677.0,
+        1222.0
+      ],
+      "confidence": 0.9422
+    },
+    {
+      "id": "ws3_58817",
+      "kind": "numeric",
+      "line": 6,
+      "host": 7,
+      "text": "8",
+      "bbox": [
+        834.0,
+        415.0,
+        882.0,
+        466.0
+      ],
+      "confidence": 0.989
+    },
+    {
+      "id": "ws3_58830",
+      "kind": "numeric",
+      "line": 43,
+      "host": 44,
+      "text": "?",
+      "bbox": [
+        769.0,
+        1627.0,
+        816.0,
+        1684.0
+      ],
+      "confidence": 0.9172
+    },
+    {
+      "id": "ws3_58830",
+      "kind": "numeric",
+      "line": 35,
+      "host": 36,
+      "text": "9",
+      "bbox": [
+        71.0,
+        1253.0,
+        112.0,
+        1301.0
+      ],
+      "confidence": 0.96932
+    },
+    {
+      "id": "ws3_60156",
+      "kind": "numeric",
+      "line": 13,
+      "host": 15,
+      "text": "4",
+      "bbox": [
+        515.0,
+        801.0,
+        549.0,
+        846.0
+      ],
+      "confidence": 0.90337
+    },
+    {
+      "id": "ws3_60158",
+      "kind": "numeric",
+      "line": 38,
+      "host": 40,
+      "text": "4",
+      "bbox": [
+        125.0,
+        1657.0,
+        165.0,
+        1707.0
+      ],
+      "confidence": 0.9484
+    },
+    {
+      "id": "ws3_60158",
+      "kind": "numeric",
+      "line": 39,
+      "host": 40,
+      "text": "8",
+      "bbox": [
+        325.0,
+        1663.0,
+        392.0,
+        1713.0
+      ],
+      "confidence": 0.9484
+    },
+    {
+      "id": "ws3_60158",
+      "kind": "latin",
+      "line": 1,
+      "host": 2,
+      "bbox": [
+        507.0,
+        247.0,
+        572.0,
+        296.0
+      ],
+      "text": "A2",
+      "confidence": 0.88683
+    },
+    {
+      "id": "ws3_40833",
+      "kind": "numeric",
+      "line": 45,
+      "host": 46,
+      "text": "4",
+      "bbox": [
+        164.0,
+        1107.0,
+        195.0,
+        1135.0
+      ],
+      "confidence": 0.98222
+    },
+    {
+      "id": "ws3_40833",
+      "kind": "numeric",
+      "line": 37,
+      "host": 39,
+      "text": "8",
+      "bbox": [
+        231.0,
+        946.0,
+        293.0,
+        982.0
+      ],
+      "confidence": 0.94165
+    },
+    {
+      "id": "ws3_40833",
+      "kind": "latin",
+      "line": 8,
+      "host": 9,
+      "bbox": [
+        795.0,
+        369.0,
+        860.0,
+        398.0
+      ],
+      "text": "P9",
+      "confidence": 0.93615
+    },
+    {
+      "id": "ws3_40837",
+      "kind": "numeric",
+      "line": 33,
+      "host": 32,
+      "text": "99",
+      "bbox": [
+        178.0,
+        1370.0,
+        219.0,
+        1400.0
+      ],
+      "confidence": 0.95545
+    },
+    {
+      "id": "ws3_40837",
+      "kind": "numeric",
+      "line": 1,
+      "host": 2,
+      "text": "๙๘๘",
+      "bbox": [
+        769.0,
+        215.0,
+        841.0,
+        248.0
+      ],
+      "confidence": 0.95509
+    },
+    {
+      "id": "ws3_40885",
+      "kind": "numeric",
+      "line": 32,
+      "host": 33,
+      "text": "๑๔4",
+      "bbox": [
+        476.0,
+        849.0,
+        541.0,
+        873.0
+      ],
+      "confidence": 0.94672
+    },
+    {
+      "id": "ws3_40885",
+      "kind": "numeric",
+      "line": 7,
+      "host": 8,
+      "text": "2 ๘",
+      "bbox": [
+        779.0,
+        324.0,
+        835.0,
+        349.0
+      ],
+      "confidence": 0.98468
+    },
+    {
+      "id": "ws3_40885",
+      "kind": "numeric",
+      "line": 4,
+      "host": 5,
+      "text": "80",
+      "bbox": [
+        230.0,
+        272.0,
+        274.0,
+        297.0
+      ],
+      "confidence": 0.94485
+    },
+    {
+      "id": "ws3_40886",
+      "kind": "numeric",
+      "line": 47,
+      "host": 48,
+      "text": "22",
+      "bbox": [
+        358.0,
+        1267.0,
+        500.0,
+        1299.0
+      ],
+      "confidence": 0.97362
+    },
+    {
+      "id": "ws3_40887",
+      "kind": "numeric",
+      "line": 52,
+      "host": 53,
+      "text": "98",
+      "bbox": [
+        379.0,
+        1241.0,
+        440.0,
+        1274.0
+      ],
+      "confidence": 0.90745
+    },
+    {
+      "id": "ws3_40887",
+      "kind": "numeric",
+      "line": 16,
+      "host": 18,
+      "text": "789",
+      "bbox": [
+        235.0,
+        511.0,
+        319.0,
+        546.0
+      ],
+      "confidence": 0.91356
+    },
+    {
+      "id": "ws3_40887",
+      "kind": "numeric",
+      "line": 17,
+      "host": 18,
+      "text": "๒ ๘",
+      "bbox": [
+        521.0,
+        521.0,
+        646.0,
+        549.0
+      ],
+      "confidence": 0.91356
+    },
+    {
+      "id": "ws3_40893",
+      "kind": "numeric",
+      "line": 22,
+      "host": 23,
+      "text": "79 9",
+      "bbox": [
+        302.0,
+        571.0,
+        369.0,
+        599.0
+      ],
+      "confidence": 0.97937
+    },
+    {
+      "id": "ws3_41192",
+      "kind": "numeric",
+      "line": 47,
+      "host": 48,
+      "text": "64",
+      "bbox": [
+        460.0,
+        1135.0,
+        506.0,
+        1171.0
+      ],
+      "confidence": 0.93054
+    },
+    {
+      "id": "ws3_41192",
+      "kind": "numeric",
+      "line": 2,
+      "host": 3,
+      "text": "6 6",
+      "bbox": [
+        233.0,
+        270.0,
+        292.0,
+        299.0
+      ],
+      "confidence": 0.93131
+    }
+  ],
+  "name_decisions": {
+    "proposed": 28,
+    "outside_common_words": 10,
+    "protected": 8,
+    "accepted": 8,
+    "other_page": 5,
+    "needed_bonus": 4,
+    "without_witness": 2,
+    "insufficient_margin": 2,
+    "same_page": 1
+  },
+  "substitutions": [
+    {
+      "id": "ws3_63912",
+      "offset": 554,
+      "source": "ด",
+      "target": "ต"
+    },
+    {
+      "id": "ws3_39485",
+      "offset": 398,
+      "source": "ซ",
+      "target": "ช"
+    },
+    {
+      "id": "ws3_54729",
+      "offset": 978,
+      "source": "ค",
+      "target": "ต"
+    },
+    {
+      "id": "ws3_54729",
+      "offset": 1154,
+      "source": "ค",
+      "target": "ต"
+    },
+    {
+      "id": "ws3_62486",
+      "offset": 690,
+      "source": "ด",
+      "target": "ต"
+    },
+    {
+      "id": "ws3_62427",
+      "offset": 331,
+      "source": "ค",
+      "target": "ต"
+    },
+    {
+      "id": "ws3_60850",
+      "offset": 115,
+      "source": "ค",
+      "target": "ต"
+    },
+    {
+      "id": "ws3_58822",
+      "offset": 5,
+      "source": "ข",
+      "target": "บ"
+    }
+  ],
+  "omitted": {
+    "single_page_book": 0
+  },
+  "fetched": 171,
+  "sensitivity": {
+    "excluded_blank_scans": [
+      "ws3_40507"
+    ],
+    "pages": 170,
+    "modes": {
+      "baseline": {
+        "accuracy_pct": 86.5795182698046,
+        "edit_distance": 19963,
+        "micro_cer_pct": 13.331151876164464,
+        "distance_without_spaces": 17671
+      },
+      "previous": {
+        "accuracy_pct": 86.80786057960047,
+        "edit_distance": 19622,
+        "micro_cer_pct": 13.103434459454947,
+        "distance_without_spaces": 17487
+      },
+      "expanded": {
+        "accuracy_pct": 86.84770236386215,
+        "edit_distance": 19566,
+        "micro_cer_pct": 13.06603805084576,
+        "distance_without_spaces": 17462
+      }
+    },
+    "comparisons": {
+      "previous_vs_baseline": {
+        "delta_pp": 0.2283423097958685,
+        "ci95_pp": [
+          0.1409059624316211,
+          0.32856516598357705
+        ],
+        "equal_book_delta_pp": 0.23829894795391787,
+        "changed_pages": 63,
+        "better": 63,
+        "worse": 0,
+        "same_cer": 107,
+        "edits_saved": 341
+      },
+      "expanded_vs_baseline": {
+        "delta_pp": 0.2681840940575554,
+        "ci95_pp": [
+          0.16593513266961463,
+          0.38822316177188215
+        ],
+        "equal_book_delta_pp": 0.280004395048104,
+        "changed_pages": 67,
+        "better": 67,
+        "worse": 0,
+        "same_cer": 103,
+        "edits_saved": 397
+      },
+      "expanded_vs_previous": {
+        "delta_pp": 0.03984178426168692,
+        "ci95_pp": [
+          0.014062718959886727,
+          0.07154255922819622
+        ],
+        "equal_book_delta_pp": 0.04170544709418606,
+        "changed_pages": 13,
+        "better": 13,
+        "worse": 0,
+        "same_cer": 157,
+        "edits_saved": 56
+      }
+    }
+  }
+}

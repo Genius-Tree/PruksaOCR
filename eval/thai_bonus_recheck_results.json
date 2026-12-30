@@ -1,0 +1,953 @@
+{
+  "pages": 231,
+  "books": 25,
+  "omitted": {
+    "overlapping_book": 8,
+    "single_page_book": 0
+  },
+  "model_sha256": "2139017c3fb936d877c052018ef299a4c7719e2f83676d0f3f9a26d32917396e",
+  "page_ids_sha256": "c7dd5b0bd61dac881219cbf36439c452c626e507baa1b9f4236f46951ebd4dc0",
+  "reference_chars": 223357,
+  "raw_pages_checked": 231,
+  "eligible_line_decisions": {
+    "proposed": 52,
+    "outside_common_words": 15,
+    "accepted": 6,
+    "without_witness": 2,
+    "protected": 29,
+    "other_page": 4,
+    "needed_bonus": 1,
+    "insufficient_margin": 2
+  },
+  "modes": {
+    "baseline": {
+      "accuracy_pct": 81.07545237359923,
+      "equal_book_accuracy_pct": 81.4428235020398,
+      "edit_distance": 40147
+    },
+    "consonants": {
+      "accuracy_pct": 81.09332579130091,
+      "equal_book_accuracy_pct": 81.45962945297785,
+      "edit_distance": 40109
+    },
+    "repeat": {
+      "accuracy_pct": 81.0770254969427,
+      "equal_book_accuracy_pct": 81.44403480701425,
+      "edit_distance": 40143
+    },
+    "guarded": {
+      "accuracy_pct": 81.0770254969427,
+      "equal_book_accuracy_pct": 81.44403480701425,
+      "edit_distance": 40143
+    },
+    "bonus": {
+      "accuracy_pct": 81.07751939361457,
+      "equal_book_accuracy_pct": 81.44441510745159,
+      "edit_distance": 40141
+    }
+  },
+  "comparisons": {
+    "consonants_vs_baseline": {
+      "delta_pp": 0.017873417701668913,
+      "ci95_pp": [
+        0.010417930998215906,
+        0.025397980994894022
+      ],
+      "equal_book_delta_pp": 0.016805950938055255,
+      "changed_pages": 51,
+      "better": 39,
+      "worse": 5,
+      "same_cer": 187,
+      "better_books": 18,
+      "worse_books": 1,
+      "leave_one_book_out": {
+        "most_influential": "Prachum Phongsawadan (01) 2457.djvu",
+        "delta_pp_without_it": 0.015476338874113045,
+        "range_pp": [
+          0.015476338874113045,
+          0.01984974980247181
+        ]
+      }
+    },
+    "repeat_vs_baseline": {
+      "delta_pp": 0.0015731233434495828,
+      "ci95_pp": [
+        0.0,
+        0.003733039471311956
+      ],
+      "equal_book_delta_pp": 0.0012113049744561788,
+      "changed_pages": 4,
+      "better": 4,
+      "worse": 0,
+      "same_cer": 227,
+      "better_books": 3,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "คหก อังวะ - ๒๔๕๘.pdf",
+        "delta_pp_without_it": 0.0006736385046355551,
+        "range_pp": [
+          0.0006736385046355551,
+          0.0016593218828166833
+        ]
+      }
+    },
+    "guarded_vs_baseline": {
+      "delta_pp": 0.0015731233434495828,
+      "ci95_pp": [
+        0.0,
+        0.003733039471311956
+      ],
+      "equal_book_delta_pp": 0.0012113049744561788,
+      "changed_pages": 4,
+      "better": 4,
+      "worse": 0,
+      "same_cer": 227,
+      "better_books": 3,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "คหก อังวะ - ๒๔๕๘.pdf",
+        "delta_pp_without_it": 0.0006736385046355551,
+        "range_pp": [
+          0.0006736385046355551,
+          0.0016593218828166833
+        ]
+      }
+    },
+    "bonus_vs_baseline": {
+      "delta_pp": 0.00206702001532686,
+      "ci95_pp": [
+        0.00027602425701171187,
+        0.004258054412577499
+      ],
+      "equal_book_delta_pp": 0.0015916054118016827,
+      "changed_pages": 5,
+      "better": 5,
+      "worse": 0,
+      "same_cer": 226,
+      "better_books": 4,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "คหก อังวะ - ๒๔๕๘.pdf",
+        "delta_pp_without_it": 0.0011945980078485736,
+        "range_pp": [
+          0.0011945980078485736,
+          0.0021802813860297018
+        ]
+      }
+    },
+    "repeat_vs_consonants": {
+      "delta_pp": -0.01630029435821933,
+      "ci95_pp": [
+        -0.02371897265869198,
+        -0.009261512205502644
+      ],
+      "equal_book_delta_pp": -0.015594645963599073,
+      "changed_pages": 47,
+      "better": 5,
+      "worse": 35,
+      "same_cer": 191,
+      "better_books": 1,
+      "worse_books": 18,
+      "leave_one_book_out": {
+        "most_influential": "Prachum Phongsawadan (01) 2457.djvu",
+        "delta_pp_without_it": -0.013846780612512806,
+        "range_pp": [
+          -0.018197970291849747,
+          -0.013846780612512806
+        ]
+      }
+    },
+    "guarded_vs_consonants": {
+      "delta_pp": -0.01630029435821933,
+      "ci95_pp": [
+        -0.02371897265869198,
+        -0.009261512205502644
+      ],
+      "equal_book_delta_pp": -0.015594645963599073,
+      "changed_pages": 47,
+      "better": 5,
+      "worse": 35,
+      "same_cer": 191,
+      "better_books": 1,
+      "worse_books": 18,
+      "leave_one_book_out": {
+        "most_influential": "Prachum Phongsawadan (01) 2457.djvu",
+        "delta_pp_without_it": -0.013846780612512806,
+        "range_pp": [
+          -0.018197970291849747,
+          -0.013846780612512806
+        ]
+      }
+    },
+    "bonus_vs_consonants": {
+      "delta_pp": -0.015806397686342052,
+      "ci95_pp": [
+        -0.023233267092546302,
+        -0.008790714365870962
+      ],
+      "equal_book_delta_pp": -0.015214345526253567,
+      "changed_pages": 46,
+      "better": 5,
+      "worse": 34,
+      "same_cer": 192,
+      "better_books": 1,
+      "worse_books": 18,
+      "leave_one_book_out": {
+        "most_influential": "Prachum Phongsawadan (01) 2457.djvu",
+        "delta_pp_without_it": -0.013335165674379841,
+        "range_pp": [
+          -0.017679378786378607,
+          -0.013335165674379841
+        ]
+      }
+    },
+    "guarded_vs_repeat": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 231,
+      "better_books": 0,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "Kot Kho Bangkhap 2444-12-10.djvu",
+        "delta_pp_without_it": 0.0,
+        "range_pp": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "bonus_vs_repeat": {
+      "delta_pp": 0.0004938966718772774,
+      "ci95_pp": [
+        0.0,
+        0.0015348448143988936
+      ],
+      "equal_book_delta_pp": 0.00038030043734550364,
+      "changed_pages": 1,
+      "better": 1,
+      "worse": 0,
+      "same_cer": 230,
+      "better_books": 1,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "รัฐธรรมนูญ ๒๕๕๐.pdf",
+        "delta_pp_without_it": 0.0,
+        "range_pp": [
+          0.0,
+          0.0005209595032130187
+        ]
+      }
+    },
+    "bonus_vs_guarded": {
+      "delta_pp": 0.0004938966718772774,
+      "ci95_pp": [
+        0.0,
+        0.0015348448143988936
+      ],
+      "equal_book_delta_pp": 0.00038030043734550364,
+      "changed_pages": 1,
+      "better": 1,
+      "worse": 0,
+      "same_cer": 230,
+      "better_books": 1,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "รัฐธรรมนูญ ๒๕๕๐.pdf",
+        "delta_pp_without_it": 0.0,
+        "range_pp": [
+          0.0,
+          0.0005209595032130187
+        ]
+      }
+    }
+  },
+  "isolated_edits_vs_baseline": {
+    "consonants": {
+      "base": {
+        "better": 43,
+        "worse": 5,
+        "tied": 7
+      },
+      "vowel": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      },
+      "tone": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      }
+    },
+    "repeat": {
+      "base": {
+        "better": 4,
+        "worse": 0,
+        "tied": 0
+      },
+      "vowel": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      },
+      "tone": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      }
+    },
+    "guarded": {
+      "base": {
+        "better": 4,
+        "worse": 0,
+        "tied": 0
+      },
+      "vowel": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      },
+      "tone": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      }
+    },
+    "bonus": {
+      "base": {
+        "better": 6,
+        "worse": 0,
+        "tied": 0
+      },
+      "vowel": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      },
+      "tone": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      }
+    }
+  },
+  "additional_consonant_edits_vs_guarded": {
+    "better": 2,
+    "worse": 0,
+    "tied": 0
+  },
+  "bonus_edits": [
+    {
+      "id": "ws4_48428",
+      "offset": 1565,
+      "from": "ค",
+      "to": "ด",
+      "has_witness": false
+    },
+    {
+      "id": "ws4_48428",
+      "offset": 1625,
+      "from": "ค",
+      "to": "ด",
+      "has_witness": false
+    },
+    {
+      "id": "ws4_51419",
+      "offset": 627,
+      "from": "ต",
+      "to": "ด",
+      "has_witness": true
+    },
+    {
+      "id": "ws4_51389",
+      "offset": 71,
+      "from": "ค",
+      "to": "ต",
+      "has_witness": true
+    },
+    {
+      "id": "ws4_61783",
+      "offset": 946,
+      "from": "ล",
+      "to": "ส",
+      "has_witness": true
+    },
+    {
+      "id": "ws4_59965",
+      "offset": 297,
+      "from": "ค",
+      "to": "ด",
+      "has_witness": true
+    }
+  ],
+  "changed_pages": {
+    "ws4_48428": {
+      "book": "รัฐธรรมนูญ ๒๕๕๐.pdf",
+      "page": 100,
+      "cer": {
+        "baseline": 0.02167712492869367,
+        "consonants": 0.02053622361665716,
+        "repeat": 0.02167712492869367,
+        "guarded": 0.02167712492869367,
+        "bonus": 0.02053622361665716
+      }
+    },
+    "ws4_48513": {
+      "book": "รัฐธรรมนูญ ๒๕๕๐.pdf",
+      "page": 117,
+      "cer": {
+        "baseline": 0.022697795071335927,
+        "consonants": 0.02204928664072633,
+        "repeat": 0.022697795071335927,
+        "guarded": 0.022697795071335927,
+        "bonus": 0.022697795071335927
+      }
+    },
+    "ws4_48517": {
+      "book": "รัฐธรรมนูญ ๒๕๕๐.pdf",
+      "page": 121,
+      "cer": {
+        "baseline": 0.015187470336971999,
+        "consonants": 0.014712861888941622,
+        "repeat": 0.015187470336971999,
+        "guarded": 0.015187470336971999,
+        "bonus": 0.015187470336971999
+      }
+    },
+    "ws4_73678": {
+      "book": "ประชุมพงศาวดาร (ภาค ๖๔) - ๒๔๗๙.pdf",
+      "page": 18,
+      "cer": {
+        "baseline": 0.11222780569514237,
+        "consonants": 0.11055276381909548,
+        "repeat": 0.11222780569514237,
+        "guarded": 0.11222780569514237,
+        "bonus": 0.11222780569514237
+      }
+    },
+    "ws4_38304": {
+      "book": "พระราชพงษาวดารฯ ฉบับหลวงประเสริฐฯ - ๒๔๕๐.pdf",
+      "page": 4,
+      "cer": {
+        "baseline": 0.053061224489795916,
+        "consonants": 0.05408163265306123,
+        "repeat": 0.053061224489795916,
+        "guarded": 0.053061224489795916,
+        "bonus": 0.053061224489795916
+      }
+    },
+    "ws4_38310": {
+      "book": "พระราชพงษาวดารฯ ฉบับหลวงประเสริฐฯ - ๒๔๕๐.pdf",
+      "page": 10,
+      "cer": {
+        "baseline": 0.10596707818930041,
+        "consonants": 0.10493827160493827,
+        "repeat": 0.10596707818930041,
+        "guarded": 0.10596707818930041,
+        "bonus": 0.10596707818930041
+      }
+    },
+    "ws4_38318": {
+      "book": "พระราชพงษาวดารฯ ฉบับหลวงประเสริฐฯ - ๒๔๕๐.pdf",
+      "page": 16,
+      "cer": {
+        "baseline": 0.10243492863140219,
+        "consonants": 0.10243492863140219,
+        "repeat": 0.10243492863140219,
+        "guarded": 0.10243492863140219,
+        "bonus": 0.10243492863140219
+      }
+    },
+    "ws4_38327": {
+      "book": "พระราชพงษาวดารฯ ฉบับหลวงประเสริฐฯ - ๒๔๕๐.pdf",
+      "page": 24,
+      "cer": {
+        "baseline": 0.09517045454545454,
+        "consonants": 0.09375,
+        "repeat": 0.09517045454545454,
+        "guarded": 0.09517045454545454,
+        "bonus": 0.09517045454545454
+      }
+    },
+    "ws4_45691": {
+      "book": "นิทานโบราณคดี - ดำรงราชานุภาพ - ๒๔๘๗.pdf",
+      "page": 8,
+      "cer": {
+        "baseline": 0.09711286089238845,
+        "consonants": 0.0984251968503937,
+        "repeat": 0.09711286089238845,
+        "guarded": 0.09711286089238845,
+        "bonus": 0.09711286089238845
+      }
+    },
+    "ws4_61166": {
+      "book": "นิทานโบราณคดี - ดำรงราชานุภาพ - ๒๔๘๗.pdf",
+      "page": 306,
+      "cer": {
+        "baseline": 0.1946524064171123,
+        "consonants": 0.19572192513368983,
+        "repeat": 0.1946524064171123,
+        "guarded": 0.1946524064171123,
+        "bonus": 0.1946524064171123
+      }
+    },
+    "ws4_69559": {
+      "book": "Prachum Phongsawadan (16) 2462.djvu",
+      "page": 5,
+      "cer": {
+        "baseline": 0.19945602901178605,
+        "consonants": 0.1985494106980961,
+        "repeat": 0.19945602901178605,
+        "guarded": 0.19945602901178605,
+        "bonus": 0.19945602901178605
+      }
+    },
+    "ws4_69563": {
+      "book": "Prachum Phongsawadan (16) 2462.djvu",
+      "page": 9,
+      "cer": {
+        "baseline": 0.18450826805918188,
+        "consonants": 0.1836379460400348,
+        "repeat": 0.18450826805918188,
+        "guarded": 0.18450826805918188,
+        "bonus": 0.18450826805918188
+      }
+    },
+    "ws4_69564": {
+      "book": "Prachum Phongsawadan (16) 2462.djvu",
+      "page": 10,
+      "cer": {
+        "baseline": 0.1837270341207349,
+        "consonants": 0.18285214348206474,
+        "repeat": 0.1837270341207349,
+        "guarded": 0.1837270341207349,
+        "bonus": 0.1837270341207349
+      }
+    },
+    "ws4_69565": {
+      "book": "Prachum Phongsawadan (16) 2462.djvu",
+      "page": 11,
+      "cer": {
+        "baseline": 0.2479489516864175,
+        "consonants": 0.24703737465815861,
+        "repeat": 0.2479489516864175,
+        "guarded": 0.2479489516864175,
+        "bonus": 0.2479489516864175
+      }
+    },
+    "ws4_69567": {
+      "book": "Prachum Phongsawadan (16) 2462.djvu",
+      "page": 13,
+      "cer": {
+        "baseline": 0.21455223880597016,
+        "consonants": 0.21361940298507462,
+        "repeat": 0.21455223880597016,
+        "guarded": 0.21455223880597016,
+        "bonus": 0.21455223880597016
+      }
+    },
+    "ws4_51388": {
+      "book": "คหก อังวะ - ๒๔๕๘.pdf",
+      "page": 8,
+      "cer": {
+        "baseline": 0.13612565445026178,
+        "consonants": 0.13612565445026178,
+        "repeat": 0.13612565445026178,
+        "guarded": 0.13612565445026178,
+        "bonus": 0.13612565445026178
+      }
+    },
+    "ws4_51420": {
+      "book": "คหก อังวะ - ๒๔๕๘.pdf",
+      "page": 9,
+      "cer": {
+        "baseline": 0.04914004914004914,
+        "consonants": 0.04791154791154791,
+        "repeat": 0.04914004914004914,
+        "guarded": 0.04914004914004914,
+        "bonus": 0.04914004914004914
+      }
+    },
+    "ws4_51419": {
+      "book": "คหก อังวะ - ๒๔๕๘.pdf",
+      "page": 10,
+      "cer": {
+        "baseline": 0.13631156930126,
+        "consonants": 0.13516609392898052,
+        "repeat": 0.13516609392898052,
+        "guarded": 0.13516609392898052,
+        "bonus": 0.13516609392898052
+      }
+    },
+    "ws4_51389": {
+      "book": "คหก อังวะ - ๒๔๕๘.pdf",
+      "page": 12,
+      "cer": {
+        "baseline": 0.1094224924012158,
+        "consonants": 0.10840932117527863,
+        "repeat": 0.10840932117527863,
+        "guarded": 0.10840932117527863,
+        "bonus": 0.10840932117527863
+      }
+    },
+    "ws4_51395": {
+      "book": "คหก อังวะ - ๒๔๕๘.pdf",
+      "page": 18,
+      "cer": {
+        "baseline": 0.2243861134631668,
+        "consonants": 0.2235393734123624,
+        "repeat": 0.2243861134631668,
+        "guarded": 0.2243861134631668,
+        "bonus": 0.2243861134631668
+      }
+    },
+    "ws4_51397": {
+      "book": "คหก อังวะ - ๒๔๕๘.pdf",
+      "page": 20,
+      "cer": {
+        "baseline": 0.23076923076923078,
+        "consonants": 0.23076923076923078,
+        "repeat": 0.23076923076923078,
+        "guarded": 0.23076923076923078,
+        "bonus": 0.23076923076923078
+      }
+    },
+    "ws4_45548": {
+      "book": "Kot Mai 2450-04-15.djvu",
+      "page": 3,
+      "cer": {
+        "baseline": 0.04530281354315689,
+        "consonants": 0.04482594182164998,
+        "repeat": 0.04530281354315689,
+        "guarded": 0.04530281354315689,
+        "bonus": 0.04530281354315689
+      }
+    },
+    "ws4_53824": {
+      "book": "Kot Mai 2450-04-15.djvu",
+      "page": 13,
+      "cer": {
+        "baseline": 0.09068923821039904,
+        "consonants": 0.09008464328899637,
+        "repeat": 0.09068923821039904,
+        "guarded": 0.09068923821039904,
+        "bonus": 0.09068923821039904
+      }
+    },
+    "ws4_61783": {
+      "book": "Kot Mai 2450-04-15.djvu",
+      "page": 17,
+      "cer": {
+        "baseline": 0.09435061153174142,
+        "consonants": 0.0937682003494467,
+        "repeat": 0.0937682003494467,
+        "guarded": 0.0937682003494467,
+        "bonus": 0.0937682003494467
+      }
+    },
+    "ws4_61794": {
+      "book": "Kot Mai 2450-04-15.djvu",
+      "page": 40,
+      "cer": {
+        "baseline": 0.13593672763222936,
+        "consonants": 0.13544241225902126,
+        "repeat": 0.13593672763222936,
+        "guarded": 0.13593672763222936,
+        "bonus": 0.13593672763222936
+      }
+    },
+    "ws4_70733": {
+      "book": "Prachum Phongsawadan (03) 2457.djvu",
+      "page": 7,
+      "cer": {
+        "baseline": 0.2504159733777038,
+        "consonants": 0.24958402662229617,
+        "repeat": 0.2504159733777038,
+        "guarded": 0.2504159733777038,
+        "bonus": 0.2504159733777038
+      }
+    },
+    "ws4_53976": {
+      "book": "Prachum Phongsawadan (03) 2457.djvu",
+      "page": 90,
+      "cer": {
+        "baseline": 0.2984531392174704,
+        "consonants": 0.29754322111010006,
+        "repeat": 0.2984531392174704,
+        "guarded": 0.2984531392174704,
+        "bonus": 0.2984531392174704
+      }
+    },
+    "ws4_53980": {
+      "book": "Prachum Phongsawadan (03) 2457.djvu",
+      "page": 94,
+      "cer": {
+        "baseline": 0.3034605146406389,
+        "consonants": 0.30434782608695654,
+        "repeat": 0.3034605146406389,
+        "guarded": 0.3034605146406389,
+        "bonus": 0.3034605146406389
+      }
+    },
+    "ws4_54011": {
+      "book": "Prachum Phongsawadan (03) 2457.djvu",
+      "page": 125,
+      "cer": {
+        "baseline": 0.43023255813953487,
+        "consonants": 0.42790697674418604,
+        "repeat": 0.43023255813953487,
+        "guarded": 0.43023255813953487,
+        "bonus": 0.43023255813953487
+      }
+    },
+    "ws4_52402": {
+      "book": "Pramuan Kot Mai 2454-02-08.djvu",
+      "page": 8,
+      "cer": {
+        "baseline": 0.15714285714285714,
+        "consonants": 0.15454545454545454,
+        "repeat": 0.15714285714285714,
+        "guarded": 0.15714285714285714,
+        "bonus": 0.15714285714285714
+      }
+    },
+    "ws4_52415": {
+      "book": "Pramuan Kot Mai 2454-02-08.djvu",
+      "page": 28,
+      "cer": {
+        "baseline": 0.12298136645962733,
+        "consonants": 0.12173913043478261,
+        "repeat": 0.12298136645962733,
+        "guarded": 0.12298136645962733,
+        "bonus": 0.12298136645962733
+      }
+    },
+    "ws4_60046": {
+      "book": "ประชุมพงศาวดาร (ภาค ๑๗) - ๒๔๖๓.pdf",
+      "page": 4,
+      "cer": {
+        "baseline": 0.1587719298245614,
+        "consonants": 0.15789473684210525,
+        "repeat": 0.1587719298245614,
+        "guarded": 0.1587719298245614,
+        "bonus": 0.1587719298245614
+      }
+    },
+    "ws4_59963": {
+      "book": "ประชุมพงศาวดาร (ภาค ๑๗) - ๒๔๖๓.pdf",
+      "page": 19,
+      "cer": {
+        "baseline": 0.19134199134199134,
+        "consonants": 0.19047619047619047,
+        "repeat": 0.19134199134199134,
+        "guarded": 0.19134199134199134,
+        "bonus": 0.19134199134199134
+      }
+    },
+    "ws4_59965": {
+      "book": "ประชุมพงศาวดาร (ภาค ๑๗) - ๒๔๖๓.pdf",
+      "page": 21,
+      "cer": {
+        "baseline": 0.12321428571428572,
+        "consonants": 0.12232142857142857,
+        "repeat": 0.12232142857142857,
+        "guarded": 0.12232142857142857,
+        "bonus": 0.12232142857142857
+      }
+    },
+    "ws4_42523": {
+      "book": "ประชุมพงศาวดาร (ภาค ๕๓) - ๒๔๗๖.pdf",
+      "page": 10,
+      "cer": {
+        "baseline": 0.05720122574055159,
+        "consonants": 0.056179775280898875,
+        "repeat": 0.05720122574055159,
+        "guarded": 0.05720122574055159,
+        "bonus": 0.05720122574055159
+      }
+    },
+    "ws4_42576": {
+      "book": "ประชุมพงศาวดาร (ภาค ๕๓) - ๒๔๗๖.pdf",
+      "page": 62,
+      "cer": {
+        "baseline": 0.08839190628328009,
+        "consonants": 0.08732694355697551,
+        "repeat": 0.08839190628328009,
+        "guarded": 0.08839190628328009,
+        "bonus": 0.08839190628328009
+      }
+    },
+    "ws4_47907": {
+      "book": "Phra Ratcha Banyat 2439-04-27.djvu",
+      "page": 6,
+      "cer": {
+        "baseline": 1.0,
+        "consonants": 1.0,
+        "repeat": 1.0,
+        "guarded": 1.0,
+        "bonus": 1.0
+      }
+    },
+    "ws4_47908": {
+      "book": "Phra Ratcha Banyat 2439-04-27.djvu",
+      "page": 7,
+      "cer": {
+        "baseline": 1.0,
+        "consonants": 1.0,
+        "repeat": 1.0,
+        "guarded": 1.0,
+        "bonus": 1.0
+      }
+    },
+    "ws4_47903": {
+      "book": "Phra Ratcha Banyat 2439-04-27.djvu",
+      "page": 11,
+      "cer": {
+        "baseline": 1.0,
+        "consonants": 1.0,
+        "repeat": 1.0,
+        "guarded": 1.0,
+        "bonus": 1.0
+      }
+    },
+    "ws4_43084": {
+      "book": "Prachum Phongsawadan (01) 2457.djvu",
+      "page": 5,
+      "cer": {
+        "baseline": 0.13135593220338984,
+        "consonants": 0.1271186440677966,
+        "repeat": 0.13135593220338984,
+        "guarded": 0.13135593220338984,
+        "bonus": 0.13135593220338984
+      }
+    },
+    "ws4_65573": {
+      "book": "Prachum Phongsawadan (01) 2457.djvu",
+      "page": 19,
+      "cer": {
+        "baseline": 0.13705583756345177,
+        "consonants": 0.13451776649746192,
+        "repeat": 0.13705583756345177,
+        "guarded": 0.13705583756345177,
+        "bonus": 0.13705583756345177
+      }
+    },
+    "ws4_66845": {
+      "book": "กับข้าว - กลีบ มหิธร - ๒๕๐๔.pdf",
+      "page": 26,
+      "cer": {
+        "baseline": 0.155,
+        "consonants": 0.154,
+        "repeat": 0.155,
+        "guarded": 0.155,
+        "bonus": 0.155
+      }
+    },
+    "ws4_39073": {
+      "book": "Prachum Phongsawadan (51) 2472.djvu",
+      "page": 8,
+      "cer": {
+        "baseline": 0.2176696542893726,
+        "consonants": 0.21638924455825864,
+        "repeat": 0.2176696542893726,
+        "guarded": 0.2176696542893726,
+        "bonus": 0.2176696542893726
+      }
+    },
+    "ws4_65590": {
+      "book": "กม ร ๕ (๑) - ๒๔๓๖.pdf",
+      "page": 110,
+      "cer": {
+        "baseline": 0.14505893019038985,
+        "consonants": 0.1441523118766999,
+        "repeat": 0.14505893019038985,
+        "guarded": 0.14505893019038985,
+        "bonus": 0.14505893019038985
+      }
+    },
+    "ws4_65592": {
+      "book": "กม ร ๕ (๑) - ๒๔๓๖.pdf",
+      "page": 112,
+      "cer": {
+        "baseline": 0.16289592760180996,
+        "consonants": 0.16380090497737557,
+        "repeat": 0.16289592760180996,
+        "guarded": 0.16289592760180996,
+        "bonus": 0.16289592760180996
+      }
+    },
+    "ws4_65596": {
+      "book": "กม ร ๕ (๑) - ๒๔๓๖.pdf",
+      "page": 116,
+      "cer": {
+        "baseline": 0.08064516129032258,
+        "consonants": 0.07949308755760369,
+        "repeat": 0.08064516129032258,
+        "guarded": 0.08064516129032258,
+        "bonus": 0.08064516129032258
+      }
+    },
+    "ws4_53852": {
+      "book": "พงศาวดาร - ปรมานุชิตฯ - เล่ม ๑ - ๒๔๘๕.pdf",
+      "page": 9,
+      "cer": {
+        "baseline": 0.13197519929140833,
+        "consonants": 0.13108945969884853,
+        "repeat": 0.13197519929140833,
+        "guarded": 0.13197519929140833,
+        "bonus": 0.13197519929140833
+      }
+    },
+    "ws4_35836": {
+      "book": "ธรรมนูญการปกครองราชอาณาจักร พุทธศักราช ๒๕๐๒.pdf",
+      "page": 5,
+      "cer": {
+        "baseline": 0.0832282471626734,
+        "consonants": 0.0807061790668348,
+        "repeat": 0.0832282471626734,
+        "guarded": 0.0832282471626734,
+        "bonus": 0.0832282471626734
+      }
+    },
+    "ws4_76541": {
+      "book": "Kot Kho Bangkhap 2444-12-10.djvu",
+      "page": 4,
+      "cer": {
+        "baseline": 0.09995124329595319,
+        "consonants": 0.09897610921501707,
+        "repeat": 0.09995124329595319,
+        "guarded": 0.09995124329595319,
+        "bonus": 0.09995124329595319
+      }
+    },
+    "ws4_47943": {
+      "book": "Tamnan Khana Song 2466.djvu",
+      "page": 7,
+      "cer": {
+        "baseline": 0.2308522114347357,
+        "consonants": 0.2297734627831715,
+        "repeat": 0.2308522114347357,
+        "guarded": 0.2308522114347357,
+        "bonus": 0.2308522114347357
+      }
+    },
+    "ws4_54508": {
+      "book": "Kot Mai Moradok 2459.djvu",
+      "page": 3,
+      "cer": {
+        "baseline": 0.12696629213483146,
+        "consonants": 0.12696629213483146,
+        "repeat": 0.12696629213483146,
+        "guarded": 0.12696629213483146,
+        "bonus": 0.12696629213483146
+      }
+    }
+  }
+}

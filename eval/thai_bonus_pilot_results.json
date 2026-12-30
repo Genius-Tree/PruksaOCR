@@ -1,0 +1,548 @@
+{
+  "pages": 154,
+  "books": 18,
+  "omitted": {
+    "single_page_book": 0
+  },
+  "model_sha256": "2139017c3fb936d877c052018ef299a4c7719e2f83676d0f3f9a26d32917396e",
+  "page_ids_sha256": "3b684f3ec99432c75058a662cd172955671ff0ccbe98fe8043cae8f762a66c4c",
+  "reference_chars": 147550,
+  "raw_pages_checked": 154,
+  "eligible_line_decisions": {
+    "proposed": 22,
+    "outside_common_words": 10,
+    "protected": 10,
+    "accepted": 2,
+    "other_page": 1,
+    "without_witness": 1
+  },
+  "modes": {
+    "baseline": {
+      "accuracy_pct": 89.63597583538103,
+      "equal_book_accuracy_pct": 89.13503939967396,
+      "edit_distance": 14412
+    },
+    "consonants": {
+      "accuracy_pct": 89.64389949079623,
+      "equal_book_accuracy_pct": 89.14449433066174,
+      "edit_distance": 14404
+    },
+    "repeat": {
+      "accuracy_pct": 89.63732200284477,
+      "equal_book_accuracy_pct": 89.13679614890917,
+      "edit_distance": 14410
+    },
+    "guarded": {
+      "accuracy_pct": 89.6364324814073,
+      "equal_book_accuracy_pct": 89.13552775722982,
+      "edit_distance": 14411
+    },
+    "bonus": {
+      "accuracy_pct": 89.63869502722386,
+      "equal_book_accuracy_pct": 89.13767857238877,
+      "edit_distance": 14410
+    }
+  },
+  "comparisons": {
+    "consonants_vs_baseline": {
+      "delta_pp": 0.007923655415190902,
+      "ci95_pp": [
+        0.00033234514544425793,
+        0.017496895417768762
+      ],
+      "equal_book_delta_pp": 0.009454930987789115,
+      "changed_pages": 17,
+      "better": 10,
+      "worse": 3,
+      "same_cer": 141,
+      "better_books": 6,
+      "worse_books": 1,
+      "leave_one_book_out": {
+        "most_influential": "Nirat Nakhon Wat 2468.djvu",
+        "delta_pp_without_it": 0.00532677467149717,
+        "range_pp": [
+          0.00532677467149717,
+          0.009271403308116868
+        ]
+      }
+    },
+    "repeat_vs_baseline": {
+      "delta_pp": 0.0013461674637329226,
+      "ci95_pp": [
+        0.0,
+        0.003677484600533234
+      ],
+      "equal_book_delta_pp": 0.0017567492352186882,
+      "changed_pages": 2,
+      "better": 2,
+      "worse": 0,
+      "same_cer": 152,
+      "better_books": 2,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "Chao Chet Ton 2512.djvu",
+        "delta_pp_without_it": 0.0004751587030068047,
+        "range_pp": [
+          0.0004751587030068047,
+          0.0014396513153810422
+        ]
+      }
+    },
+    "guarded_vs_baseline": {
+      "delta_pp": 0.00045664602626627985,
+      "ci95_pp": [
+        0.0,
+        0.0014549687181725608
+      ],
+      "equal_book_delta_pp": 0.0004883575558681048,
+      "changed_pages": 1,
+      "better": 1,
+      "worse": 0,
+      "same_cer": 153,
+      "better_books": 1,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "Phlae Kao 2479.djvu",
+        "delta_pp_without_it": 0.0,
+        "range_pp": [
+          0.0,
+          0.0004883575558681048
+        ]
+      }
+    },
+    "bonus_vs_baseline": {
+      "delta_pp": 0.0027191918428190647,
+      "ci95_pp": [
+        0.0,
+        0.007589573112756757
+      ],
+      "equal_book_delta_pp": 0.0026391727148133443,
+      "changed_pages": 2,
+      "better": 2,
+      "worse": 0,
+      "same_cer": 152,
+      "better_books": 2,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "Nangphaya Hongthaihao 2494.djvu",
+        "delta_pp_without_it": 0.0004849895727241869,
+        "range_pp": [
+          0.0004849895727241869,
+          0.0029080246096814997
+        ]
+      }
+    },
+    "repeat_vs_consonants": {
+      "delta_pp": -0.006577487951457981,
+      "ci95_pp": [
+        -0.016323361480397574,
+        0.0013548228751888902
+      ],
+      "equal_book_delta_pp": -0.007698181752570427,
+      "changed_pages": 16,
+      "better": 3,
+      "worse": 9,
+      "same_cer": 142,
+      "better_books": 3,
+      "worse_books": 4,
+      "leave_one_book_out": {
+        "most_influential": "Nirat Nakhon Wat 2468.djvu",
+        "delta_pp_without_it": -0.003916503995205539,
+        "range_pp": [
+          -0.007861132631825236,
+          -0.003916503995205539
+        ]
+      }
+    },
+    "guarded_vs_consonants": {
+      "delta_pp": -0.007467009388924622,
+      "ci95_pp": [
+        -0.017061710852036314,
+        0.00015959954025174654
+      ],
+      "equal_book_delta_pp": -0.008966573431921011,
+      "changed_pages": 17,
+      "better": 3,
+      "worse": 10,
+      "same_cer": 141,
+      "better_books": 2,
+      "worse_books": 5,
+      "leave_one_book_out": {
+        "most_influential": "Nirat Nakhon Wat 2468.djvu",
+        "delta_pp_without_it": -0.0048483835963610685,
+        "range_pp": [
+          -0.008793012232980764,
+          -0.0048483835963610685
+        ]
+      }
+    },
+    "bonus_vs_consonants": {
+      "delta_pp": -0.005204463572371839,
+      "ci95_pp": [
+        -0.01432651435139533,
+        0.001281336025237034
+      ],
+      "equal_book_delta_pp": -0.00681575827297577,
+      "changed_pages": 16,
+      "better": 3,
+      "worse": 9,
+      "same_cer": 142,
+      "better_books": 2,
+      "worse_books": 4,
+      "leave_one_book_out": {
+        "most_influential": "Nirat Nakhon Wat 2468.djvu",
+        "delta_pp_without_it": -0.00247809750282958,
+        "range_pp": [
+          -0.006422726139449276,
+          -0.00247809750282958
+        ]
+      }
+    },
+    "guarded_vs_repeat": {
+      "delta_pp": -0.0008895214374666428,
+      "ci95_pp": [
+        -0.002914602156805595,
+        0.0
+      ],
+      "equal_book_delta_pp": -0.0012683916793505832,
+      "changed_pages": 1,
+      "better": 0,
+      "worse": 1,
+      "same_cer": 153,
+      "better_books": 0,
+      "worse_books": 1,
+      "leave_one_book_out": {
+        "most_influential": "Chao Chet Ton 2512.djvu",
+        "delta_pp_without_it": 0.0,
+        "range_pp": [
+          -0.0009512937595129373,
+          0.0
+        ]
+      }
+    },
+    "bonus_vs_repeat": {
+      "delta_pp": 0.0013730243790861419,
+      "ci95_pp": [
+        -0.0026860059092129996,
+        0.006657937371002462
+      ],
+      "equal_book_delta_pp": 0.0008824234795946564,
+      "changed_pages": 2,
+      "better": 1,
+      "worse": 1,
+      "same_cer": 152,
+      "better_books": 1,
+      "worse_books": 1,
+      "leave_one_book_out": {
+        "most_influential": "Nangphaya Hongthaihao 2494.djvu",
+        "delta_pp_without_it": -0.0009447331128956067,
+        "range_pp": [
+          -0.0009447331128956067,
+          0.002354270646953573
+        ]
+      }
+    },
+    "bonus_vs_guarded": {
+      "delta_pp": 0.0022625458165527845,
+      "ci95_pp": [
+        0.0,
+        0.007015410518438837
+      ],
+      "equal_book_delta_pp": 0.0021508151589452397,
+      "changed_pages": 1,
+      "better": 1,
+      "worse": 0,
+      "same_cer": 153,
+      "better_books": 1,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "Nangphaya Hongthaihao 2494.djvu",
+        "delta_pp_without_it": 0.0,
+        "range_pp": [
+          0.0,
+          0.0024196670538133946
+        ]
+      }
+    }
+  },
+  "isolated_edits_vs_baseline": {
+    "consonants": {
+      "base": {
+        "better": 13,
+        "worse": 5,
+        "tied": 4
+      },
+      "vowel": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      },
+      "tone": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      }
+    },
+    "repeat": {
+      "base": {
+        "better": 2,
+        "worse": 0,
+        "tied": 0
+      },
+      "vowel": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      },
+      "tone": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      }
+    },
+    "guarded": {
+      "base": {
+        "better": 1,
+        "worse": 0,
+        "tied": 0
+      },
+      "vowel": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      },
+      "tone": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      }
+    },
+    "bonus": {
+      "base": {
+        "better": 2,
+        "worse": 0,
+        "tied": 0
+      },
+      "vowel": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      },
+      "tone": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      }
+    }
+  },
+  "additional_consonant_edits_vs_guarded": {
+    "better": 1,
+    "worse": 0,
+    "tied": 0
+  },
+  "bonus_edits": [
+    {
+      "id": "ws3_67748",
+      "offset": 341,
+      "from": "ค",
+      "to": "ต",
+      "has_witness": true
+    },
+    {
+      "id": "ws3_67864",
+      "offset": 219,
+      "from": "ค",
+      "to": "ต",
+      "has_witness": false
+    }
+  ],
+  "changed_pages": {
+    "ws3_93343": {
+      "book": "Chot Mai Het Rai Wan Nai Phra Bat Somdet Phra Mongkut Klao Chao Yu Hua 2517.djvu",
+      "page": 14,
+      "cer": {
+        "baseline": 0.12446351931330472,
+        "consonants": 0.12017167381974249,
+        "repeat": 0.12446351931330472,
+        "guarded": 0.12446351931330472,
+        "bonus": 0.12446351931330472
+      }
+    },
+    "ws3_93412": {
+      "book": "Chot Mai Het Rai Wan Nai Phra Bat Somdet Phra Mongkut Klao Chao Yu Hua 2517.djvu",
+      "page": 73,
+      "cer": {
+        "baseline": 0.04558969276511397,
+        "consonants": 0.04558969276511397,
+        "repeat": 0.04558969276511397,
+        "guarded": 0.04558969276511397,
+        "bonus": 0.04558969276511397
+      }
+    },
+    "ws3_67747": {
+      "book": "Phlae Kao 2479.djvu",
+      "page": 6,
+      "cer": {
+        "baseline": 0.20380434782608695,
+        "consonants": 0.20380434782608695,
+        "repeat": 0.20380434782608695,
+        "guarded": 0.20380434782608695,
+        "bonus": 0.20380434782608695
+      }
+    },
+    "ws3_67748": {
+      "book": "Phlae Kao 2479.djvu",
+      "page": 7,
+      "cer": {
+        "baseline": 0.17721518987341772,
+        "consonants": 0.17580872011251758,
+        "repeat": 0.17651195499296765,
+        "guarded": 0.17651195499296765,
+        "bonus": 0.17651195499296765
+      }
+    },
+    "ws3_67758": {
+      "book": "Phlae Kao 2479.djvu",
+      "page": 74,
+      "cer": {
+        "baseline": 0.21921515561569688,
+        "consonants": 0.2185385656292287,
+        "repeat": 0.21921515561569688,
+        "guarded": 0.21921515561569688,
+        "bonus": 0.21921515561569688
+      }
+    },
+    "ws3_67786": {
+      "book": "Phlae Kao 2479.djvu",
+      "page": 100,
+      "cer": {
+        "baseline": 0.44042232277526394,
+        "consonants": 0.4419306184012066,
+        "repeat": 0.44042232277526394,
+        "guarded": 0.44042232277526394,
+        "bonus": 0.44042232277526394
+      }
+    },
+    "ws3_75879": {
+      "book": "Chotmaihet Rueang Thut Amerikan 2466.djvu",
+      "page": 29,
+      "cer": {
+        "baseline": 0.20684168655529037,
+        "consonants": 0.2060461416070008,
+        "repeat": 0.20684168655529037,
+        "guarded": 0.20684168655529037,
+        "bonus": 0.20684168655529037
+      }
+    },
+    "ws3_64627": {
+      "book": "Nirat Nakhon Wat 2468.djvu",
+      "page": 21,
+      "cer": {
+        "baseline": 0.04939516129032258,
+        "consonants": 0.04939516129032258,
+        "repeat": 0.04939516129032258,
+        "guarded": 0.04939516129032258,
+        "bonus": 0.04939516129032258
+      }
+    },
+    "ws3_64638": {
+      "book": "Nirat Nakhon Wat 2468.djvu",
+      "page": 32,
+      "cer": {
+        "baseline": 0.08035714285714286,
+        "consonants": 0.07857142857142857,
+        "repeat": 0.08035714285714286,
+        "guarded": 0.08035714285714286,
+        "bonus": 0.08035714285714286
+      }
+    },
+    "ws3_64643": {
+      "book": "Nirat Nakhon Wat 2468.djvu",
+      "page": 41,
+      "cer": {
+        "baseline": 0.1365600691443388,
+        "consonants": 0.13569576490924806,
+        "repeat": 0.1365600691443388,
+        "guarded": 0.1365600691443388,
+        "bonus": 0.1365600691443388
+      }
+    },
+    "ws3_64645": {
+      "book": "Nirat Nakhon Wat 2468.djvu",
+      "page": 43,
+      "cer": {
+        "baseline": 0.12510860121633363,
+        "consonants": 0.12423979148566464,
+        "repeat": 0.12510860121633363,
+        "guarded": 0.12510860121633363,
+        "bonus": 0.12510860121633363
+      }
+    },
+    "ws3_64667": {
+      "book": "Nirat Nakhon Wat 2468.djvu",
+      "page": 54,
+      "cer": {
+        "baseline": 0.16296928327645052,
+        "consonants": 0.1621160409556314,
+        "repeat": 0.16296928327645052,
+        "guarded": 0.16296928327645052,
+        "bonus": 0.16296928327645052
+      }
+    },
+    "ws3_67864": {
+      "book": "Nangphaya Hongthaihao 2494.djvu",
+      "page": 7,
+      "cer": {
+        "baseline": 0.04529616724738676,
+        "consonants": 0.041811846689895474,
+        "repeat": 0.04529616724738676,
+        "guarded": 0.04529616724738676,
+        "bonus": 0.041811846689895474
+      }
+    },
+    "ws3_90613": {
+      "book": "Chao Chet Ton 2512.djvu",
+      "page": 4,
+      "cer": {
+        "baseline": 0.15491183879093198,
+        "consonants": 0.1561712846347607,
+        "repeat": 0.15491183879093198,
+        "guarded": 0.15491183879093198,
+        "bonus": 0.15491183879093198
+      }
+    },
+    "ws3_90614": {
+      "book": "Chao Chet Ton 2512.djvu",
+      "page": 5,
+      "cer": {
+        "baseline": 0.00410958904109589,
+        "consonants": 0.0027397260273972603,
+        "repeat": 0.0027397260273972603,
+        "guarded": 0.00410958904109589,
+        "bonus": 0.00410958904109589
+      }
+    },
+    "ws3_72189": {
+      "book": "Khrai Yu Nai Akat 2547.djvu",
+      "page": 18,
+      "cer": {
+        "baseline": 0.01925820256776034,
+        "consonants": 0.020684736091298145,
+        "repeat": 0.01925820256776034,
+        "guarded": 0.01925820256776034,
+        "bonus": 0.01925820256776034
+      }
+    },
+    "ws3_83790": {
+      "book": "Phongsawadan Ratchakan Thi Ha 2493.djvu",
+      "page": 232,
+      "cer": {
+        "baseline": 0.23895253682487724,
+        "consonants": 0.23895253682487724,
+        "repeat": 0.23895253682487724,
+        "guarded": 0.23895253682487724,
+        "bonus": 0.23895253682487724
+      }
+    }
+  }
+}

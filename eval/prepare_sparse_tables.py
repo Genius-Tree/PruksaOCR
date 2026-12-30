@@ -1,0 +1,105 @@
+"""Prepare an independent, pinned PDF panel of sparse tables and controls."""
+from __future__ import annotations
+
+import argparse
+from collections import defaultdict
+import json
+from pathlib import Path
+import subprocess
+
+from eval import prepare_chart_tables as prior, prepare_chart_confirmation as previous
+from eval.bench_modern_regions import REPORT, read, sha
+
+ROOT = Path(".cache/sparse_tables")
+PLAN = REPORT / "sparse_tables_plan.jsonl"
+AUDIT = REPORT / "sparse_tables_screening.json"
+SPARSE = Path("tools/thai_sparse_tables.py")
+SPARSE_SHA = "0bfdc23f915e90113a493ca300ff16ea298c88c37b17fe991045bf8453594fde"
+
+
+def reference(row, pdf_path, doc):
+    # No predicted boxes or OCR text are available during annotation.
+    slices = []
+    for i, cut in enumerate(row["cuts"]):
+        role, _ = cut
+        text = row["manual"].get(str(i))
+        if text is None:
+            text = prior.pieces(pdf_path, doc, dict(row, cuts=[cut]))["full"]
+        if any(g["cut"] == i for g in row["targets"]):
+            lines = text.splitlines()
+            # A tick on the shared plot baseline is sometimes captured by the next crop.
+            if lines[0] in {"0", "0.00", "-"}:
+                assert slices[-1][0] == "chart"
+                slices[-1][1] += "\n" + lines.pop(0)
+            if "header" in row:
+                heading, length = row["header"]
+                lines[:length] = [heading]
+            # Visually transcribed recurring table headers in the PDF text layer.
+            text = "\n".join(lines).replace("ไตรมำส", "ไตรมาส").replace("ใช้จ่ำย", "ใช้จ่าย")
+        slices.append([role, text])
+    parts = defaultdict(list)
+    for role, text in slices:
+        if text:
+            parts[role].append(text)
+    return dict(full="\n".join(t for _, t in slices if t),
+                parts={k: "\n".join(v) for k, v in parts.items()})
+
+
+def historical():
+    yield from previous.historical()
+    rows, refs = previous.validate()
+    for row in rows:
+        key = row["key"]
+        yield row["id"], (previous.ROOT / (key + ".img")).read_bytes(), refs[key]["full"]
+
+
+def validate():
+    rows = read(PLAN)
+    refs = json.loads((ROOT / "references.json").read_text())
+    audit = json.loads(AUDIT.read_text())
+    if (audit["plan_sha256"] != sha(PLAN.read_bytes()) or sha(SPARSE.read_bytes()) != SPARSE_SHA
+            or sha(previous.ORDER.read_bytes()) != previous.ORDER_SHA):
+        raise ValueError("Plan or layout implementation changed")
+    for row, check in zip(rows, audit["checks"], strict=True):
+        key = row["key"]
+        if key != check["key"] or prior.digest(refs[key]) != check["reference_sha256"]:
+            raise ValueError("Reference mismatch for " + key)
+        if sha((ROOT / (key + ".img")).read_bytes()) != row["sha"]:
+            raise ValueError("Image mismatch for " + key)
+    return rows, refs
+
+
+def main():
+    import pypdfium2 as pdf
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--audit", action="store_true", help="requires all prior archives")
+    args = parser.parse_args()
+    ROOT.mkdir(parents=True, exist_ok=True)
+    rows = read(PLAN)
+    blocked = {r.get("pdf_sha256") for r in read(prior.PLAN) + read(previous.PLAN)}
+    docs, refs = {}, {}
+    for row in rows:
+        name, key = row["document"], row["key"]
+        path = ROOT / (name + ".pdf")
+        if name not in docs:
+            if not path.exists():
+                subprocess.run(["curl", "-fsSL", "--max-time", "90", row["url"], "-o", str(path)], check=True)
+            if row["pdf_sha256"] in blocked or sha(path.read_bytes()) != row["pdf_sha256"]:
+                raise ValueError("Reused or unexpected PDF " + name)
+            docs[name] = pdf.PdfDocument(path)
+        data = prior.render(docs[name], row)
+        if sha(data) != row["sha"]:
+            raise ValueError("Rendering mismatch " + key)
+        (ROOT / (key + ".img")).write_bytes(data)
+        refs[key] = reference(row, path, docs[name])
+    (ROOT / "references.json").write_text(json.dumps(refs, ensure_ascii=False))
+    if args.audit:
+        result = prior.screen(rows, refs, root=ROOT, plan=PLAN, additional=historical())
+        AUDIT.write_text(json.dumps(result, indent=2) + "\n")
+    validate()
+    print(len(rows), "pages,", len(docs), "reports,", sum(len(r["targets"]) for r in rows), "embedded tables")
+
+
+if __name__ == "__main__":
+    main()

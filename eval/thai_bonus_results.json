@@ -1,0 +1,518 @@
+{
+  "pages": 143,
+  "books": 16,
+  "omitted": {
+    "single_page_book": 0
+  },
+  "model_sha256": "2139017c3fb936d877c052018ef299a4c7719e2f83676d0f3f9a26d32917396e",
+  "page_ids_sha256": "40ca66130d9a5dd9980c8a7cf4a8c943cb6342fd6cffb12ce0c147ff2a5ceb87",
+  "reference_chars": 138382,
+  "raw_pages_checked": 143,
+  "eligible_line_decisions": {
+    "proposed": 17,
+    "protected": 8,
+    "outside_common_words": 8,
+    "accepted": 1,
+    "same_page": 1
+  },
+  "modes": {
+    "baseline": {
+      "accuracy_pct": 85.957190996009,
+      "equal_book_accuracy_pct": 84.95558816297499,
+      "edit_distance": 17922
+    },
+    "consonants": {
+      "accuracy_pct": 85.96863548516873,
+      "equal_book_accuracy_pct": 84.96694380001244,
+      "edit_distance": 17910
+    },
+    "repeat": {
+      "accuracy_pct": 85.95787257563796,
+      "equal_book_accuracy_pct": 84.95619732476837,
+      "edit_distance": 17921
+    },
+    "guarded": {
+      "accuracy_pct": 85.95787257563796,
+      "equal_book_accuracy_pct": 84.95619732476837,
+      "edit_distance": 17921
+    },
+    "bonus": {
+      "accuracy_pct": 85.95787257563796,
+      "equal_book_accuracy_pct": 84.95619732476837,
+      "edit_distance": 17921
+    }
+  },
+  "comparisons": {
+    "consonants_vs_baseline": {
+      "delta_pp": 0.01144448915972161,
+      "ci95_pp": [
+        0.004795314021755732,
+        0.018963931911581994
+      ],
+      "equal_book_delta_pp": 0.011355637037454052,
+      "changed_pages": 15,
+      "better": 12,
+      "worse": 1,
+      "same_cer": 130,
+      "better_books": 9,
+      "worse_books": 1,
+      "leave_one_book_out": {
+        "most_influential": "Sayamrat 2475.djvu",
+        "delta_pp_without_it": 0.009142084448472643,
+        "range_pp": [
+          0.009142084448472643,
+          0.012641690656024152
+        ]
+      }
+    },
+    "repeat_vs_baseline": {
+      "delta_pp": 0.00068157962894805,
+      "ci95_pp": [
+        0.0,
+        0.0020885547201336674
+      ],
+      "equal_book_delta_pp": 0.0006091617933723197,
+      "changed_pages": 2,
+      "better": 1,
+      "worse": 0,
+      "same_cer": 142,
+      "better_books": 1,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "Kot Mai Thai (1) 2436 a.djvu",
+        "delta_pp_without_it": 0.0,
+        "range_pp": [
+          0.0,
+          0.0007328262175907605
+        ]
+      }
+    },
+    "guarded_vs_baseline": {
+      "delta_pp": 0.00068157962894805,
+      "ci95_pp": [
+        0.0,
+        0.0020885547201336674
+      ],
+      "equal_book_delta_pp": 0.0006091617933723197,
+      "changed_pages": 1,
+      "better": 1,
+      "worse": 0,
+      "same_cer": 142,
+      "better_books": 1,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "Kot Mai Thai (1) 2436 a.djvu",
+        "delta_pp_without_it": 0.0,
+        "range_pp": [
+          0.0,
+          0.0007328262175907605
+        ]
+      }
+    },
+    "bonus_vs_baseline": {
+      "delta_pp": 0.00068157962894805,
+      "ci95_pp": [
+        0.0,
+        0.0020885547201336674
+      ],
+      "equal_book_delta_pp": 0.0006091617933723197,
+      "changed_pages": 1,
+      "better": 1,
+      "worse": 0,
+      "same_cer": 142,
+      "better_books": 1,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "Kot Mai Thai (1) 2436 a.djvu",
+        "delta_pp_without_it": 0.0,
+        "range_pp": [
+          0.0,
+          0.0007328262175907605
+        ]
+      }
+    },
+    "repeat_vs_consonants": {
+      "delta_pp": -0.01076290953077356,
+      "ci95_pp": [
+        -0.01834898204207903,
+        -0.004077251140162279
+      ],
+      "equal_book_delta_pp": -0.010746475244081732,
+      "changed_pages": 13,
+      "better": 1,
+      "worse": 11,
+      "same_cer": 131,
+      "better_books": 1,
+      "worse_books": 8,
+      "leave_one_book_out": {
+        "most_influential": "Sayamrat 2475.djvu",
+        "delta_pp_without_it": -0.008414727083251961,
+        "range_pp": [
+          -0.01193541611298378,
+          -0.008414727083251961
+        ]
+      }
+    },
+    "guarded_vs_consonants": {
+      "delta_pp": -0.01076290953077356,
+      "ci95_pp": [
+        -0.01834898204207903,
+        -0.004077251140162279
+      ],
+      "equal_book_delta_pp": -0.010746475244081732,
+      "changed_pages": 14,
+      "better": 1,
+      "worse": 11,
+      "same_cer": 131,
+      "better_books": 1,
+      "worse_books": 8,
+      "leave_one_book_out": {
+        "most_influential": "Sayamrat 2475.djvu",
+        "delta_pp_without_it": -0.008414727083251961,
+        "range_pp": [
+          -0.01193541611298378,
+          -0.008414727083251961
+        ]
+      }
+    },
+    "bonus_vs_consonants": {
+      "delta_pp": -0.01076290953077356,
+      "ci95_pp": [
+        -0.01834898204207903,
+        -0.004077251140162279
+      ],
+      "equal_book_delta_pp": -0.010746475244081732,
+      "changed_pages": 14,
+      "better": 1,
+      "worse": 11,
+      "same_cer": 131,
+      "better_books": 1,
+      "worse_books": 8,
+      "leave_one_book_out": {
+        "most_influential": "Sayamrat 2475.djvu",
+        "delta_pp_without_it": -0.008414727083251961,
+        "range_pp": [
+          -0.01193541611298378,
+          -0.008414727083251961
+        ]
+      }
+    },
+    "guarded_vs_repeat": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 1,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 143,
+      "better_books": 0,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "Athibai Wa Duai Ho Phra Samut Wachirayan 2469.djvu",
+        "delta_pp_without_it": 0.0,
+        "range_pp": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "bonus_vs_repeat": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 1,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 143,
+      "better_books": 0,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "Athibai Wa Duai Ho Phra Samut Wachirayan 2469.djvu",
+        "delta_pp_without_it": 0.0,
+        "range_pp": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "bonus_vs_guarded": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 143,
+      "better_books": 0,
+      "worse_books": 0,
+      "leave_one_book_out": {
+        "most_influential": "Athibai Wa Duai Ho Phra Samut Wachirayan 2469.djvu",
+        "delta_pp_without_it": 0.0,
+        "range_pp": [
+          0.0,
+          0.0
+        ]
+      }
+    }
+  },
+  "isolated_edits_vs_baseline": {
+    "consonants": {
+      "base": {
+        "better": 13,
+        "worse": 1,
+        "tied": 3
+      },
+      "vowel": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      },
+      "tone": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      }
+    },
+    "repeat": {
+      "base": {
+        "better": 1,
+        "worse": 0,
+        "tied": 1
+      },
+      "vowel": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      },
+      "tone": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      }
+    },
+    "guarded": {
+      "base": {
+        "better": 1,
+        "worse": 0,
+        "tied": 0
+      },
+      "vowel": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      },
+      "tone": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      }
+    },
+    "bonus": {
+      "base": {
+        "better": 1,
+        "worse": 0,
+        "tied": 0
+      },
+      "vowel": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      },
+      "tone": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      }
+    }
+  },
+  "additional_consonant_edits_vs_guarded": {
+    "better": 0,
+    "worse": 0,
+    "tied": 0
+  },
+  "bonus_edits": [
+    {
+      "id": "ws3_65577",
+      "offset": 1023,
+      "from": "ล",
+      "to": "ส",
+      "has_witness": true
+    }
+  ],
+  "changed_pages": {
+    "ws3_73792": {
+      "book": "Ratchakan Thi Si (1) 2464.djvu",
+      "page": 29,
+      "cer": {
+        "baseline": 0.07178464606181456,
+        "consonants": 0.0707876370887338,
+        "repeat": 0.07178464606181456,
+        "guarded": 0.07178464606181456,
+        "bonus": 0.07178464606181456
+      }
+    },
+    "ws3_79281": {
+      "book": "Sapha Thi Prueksa Ratchakan Phaendin 2514.djvu",
+      "page": 11,
+      "cer": {
+        "baseline": 0.06938775510204082,
+        "consonants": 0.06938775510204082,
+        "repeat": 0.06938775510204082,
+        "guarded": 0.06938775510204082,
+        "bonus": 0.06938775510204082
+      }
+    },
+    "ws3_79322": {
+      "book": "Sapha Thi Prueksa Ratchakan Phaendin 2514.djvu",
+      "page": 51,
+      "cer": {
+        "baseline": 0.07944389275074479,
+        "consonants": 0.07845084409136048,
+        "repeat": 0.07944389275074479,
+        "guarded": 0.07944389275074479,
+        "bonus": 0.07944389275074479
+      }
+    },
+    "ws3_79338": {
+      "book": "Sapha Thi Prueksa Ratchakan Phaendin 2514.djvu",
+      "page": 142,
+      "cer": {
+        "baseline": 0.18803418803418803,
+        "consonants": 0.1866096866096866,
+        "repeat": 0.18803418803418803,
+        "guarded": 0.18803418803418803,
+        "bonus": 0.18803418803418803
+      }
+    },
+    "ws3_46056": {
+      "book": "Prachum Kotmai Pracham Sok 08.djvu",
+      "page": 12,
+      "cer": {
+        "baseline": 0.07861866274797942,
+        "consonants": 0.07788390889052167,
+        "repeat": 0.07861866274797942,
+        "guarded": 0.07861866274797942,
+        "bonus": 0.07861866274797942
+      }
+    },
+    "ws3_65577": {
+      "book": "Kot Mai Thai (1) 2436 a.djvu",
+      "page": 5,
+      "cer": {
+        "baseline": 0.14132553606237816,
+        "consonants": 0.14035087719298245,
+        "repeat": 0.14035087719298245,
+        "guarded": 0.14035087719298245,
+        "bonus": 0.14035087719298245
+      }
+    },
+    "ws3_70590": {
+      "book": "Kot Mai Thai (1) 2436 a.djvu",
+      "page": 19,
+      "cer": {
+        "baseline": 0.2202020202020202,
+        "consonants": 0.2202020202020202,
+        "repeat": 0.2202020202020202,
+        "guarded": 0.2202020202020202,
+        "bonus": 0.2202020202020202
+      }
+    },
+    "ws3_58105": {
+      "book": "Phongsawadan Phra Ratcha Hatthalekha 2457.djvu",
+      "page": 569,
+      "cer": {
+        "baseline": 0.03653444676409186,
+        "consonants": 0.03549060542797495,
+        "repeat": 0.03653444676409186,
+        "guarded": 0.03653444676409186,
+        "bonus": 0.03653444676409186
+      }
+    },
+    "ws3_58096": {
+      "book": "Phongsawadan Phra Ratcha Hatthalekha 2457.djvu",
+      "page": 578,
+      "cer": {
+        "baseline": 0.23747980613893377,
+        "consonants": 0.23667205169628433,
+        "repeat": 0.23747980613893377,
+        "guarded": 0.23747980613893377,
+        "bonus": 0.23747980613893377
+      }
+    },
+    "ws3_74764": {
+      "book": "Hongsin 2506 (1).djvu",
+      "page": 13,
+      "cer": {
+        "baseline": 0.19635343618513323,
+        "consonants": 0.1949509116409537,
+        "repeat": 0.19635343618513323,
+        "guarded": 0.19635343618513323,
+        "bonus": 0.19635343618513323
+      }
+    },
+    "ws3_74768": {
+      "book": "Hongsin 2506 (1).djvu",
+      "page": 17,
+      "cer": {
+        "baseline": 0.2047082906857728,
+        "consonants": 0.20368474923234392,
+        "repeat": 0.2047082906857728,
+        "guarded": 0.2047082906857728,
+        "bonus": 0.2047082906857728
+      }
+    },
+    "ws3_83374": {
+      "book": "Withi Banphacha 2518.djvu",
+      "page": 24,
+      "cer": {
+        "baseline": 0.1180637544273908,
+        "consonants": 0.11570247933884298,
+        "repeat": 0.1180637544273908,
+        "guarded": 0.1180637544273908,
+        "bonus": 0.1180637544273908
+      }
+    },
+    "ws3_72548": {
+      "book": "Sayamrat 2475.djvu",
+      "page": 109,
+      "cer": {
+        "baseline": 0.03292181069958848,
+        "consonants": 0.02880658436213992,
+        "repeat": 0.03292181069958848,
+        "guarded": 0.03292181069958848,
+        "bonus": 0.03292181069958848
+      }
+    },
+    "ws3_92857": {
+      "book": "Prachum Phongsawadan (67) 2481.djvu",
+      "page": 63,
+      "cer": {
+        "baseline": 0.20950323974082075,
+        "consonants": 0.21058315334773217,
+        "repeat": 0.20950323974082075,
+        "guarded": 0.20950323974082075,
+        "bonus": 0.20950323974082075
+      }
+    },
+    "ws3_87908": {
+      "book": "Rattha Thammanun 2492-03-23.djvu",
+      "page": 69,
+      "cer": {
+        "baseline": 0.0877742946708464,
+        "consonants": 0.08620689655172414,
+        "repeat": 0.0877742946708464,
+        "guarded": 0.0877742946708464,
+        "bonus": 0.0877742946708464
+      }
+    }
+  }
+}

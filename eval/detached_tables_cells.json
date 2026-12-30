@@ -1,0 +1,275 @@
+{
+  "counts": {
+    "exact": 485,
+    "different": 5,
+    "empty": 9,
+    "numeric": 499,
+    "labels": 37,
+    "pairs": 11417,
+    "inversions": 1258
+  },
+  "tables": [
+    {
+      "key": "p3a45",
+      "target": 0,
+      "counts": {
+        "exact": 34,
+        "different": 1,
+        "empty": 4,
+        "numeric": 39,
+        "labels": 3,
+        "pairs": 703,
+        "inversions": 119
+      },
+      "mismatches": [
+        {
+          "row": 1,
+          "column": 7,
+          "ids": [
+            29
+          ],
+          "expected": "34.3",
+          "actual": "343"
+        },
+        {
+          "row": 3,
+          "column": 1,
+          "ids": [],
+          "expected": "38,893",
+          "actual": ""
+        },
+        {
+          "row": 3,
+          "column": 2,
+          "ids": [],
+          "expected": "23,940",
+          "actual": ""
+        },
+        {
+          "row": 3,
+          "column": 4,
+          "ids": [],
+          "expected": "39,211",
+          "actual": ""
+        },
+        {
+          "row": 3,
+          "column": 5,
+          "ids": [],
+          "expected": "40,158",
+          "actual": ""
+        }
+      ]
+    },
+    {
+      "key": "p3a48",
+      "target": 0,
+      "counts": {
+        "exact": 52,
+        "numeric": 52,
+        "labels": 4,
+        "pairs": 1540,
+        "inversions": 49
+      },
+      "mismatches": []
+    },
+    {
+      "key": "p3a50",
+      "target": 1,
+      "counts": {
+        "exact": 38,
+        "different": 1,
+        "numeric": 39,
+        "labels": 3,
+        "pairs": 861,
+        "inversions": 49
+      },
+      "mismatches": [
+        {
+          "row": 2,
+          "column": 4,
+          "ids": [
+            32
+          ],
+          "expected": "7",
+          "actual": "1"
+        }
+      ]
+    },
+    {
+      "key": "p3a53",
+      "target": 1,
+      "counts": {
+        "exact": 39,
+        "numeric": 39,
+        "labels": 3,
+        "pairs": 861,
+        "inversions": 139
+      },
+      "mismatches": []
+    },
+    {
+      "key": "p3a68",
+      "target": 0,
+      "counts": {
+        "exact": 39,
+        "numeric": 39,
+        "labels": 3,
+        "pairs": 861,
+        "inversions": 144
+      },
+      "mismatches": []
+    },
+    {
+      "key": "p3a68",
+      "target": 1,
+      "counts": {
+        "exact": 42,
+        "numeric": 42,
+        "labels": 3,
+        "pairs": 990,
+        "inversions": 50
+      },
+      "mismatches": []
+    },
+    {
+      "key": "p3a73",
+      "target": 1,
+      "counts": {
+        "exact": 42,
+        "numeric": 42,
+        "labels": 3,
+        "pairs": 990,
+        "inversions": 134
+      },
+      "mismatches": []
+    },
+    {
+      "key": "p3a76",
+      "target": 0,
+      "counts": {
+        "exact": 42,
+        "numeric": 42,
+        "labels": 3,
+        "pairs": 990,
+        "inversions": 158
+      },
+      "mismatches": []
+    },
+    {
+      "key": "p3a78",
+      "target": 0,
+      "counts": {
+        "exact": 36,
+        "different": 1,
+        "empty": 5,
+        "numeric": 42,
+        "labels": 3,
+        "pairs": 780,
+        "inversions": 118
+      },
+      "mismatches": [
+        {
+          "row": 1,
+          "column": 14,
+          "ids": [
+            38
+          ],
+          "expected": "22.5",
+          "actual": "225"
+        },
+        {
+          "row": 3,
+          "column": 1,
+          "ids": [],
+          "expected": "5,682",
+          "actual": ""
+        },
+        {
+          "row": 3,
+          "column": 2,
+          "ids": [],
+          "expected": "5,486",
+          "actual": ""
+        },
+        {
+          "row": 3,
+          "column": 3,
+          "ids": [],
+          "expected": "2,669",
+          "actual": ""
+        },
+        {
+          "row": 3,
+          "column": 4,
+          "ids": [],
+          "expected": "6,344",
+          "actual": ""
+        },
+        {
+          "row": 3,
+          "column": 5,
+          "ids": [],
+          "expected": "8,566",
+          "actual": ""
+        }
+      ]
+    },
+    {
+      "key": "p3c52",
+      "target": 0,
+      "counts": {
+        "exact": 42,
+        "numeric": 42,
+        "labels": 3,
+        "pairs": 990,
+        "inversions": 78
+      },
+      "mismatches": []
+    },
+    {
+      "key": "p3c55",
+      "target": 1,
+      "counts": {
+        "different": 2,
+        "exact": 37,
+        "numeric": 39,
+        "labels": 3,
+        "pairs": 861,
+        "inversions": 147
+      },
+      "mismatches": [
+        {
+          "row": 1,
+          "column": 1,
+          "ids": [
+            36
+          ],
+          "expected": "91.8",
+          "actual": "876"
+        },
+        {
+          "row": 1,
+          "column": 12,
+          "ids": [
+            47
+          ],
+          "expected": "92.9",
+          "actual": "676"
+        }
+      ]
+    },
+    {
+      "key": "p3c57",
+      "target": 1,
+      "counts": {
+        "exact": 42,
+        "numeric": 42,
+        "labels": 3,
+        "pairs": 990,
+        "inversions": 73
+      },
+      "mismatches": []
+    }
+  ]
+}

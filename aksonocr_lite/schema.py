@@ -80,6 +80,7 @@ class Page:
     timings: dict
     audit_issues: list[AuditSpan] = field(default_factory=list)
     audit_summary: dict = field(default_factory=dict)
+    regions: list[dict] | None = None  # read-only geometry and indices into lines, when requested
 
     @property
     def text(self) -> str:
@@ -88,6 +89,8 @@ class Page:
     def to_dict(self) -> dict:
         d = asdict(self)
         d["text"] = self.text
+        if self.regions is None:
+            d.pop("regions", None)
         # Keep backward-compatible compact JSON when audit mode is off
         if not self.audit_summary and not self.audit_issues:
             d.pop("audit_issues", None)

@@ -1,0 +1,262 @@
+{
+  "pages": 110,
+  "books": 11,
+  "raw_pages_checked": 110,
+  "reference_chars": 91369,
+  "modes": {
+    "baseline": {
+      "accuracy_pct": 85.01035191022576,
+      "edit_distance": 10648
+    },
+    "bonus": {
+      "accuracy_pct": 85.01099987238479,
+      "edit_distance": 10647,
+      "isolated_edits": {
+        "base": {
+          "better": 1,
+          "worse": 0,
+          "tied": 0
+        },
+        "vowel": {
+          "better": 0,
+          "worse": 0,
+          "tied": 0
+        },
+        "tone": {
+          "better": 0,
+          "worse": 0,
+          "tied": 0
+        }
+      }
+    },
+    "names": {
+      "accuracy_pct": 85.01099987238479,
+      "edit_distance": 10647,
+      "isolated_edits": {
+        "base": {
+          "better": 1,
+          "worse": 0,
+          "tied": 0
+        },
+        "vowel": {
+          "better": 0,
+          "worse": 0,
+          "tied": 0
+        },
+        "tone": {
+          "better": 0,
+          "worse": 0,
+          "tied": 0
+        }
+      }
+    },
+    "context": {
+      "accuracy_pct": 85.01099987238479,
+      "edit_distance": 10647,
+      "isolated_edits": {
+        "base": {
+          "better": 1,
+          "worse": 0,
+          "tied": 0
+        },
+        "vowel": {
+          "better": 0,
+          "worse": 0,
+          "tied": 0
+        },
+        "tone": {
+          "better": 0,
+          "worse": 0,
+          "tied": 0
+        }
+      }
+    }
+  },
+  "comparisons": {
+    "bonus_vs_baseline": {
+      "delta_pp": 0.0006479621590098981,
+      "ci95_pp": [
+        0.0,
+        0.0019438864770296943
+      ],
+      "equal_book_delta_pp": 0.0006479621590098981,
+      "changed_pages": 1,
+      "better": 1,
+      "worse": 0,
+      "same_cer": 109
+    },
+    "context_vs_baseline": {
+      "delta_pp": 0.0006479621590098981,
+      "ci95_pp": [
+        0.0,
+        0.0019438864770296943
+      ],
+      "equal_book_delta_pp": 0.0006479621590098981,
+      "changed_pages": 1,
+      "better": 1,
+      "worse": 0,
+      "same_cer": 109
+    },
+    "context_vs_bonus": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 110
+    },
+    "names_vs_bonus": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 110
+    },
+    "context_vs_names": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 110
+    }
+  },
+  "edits": {
+    "bonus": [
+      {
+        "id": "ws3_54962",
+        "offset": 746,
+        "from": "ข",
+        "to": "บ"
+      }
+    ],
+    "names": [
+      {
+        "id": "ws3_54962",
+        "offset": 746,
+        "from": "ข",
+        "to": "บ"
+      }
+    ],
+    "context": [
+      {
+        "id": "ws3_54962",
+        "offset": 746,
+        "from": "ข",
+        "to": "บ"
+      }
+    ]
+  },
+  "page_ids_sha256": "5c5c210d2f04f0d18377f2b16d0e20a271ff480f6486e91713c03ef981642bbe",
+  "model_sha256": "2139017c3fb936d877c052018ef299a4c7719e2f83676d0f3f9a26d32917396e",
+  "omitted": {
+    "single_page_book": 0
+  },
+  "protected_edits": {
+    "bonus": [],
+    "names": [],
+    "context": []
+  },
+  "name_filter": {
+    "bonus": {
+      "common": 3,
+      "common_blocked": 2
+    },
+    "names": {
+      "common": 3,
+      "common_blocked": 2
+    },
+    "context": {
+      "common": 3,
+      "common_blocked": 2
+    }
+  },
+  "decisions": {
+    "bonus": {
+      "proposed": 7,
+      "outside_common_words": 4,
+      "accepted": 1,
+      "without_witness": 1,
+      "protected": 2
+    },
+    "names": {
+      "proposed": 7,
+      "outside_common_words": 4,
+      "accepted": 1,
+      "without_witness": 1,
+      "protected": 2
+    },
+    "context": {
+      "proposed": 7,
+      "outside_common_words": 4,
+      "accepted": 1,
+      "without_witness": 1,
+      "protected": 2
+    }
+  },
+  "candidates": [
+    {
+      "id": "ws3_54962",
+      "line": 46,
+      "start": 3,
+      "end": 7,
+      "bonus": false,
+      "names": false,
+      "context": false,
+      "label": "common"
+    },
+    {
+      "id": "ws3_43501",
+      "line": 45,
+      "start": 23,
+      "end": 26,
+      "bonus": true,
+      "names": true,
+      "context": true,
+      "label": "common"
+    },
+    {
+      "id": "ws3_37511",
+      "line": 5,
+      "start": 9,
+      "end": 13,
+      "bonus": true,
+      "names": true,
+      "context": true,
+      "label": "common"
+    }
+  ],
+  "reference_span_checks": {
+    "bonus": {
+      "name": 17,
+      "name_blocked": 16,
+      "common": 17,
+      "common_blocked": 14
+    },
+    "names": {
+      "name": 17,
+      "name_blocked": 17,
+      "common": 17,
+      "common_blocked": 14
+    },
+    "context": {
+      "name": 17,
+      "name_blocked": 17,
+      "common": 17,
+      "common_blocked": 14
+    }
+  }
+}

@@ -1,0 +1,90 @@
+--- a/aksonocr_lite/thai_chart_tables.py
++++ b/aksonocr_lite/thai_chart_tables.py
+@@ -136,65 +136,6 @@
+     return chosen
+ 
+ 
+-def _under_plot(lines, ids, rules, box):
+-    """Look for a ruled data table sharing the plot's horizontal axis.
+-
+-    A header may wrap onto many baselines. Use cell borders and a populated
+-    final row rather than assuming equal text spacing or matching words.
+-    """
+-    horizontal, vertical = rules
+-    if not horizontal or not vertical or len(ids) < 8:
+-        return set()
+-    left, top, right, bottom = box
+-    height, width = bottom-top, right-left
+-    if min(height, width) <= 0:
+-        return set()
+-    h = max(1., median(lines[i].bbox[3]-lines[i].bbox[1] for i in ids))
+-    # Consider only long edges near the bottom, deduplicating thick lines.
+-    boundaries = []
+-    for y, start, end in horizontal:
+-        if y < top+.45*height or end-start < .5*width:
+-            continue
+-        if not boundaries or y-boundaries[-1][0] > .5*h:
+-            boundaries.append((y, start, end))
+-    if len(boundaries) < 3:
+-        return set()
+-    floor, x0, _ = boundaries[-1]
+-    last = boundaries[-2][0]
+-    if bottom-floor > 2*h or not .8*h < floor-last < 3*h:
+-        return set()
+-    for ceiling, start, end in boundaries[:-2]:
+-        edges = []
+-        for x, y0, y1 in vertical:
+-            if (start-h <= x <= end+h and abs(y0-ceiling) < .6*h and abs(y1-floor) < .6*h
+-                    and (not edges or x-edges[-1] > .45*h)):
+-                edges.append(x)
+-        if len(edges) < 5 or edges[-1]-edges[0] < .5*width:
+-            continue
+-        grid = set()
+-        labels, values = set(), set()
+-        for i in ids:
+-            line = lines[i]
+-            x, y = _cx(line.bbox), _cy(line.bbox)
+-            if not ceiling < y < floor:
+-                continue
+-            if not edges[0] <= x <= edges[-1]:
+-                # The series name often occupies an extra cell to the left.
+-                if x0 <= x < edges[0] and any(yy < y and a <= x for yy, a, _ in boundaries
+-                                               if yy > ceiling):
+-                    grid.add(i)
+-                continue
+-            grid.add(i)
+-            col = next(n for n, edge in enumerate(edges) if edge >= x)
+-            if y > last and any(c.isdigit() for c in line.text):
+-                values.add(col)
+-            if y < last:
+-                labels.add(col)
+-        if len(values & labels) >= max(4, .65*(len(edges)-1)):
+-            return grid
+-    return set()
+-
+-
+ def split(page, regions, hints):
+     """Repartition only chart-owned IDs. Leave the chart extent as context for a child grid."""
+     by_box = {tuple(h['bbox']): h['rules'] for h in hints if 'rules' in h}
+@@ -204,11 +145,7 @@
+             output.append(region)
+             continue
+         ids = region['line_ids']
+-        rules = by_box.get(tuple(region['bbox']), ([], []))
+-        selected = _under_plot(page.lines, ids, rules, region['bbox'])
+-        basis = 'ruled_chart_grid' if selected else 'chart_grid'
+-        if not selected:
+-            selected = _grid(page.lines, ids, rules)
++        selected = _grid(page.lines, ids, by_box.get(tuple(region['bbox']), ([], [])))
+         if not selected:
+             output.append(region)
+             continue
+@@ -216,7 +153,7 @@
+         if remaining:
+             output.append(dict(region, line_ids=remaining))
+         x, y, r, b = zip(*(page.lines[i].bbox for i in selected))
+-        output.append(dict(kind='table', basis=basis,
++        output.append(dict(kind='table', basis='chart_grid',
+                            bbox=[min(x), min(y), max(r), max(b)],
+                            line_ids=[i for i in ids if i in selected]))
+     return output

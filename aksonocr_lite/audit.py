@@ -644,17 +644,17 @@ def materialize_line_audit(
             suggested_fix=sp.get("suggested_fix"),
             line_id=line_id,
         ))
-    lm = raw.get("lm_rescored")
-    if lm:
-        # Not an error by itself: a record that this line's text is the language model's choice among the
-        # recognizer's candidates, with the recognizer's own first reading as the alternative.
+    for kind, source in (("lm_rescored", "language model"), ("visual_rescored", "Thai visual verifier")):
+        change = raw.get(kind)
+        if not change:
+            continue
         spans.append(AuditSpan(
-            kind="lm_rescored",
+            kind=kind,
             severity="low",
             bbox=project_x_span_to_quad(poly, 0.0, 1.0, flipped_180=flipped_180),
-            text=lm["to"],
-            message=f"language model re-read '{lm['from']}' as '{lm['to']}'",
-            candidates=[[lm["from"], float(lm.get("conf", 0.0))]],
+            text=change["to"],
+            message=f"{source} re-read '{change['from']}' as '{change['to']}'",
+            candidates=[[change["from"], float(change.get("conf", 0.0))]],
             line_id=line_id,
         ))
     needs_rev = bool(raw["needs_review"] or (raw["has_numeric"] and raw["risk_score"] >= risk_threshold) or ((not raw["has_numeric"]) and raw["risk_score"] >= max(risk_threshold, 0.38)))
