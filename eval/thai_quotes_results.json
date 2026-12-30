@@ -1,0 +1,846 @@
+{
+  "pages": 146,
+  "books": 16,
+  "reference_chars": 118146,
+  "modes": {
+    "baseline": {
+      "accuracy_pct": 87.96710763752374,
+      "edit_distance": 13323,
+      "micro_cer_pct": 11.276725407546595,
+      "distance_without_spaces": 11789
+    },
+    "quote_only": {
+      "accuracy_pct": 87.96710763752374,
+      "edit_distance": 13323,
+      "micro_cer_pct": 11.276725407546595,
+      "distance_without_spaces": 11789
+    },
+    "layout": {
+      "accuracy_pct": 89.39836811696657,
+      "edit_distance": 11493,
+      "micro_cer_pct": 9.727794423848458,
+      "distance_without_spaces": 9890
+    },
+    "layout_quotes": {
+      "accuracy_pct": 89.39836811696657,
+      "edit_distance": 11493,
+      "micro_cer_pct": 9.727794423848458,
+      "distance_without_spaces": 9890
+    },
+    "latest": {
+      "accuracy_pct": 89.61368672370654,
+      "edit_distance": 11246,
+      "micro_cer_pct": 9.518731061567891,
+      "distance_without_spaces": 9762
+    },
+    "quotes": {
+      "accuracy_pct": 89.61368672370654,
+      "edit_distance": 11246,
+      "micro_cer_pct": 9.518731061567891,
+      "distance_without_spaces": 9762
+    }
+  },
+  "comparisons": {
+    "quote_only_vs_baseline": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 146,
+      "edits_saved": 0
+    },
+    "layout_vs_baseline": {
+      "delta_pp": 1.431260479442818,
+      "ci95_pp": [
+        0.6872401881071526,
+        2.3022409149049605
+      ],
+      "equal_book_delta_pp": 1.3698328063791796,
+      "changed_pages": 62,
+      "better": 54,
+      "worse": 2,
+      "same_cer": 90,
+      "edits_saved": 1830
+    },
+    "layout_quotes_vs_baseline": {
+      "delta_pp": 1.431260479442818,
+      "ci95_pp": [
+        0.6872401881071526,
+        2.3022409149049605
+      ],
+      "equal_book_delta_pp": 1.3698328063791796,
+      "changed_pages": 62,
+      "better": 54,
+      "worse": 2,
+      "same_cer": 90,
+      "edits_saved": 1830
+    },
+    "latest_vs_baseline": {
+      "delta_pp": 1.646579086182789,
+      "ci95_pp": [
+        0.841717501487049,
+        2.551045193360104
+      ],
+      "equal_book_delta_pp": 1.5768069547371275,
+      "changed_pages": 79,
+      "better": 73,
+      "worse": 2,
+      "same_cer": 71,
+      "edits_saved": 2077
+    },
+    "quotes_vs_baseline": {
+      "delta_pp": 1.646579086182789,
+      "ci95_pp": [
+        0.841717501487049,
+        2.551045193360104
+      ],
+      "equal_book_delta_pp": 1.5768069547371275,
+      "changed_pages": 79,
+      "better": 73,
+      "worse": 2,
+      "same_cer": 71,
+      "edits_saved": 2077
+    },
+    "layout_vs_quote_only": {
+      "delta_pp": 1.431260479442818,
+      "ci95_pp": [
+        0.6872401881071526,
+        2.3022409149049605
+      ],
+      "equal_book_delta_pp": 1.3698328063791796,
+      "changed_pages": 62,
+      "better": 54,
+      "worse": 2,
+      "same_cer": 90,
+      "edits_saved": 1830
+    },
+    "layout_quotes_vs_quote_only": {
+      "delta_pp": 1.431260479442818,
+      "ci95_pp": [
+        0.6872401881071526,
+        2.3022409149049605
+      ],
+      "equal_book_delta_pp": 1.3698328063791796,
+      "changed_pages": 62,
+      "better": 54,
+      "worse": 2,
+      "same_cer": 90,
+      "edits_saved": 1830
+    },
+    "latest_vs_quote_only": {
+      "delta_pp": 1.646579086182789,
+      "ci95_pp": [
+        0.841717501487049,
+        2.551045193360104
+      ],
+      "equal_book_delta_pp": 1.5768069547371275,
+      "changed_pages": 79,
+      "better": 73,
+      "worse": 2,
+      "same_cer": 71,
+      "edits_saved": 2077
+    },
+    "quotes_vs_quote_only": {
+      "delta_pp": 1.646579086182789,
+      "ci95_pp": [
+        0.841717501487049,
+        2.551045193360104
+      ],
+      "equal_book_delta_pp": 1.5768069547371275,
+      "changed_pages": 79,
+      "better": 73,
+      "worse": 2,
+      "same_cer": 71,
+      "edits_saved": 2077
+    },
+    "layout_quotes_vs_layout": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 146,
+      "edits_saved": 0
+    },
+    "latest_vs_layout": {
+      "delta_pp": 0.21531860673997077,
+      "ci95_pp": [
+        0.10058622904993163,
+        0.3458213921461561
+      ],
+      "equal_book_delta_pp": 0.20697414835794792,
+      "changed_pages": 49,
+      "better": 48,
+      "worse": 0,
+      "same_cer": 98,
+      "edits_saved": 247
+    },
+    "quotes_vs_layout": {
+      "delta_pp": 0.21531860673997077,
+      "ci95_pp": [
+        0.10058622904993163,
+        0.3458213921461561
+      ],
+      "equal_book_delta_pp": 0.20697414835794792,
+      "changed_pages": 49,
+      "better": 48,
+      "worse": 0,
+      "same_cer": 98,
+      "edits_saved": 247
+    },
+    "latest_vs_layout_quotes": {
+      "delta_pp": 0.21531860673997077,
+      "ci95_pp": [
+        0.10058622904993163,
+        0.3458213921461561
+      ],
+      "equal_book_delta_pp": 0.20697414835794792,
+      "changed_pages": 49,
+      "better": 48,
+      "worse": 0,
+      "same_cer": 98,
+      "edits_saved": 247
+    },
+    "quotes_vs_layout_quotes": {
+      "delta_pp": 0.21531860673997077,
+      "ci95_pp": [
+        0.10058622904993163,
+        0.3458213921461561
+      ],
+      "equal_book_delta_pp": 0.20697414835794792,
+      "changed_pages": 49,
+      "better": 48,
+      "worse": 0,
+      "same_cer": 98,
+      "edits_saved": 247
+    },
+    "quotes_vs_latest": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 146,
+      "edits_saved": 0
+    }
+  },
+  "page_ids_sha256": "b0af3a8d129aae8973160bdb17d868aad831c7769bca2b57d801c707f372d197",
+  "per_book": [
+    {
+      "book": "การตรวจชำระและร่าง ปกม ในกรุงสยาม - ยธ - ๒๔๗๒.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "จดหมายเหตุเก่า - ๒๔๗๐.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ตำรากาฬโรค - แมกฟาแลนด์ - ๒๔๕๓.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ตำหนักทองวัดไทร - ดำรง - ๒๕๐๒.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "นิทานไทย - ชัยศรี ศรีอมร - ๒๕๑๒.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ประกาศการเสด็จประพาสฯ ๒๔๐๒ - จอมเกล้าฯ - ๒๔๖๒.pdf",
+      "pages": 9,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ประวัติวัง - ดำรง - ๒๕๐๕.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรก ท้ายสระ - ๒๔๖๙.pdf",
+      "pages": 9,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรบ ใช้ ปพพ ๒๕๓๕.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ภาพล้อ - วชิราวุธ - มปป.pdf",
+      "pages": 2,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ลัทธิฯ (๐๘) - ๒๔๖๓.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "อธิบายสำเภาฯ - ดำรง - ๒๔๗๑.pdf",
+      "pages": 8,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "อังกฤษระหว่างสงคราม - ๒๔๘๓.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "อาญาหลวง ราษฎร์ - ๒๔๗๔.pdf",
+      "pages": 10,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "เชมสบรุก - ๒๔๕๓.pdf",
+      "pages": 9,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "เลือกตั้ง - กองการโฆษณา - ๒๔๗๖.pdf",
+      "pages": 9,
+      "delta_pp": 0.0
+    }
+  ],
+  "model_sha256": "2139017c3fb936d877c052018ef299a4c7719e2f83676d0f3f9a26d32917396e",
+  "counts": {
+    "quote_only": {
+      "digit": 2900,
+      "space": 10413,
+      "vowel": 34169,
+      "consonant": 69972,
+      "tone": 9468,
+      "other_letter": 577,
+      "other_thai_mark": 1477,
+      "symbol": 1260,
+      "lines": 5437,
+      "blocks": 732,
+      "pairs": 20,
+      "with_marker": 3,
+      "moved": 0,
+      "changed_pages": 0
+    },
+    "layout_quotes": {
+      "digit": 2900,
+      "space": 10413,
+      "vowel": 34169,
+      "consonant": 69972,
+      "tone": 9468,
+      "other_letter": 577,
+      "other_thai_mark": 1477,
+      "symbol": 1260,
+      "lines": 5437,
+      "blocks": 732,
+      "pairs": 20,
+      "with_marker": 3,
+      "moved": 0,
+      "changed_pages": 0
+    },
+    "quotes": {
+      "digit": 2787,
+      "space": 10325,
+      "vowel": 34169,
+      "consonant": 69972,
+      "tone": 9468,
+      "other_letter": 568,
+      "other_thai_mark": 1477,
+      "symbol": 1257,
+      "lines": 5437,
+      "blocks": 732,
+      "pairs": 20,
+      "with_marker": 3,
+      "moved": 0,
+      "changed_pages": 0
+    }
+  },
+  "moves": {
+    "quote_only": [],
+    "layout_quotes": [],
+    "quotes": []
+  },
+  "inherited_edits": {
+    "removed_boxes": 72,
+    "consonants": 6
+  },
+  "inherited_additions": [],
+  "inherited_small_moves": 0,
+  "candidates": [
+    {
+      "id": "ws3_56552",
+      "marker": 50,
+      "host": 51
+    },
+    {
+      "id": "ws3_50419",
+      "marker": 4,
+      "host": 2
+    },
+    {
+      "id": "ws3_69280",
+      "marker": 42,
+      "host": 43
+    },
+    {
+      "id": "ws3_69286",
+      "marker": 9,
+      "host": 13
+    },
+    {
+      "id": "ws3_62452",
+      "marker": 33,
+      "host": 30
+    },
+    {
+      "id": "ws3_62457",
+      "marker": 28,
+      "host": 29
+    }
+  ],
+  "pairs": [
+    {
+      "id": "ws3_50235",
+      "opening": [
+        417,
+        1534,
+        433,
+        1551
+      ],
+      "closing": [
+        650,
+        1535,
+        668,
+        1550
+      ],
+      "host": 23,
+      "marker": null
+    },
+    {
+      "id": "ws3_53702",
+      "opening": [
+        268,
+        839,
+        277,
+        846
+      ],
+      "closing": [
+        357,
+        839,
+        366,
+        846
+      ],
+      "host": 21,
+      "marker": null
+    },
+    {
+      "id": "ws3_53702",
+      "opening": [
+        269,
+        802,
+        277,
+        808
+      ],
+      "closing": [
+        367,
+        802,
+        375,
+        808
+      ],
+      "host": 20,
+      "marker": null
+    },
+    {
+      "id": "ws3_53702",
+      "opening": [
+        269,
+        613,
+        277,
+        620
+      ],
+      "closing": [
+        369,
+        614,
+        377,
+        620
+      ],
+      "host": 15,
+      "marker": null
+    },
+    {
+      "id": "ws3_53702",
+      "opening": [
+        269,
+        651,
+        277,
+        657
+      ],
+      "closing": [
+        371,
+        651,
+        378,
+        658
+      ],
+      "host": 16,
+      "marker": null
+    },
+    {
+      "id": "ws3_53702",
+      "opening": [
+        269,
+        764,
+        277,
+        771
+      ],
+      "closing": [
+        371,
+        764,
+        379,
+        771
+      ],
+      "host": 19,
+      "marker": null
+    },
+    {
+      "id": "ws3_53702",
+      "opening": [
+        268,
+        876,
+        277,
+        883
+      ],
+      "closing": [
+        373,
+        877,
+        381,
+        883
+      ],
+      "host": 22,
+      "marker": null
+    },
+    {
+      "id": "ws3_53702",
+      "opening": [
+        269,
+        688,
+        277,
+        695
+      ],
+      "closing": [
+        544,
+        690,
+        552,
+        696
+      ],
+      "host": 17,
+      "marker": null
+    },
+    {
+      "id": "ws3_53702",
+      "opening": [
+        601,
+        766,
+        610,
+        772
+      ],
+      "closing": [
+        703,
+        767,
+        712,
+        773
+      ],
+      "host": 19,
+      "marker": null
+    },
+    {
+      "id": "ws3_53702",
+      "opening": [
+        593,
+        841,
+        602,
+        847
+      ],
+      "closing": [
+        703,
+        841,
+        712,
+        847
+      ],
+      "host": 21,
+      "marker": null
+    },
+    {
+      "id": "ws3_53702",
+      "opening": [
+        613,
+        879,
+        622,
+        885
+      ],
+      "closing": [
+        726,
+        879,
+        735,
+        885
+      ],
+      "host": 22,
+      "marker": null
+    },
+    {
+      "id": "ws3_53721",
+      "opening": [
+        473,
+        1147,
+        482,
+        1153
+      ],
+      "closing": [
+        550,
+        1147,
+        558,
+        1153
+      ],
+      "host": 30,
+      "marker": null
+    },
+    {
+      "id": "ws3_50419",
+      "opening": [
+        329,
+        200,
+        348,
+        217
+      ],
+      "closing": [
+        585,
+        198,
+        603,
+        214
+      ],
+      "host": 2,
+      "marker": 4
+    },
+    {
+      "id": "ws3_56811",
+      "opening": [
+        242,
+        831,
+        261,
+        849
+      ],
+      "closing": [
+        435,
+        834,
+        450,
+        850
+      ],
+      "host": 27,
+      "marker": null
+    },
+    {
+      "id": "ws3_56811",
+      "opening": [
+        242,
+        1051,
+        261,
+        1068
+      ],
+      "closing": [
+        570,
+        1051,
+        588,
+        1066
+      ],
+      "host": 39,
+      "marker": null
+    },
+    {
+      "id": "ws3_56811",
+      "opening": [
+        241,
+        617,
+        260,
+        632
+      ],
+      "closing": [
+        590,
+        617,
+        609,
+        632
+      ],
+      "host": 13,
+      "marker": null
+    },
+    {
+      "id": "ws3_69274",
+      "opening": [
+        563,
+        1326,
+        584,
+        1339
+      ],
+      "closing": [
+        900,
+        1320,
+        922,
+        1336
+      ],
+      "host": 18,
+      "marker": null
+    },
+    {
+      "id": "ws3_69280",
+      "opening": [
+        805,
+        1420,
+        827,
+        1435
+      ],
+      "closing": [
+        1071,
+        1419,
+        1095,
+        1436
+      ],
+      "host": 43,
+      "marker": 42
+    },
+    {
+      "id": "ws3_69286",
+      "opening": [
+        600,
+        535,
+        622,
+        550
+      ],
+      "closing": [
+        1043,
+        524,
+        1066,
+        540
+      ],
+      "host": 13,
+      "marker": 9
+    },
+    {
+      "id": "ws3_69287",
+      "opening": [
+        392,
+        957,
+        413,
+        971
+      ],
+      "closing": [
+        734,
+        954,
+        756,
+        969
+      ],
+      "host": 14,
+      "marker": null
+    }
+  ],
+  "verified_original_pages": 146,
+  "verified_live_pages": 146,
+  "visual_audit": {
+    "total": 20,
+    "correct": 20,
+    "wrong": 0,
+    "uncertain": 0
+  },
+  "sample_audit": {
+    "total": 34,
+    "found": 14,
+    "misses": {
+      "missing_one": 11,
+      "missing_both": 4,
+      "host_or_pairing": 5
+    },
+    "pages": [
+      {
+        "id": "ws3_50460",
+        "total": 0,
+        "found": 0,
+        "extra": 0
+      },
+      {
+        "id": "ws3_53702",
+        "total": 17,
+        "found": 10,
+        "extra": 0
+      },
+      {
+        "id": "ws3_50235",
+        "total": 1,
+        "found": 1,
+        "extra": 0
+      },
+      {
+        "id": "ws3_42312",
+        "total": 0,
+        "found": 0,
+        "extra": 0
+      },
+      {
+        "id": "ws3_56811",
+        "total": 4,
+        "found": 3,
+        "extra": 0
+      },
+      {
+        "id": "ws3_49807",
+        "total": 0,
+        "found": 0,
+        "extra": 0
+      },
+      {
+        "id": "ws3_59402",
+        "total": 6,
+        "found": 0,
+        "extra": 0
+      },
+      {
+        "id": "ws3_54267",
+        "total": 4,
+        "found": 0,
+        "extra": 0
+      },
+      {
+        "id": "ws3_62453",
+        "total": 1,
+        "found": 0,
+        "extra": 0
+      },
+      {
+        "id": "ws3_69276",
+        "total": 1,
+        "found": 0,
+        "extra": 0
+      }
+    ]
+  },
+  "planned": 175,
+  "plan_sha256": "45a0e2c78ba64b12054274d478c6bd72d703591e5924d5e3c5832a86e8132cf1",
+  "fetched": 157,
+  "omitted": {
+    "overlapping_book": 10,
+    "single_page_book": 1
+  },
+  "code_sha256": "1506c17bc84434b5c867341684f98eb1a09a1076683489d9e0c0d53d2972e5bc"
+}

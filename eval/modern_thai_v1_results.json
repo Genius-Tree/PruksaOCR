@@ -1,0 +1,2977 @@
+{
+  "plan_sha256": "7866f0206311c916916e3a76d1cbc0f2a7c742750836777a007c0f4930ce6b0b",
+  "baseline_commit": "73c04dc88b04fa7f05c05b12d6d847b4f875aa13",
+  "reader_fingerprints": {
+    "baseline": "c719bd9a6e7f1cc91847d39bdc96ff6c8c3ed601a93ee158093030e5b2f10e33",
+    "latest": "4cd00c8384bcf9acdfd575ede40e342e0035a3cc1851b3771cd3a4037d10ddd1"
+  },
+  "options": {
+    "thai_context_names": true,
+    "thai_ornaments": true,
+    "thai_recovery": true,
+    "thai_reading_order": true,
+    "thai_line_segmentation": true,
+    "thai_small_boxes": true,
+    "thai_quote_order": true,
+    "thai_quote_adaptive": true
+  },
+  "verifier_sha256": "2139017c3fb936d877c052018ef299a4c7719e2f83676d0f3f9a26d32917396e",
+  "scorer_sha256": "0cc2776dc9cacd5046a4fab706cb5e7e1a02bf312335c749c391c5d031754cf2",
+  "screening": {
+    "prior_records": 3607,
+    "split_sizes": {
+      "train": 232,
+      "dev": 64
+    }
+  },
+  "overall": {
+    "pages": 100,
+    "inputs": 83,
+    "baseline": {
+      "accuracy_pct": 89.11298517768385,
+      "distance": 13330,
+      "reference_chars": 137382,
+      "micro_cer_pct": 9.702872283122971,
+      "nonspace_cer_pct": 9.062688758228903,
+      "exact_pages": 0,
+      "capped_pages": 0,
+      "reference_numbers": 3132,
+      "output_numbers": 3480,
+      "matched_numbers": 2954,
+      "ordered_numbers": 2853,
+      "digits": 9466,
+      "digit_distance": 1527,
+      "digit_cer_pct": 16.131417705472217,
+      "digit_pages": 100,
+      "exact_digit_pages": 18,
+      "same_digit_inventory_pages": 38,
+      "long_insert": 4234,
+      "long_delete": 1214,
+      "gaps": {
+        "spans": 34,
+        "windows": 798,
+        "in_output": 394,
+        "in_lines": 421
+      },
+      "classes": {
+        "insert": {
+          "count": 6369,
+          "share_pct": 47.7794448612153,
+          "loss_pp": 5.50359575906354
+        },
+        "delete": {
+          "count": 3458,
+          "share_pct": 25.941485371342836,
+          "loss_pp": 2.646695142190732
+        },
+        "order": {
+          "count": 1213,
+          "share_pct": 9.099774943735934,
+          "loss_pp": 1.0110238225970503
+        },
+        "consonant": {
+          "count": 867,
+          "share_pct": 6.504126031507877,
+          "loss_pp": 0.647191203355868
+        },
+        "vowel": {
+          "count": 335,
+          "share_pct": 2.5131282820705176,
+          "loss_pp": 0.25339566626339854
+        },
+        "tone": {
+          "count": 81,
+          "share_pct": 0.6076519129782446,
+          "loss_pp": 0.06728926510272903
+        },
+        "other_thai_mark": {
+          "count": 16,
+          "share_pct": 0.12003000750187547,
+          "loss_pp": 0.010366034753181843
+        },
+        "digit": {
+          "count": 333,
+          "share_pct": 2.4981245311327833,
+          "loss_pp": 0.26010364309527534
+        },
+        "space": {
+          "count": 75,
+          "share_pct": 0.5626406601650412,
+          "loss_pp": 0.06271730474575699
+        },
+        "other_letter": {
+          "count": 377,
+          "share_pct": 2.8282070517629405,
+          "loss_pp": 0.23859620012407137
+        },
+        "symbol": {
+          "count": 206,
+          "share_pct": 1.5453863465866466,
+          "loss_pp": 0.18604078102453742
+        }
+      },
+      "raw": {
+        "insert": {
+          "consonant": 1856,
+          "tone": 238,
+          "vowel": 890,
+          "digit": 1223,
+          "space": 870,
+          "symbol": 566,
+          "other_letter": 1034,
+          "other_thai_mark": 34
+        },
+        "delete": {
+          "digit": 514,
+          "consonant": 1062,
+          "vowel": 536,
+          "symbol": 368,
+          "tone": 215,
+          "space": 445,
+          "other_thai_mark": 45,
+          "other_letter": 615
+        },
+        "replace": {
+          "digit": 401,
+          "consonant": 1095,
+          "tone": 103,
+          "vowel": 441,
+          "space": 95,
+          "symbol": 225,
+          "other_letter": 439,
+          "other_thai_mark": 20
+        }
+      }
+    },
+    "latest": {
+      "accuracy_pct": 89.16751796451766,
+      "distance": 13264,
+      "reference_chars": 137382,
+      "micro_cer_pct": 9.654831055014485,
+      "nonspace_cer_pct": 9.011461208511419,
+      "exact_pages": 0,
+      "capped_pages": 0,
+      "reference_numbers": 3132,
+      "output_numbers": 3480,
+      "matched_numbers": 2954,
+      "ordered_numbers": 2854,
+      "digits": 9466,
+      "digit_distance": 1525,
+      "digit_cer_pct": 16.110289457004015,
+      "digit_pages": 100,
+      "exact_digit_pages": 18,
+      "same_digit_inventory_pages": 38,
+      "long_insert": 4234,
+      "long_delete": 1214,
+      "gaps": {
+        "spans": 34,
+        "windows": 798,
+        "in_output": 394,
+        "in_lines": 421
+      },
+      "classes": {
+        "insert": {
+          "count": 6344,
+          "share_pct": 47.82870928829916,
+          "loss_pp": 5.487621318168971
+        },
+        "delete": {
+          "count": 3433,
+          "share_pct": 25.88208685162847,
+          "loss_pp": 2.630720701296163
+        },
+        "order": {
+          "count": 1177,
+          "share_pct": 8.873642943305187,
+          "loss_pp": 0.975660364836736
+        },
+        "consonant": {
+          "count": 879,
+          "share_pct": 6.626960193003619,
+          "loss_pp": 0.6548589349852609
+        },
+        "vowel": {
+          "count": 341,
+          "share_pct": 2.5708685162846803,
+          "loss_pp": 0.257229532078095
+        },
+        "tone": {
+          "count": 83,
+          "share_pct": 0.6257539203860072,
+          "loss_pp": 0.06856722037429454
+        },
+        "other_thai_mark": {
+          "count": 16,
+          "share_pct": 0.12062726176115803,
+          "loss_pp": 0.010366034753181843
+        },
+        "digit": {
+          "count": 333,
+          "share_pct": 2.5105548854041015,
+          "loss_pp": 0.26010364309527534
+        },
+        "space": {
+          "count": 75,
+          "share_pct": 0.5654402895054282,
+          "loss_pp": 0.06271730474575699
+        },
+        "other_letter": {
+          "count": 377,
+          "share_pct": 2.842279855247286,
+          "loss_pp": 0.23859620012407137
+        },
+        "symbol": {
+          "count": 206,
+          "share_pct": 1.5530759951749096,
+          "loss_pp": 0.18604078102453742
+        }
+      },
+      "raw": {
+        "insert": {
+          "consonant": 1829,
+          "tone": 235,
+          "vowel": 880,
+          "digit": 1224,
+          "space": 871,
+          "symbol": 568,
+          "other_letter": 1034,
+          "other_thai_mark": 34
+        },
+        "delete": {
+          "digit": 512,
+          "consonant": 1041,
+          "vowel": 527,
+          "symbol": 368,
+          "tone": 211,
+          "space": 445,
+          "other_thai_mark": 45,
+          "other_letter": 615
+        },
+        "replace": {
+          "digit": 401,
+          "consonant": 1100,
+          "tone": 104,
+          "vowel": 441,
+          "space": 95,
+          "symbol": 225,
+          "other_letter": 439,
+          "other_thai_mark": 20
+        }
+      }
+    },
+    "delta_pp": 0.05453278683380347,
+    "ci95_pp": [
+      0.0,
+      0.13261296660117844
+    ],
+    "improved": 2,
+    "worse": 0,
+    "tied": 98,
+    "raw_changed": 2
+  },
+  "modern": {
+    "pages": 95,
+    "inputs": 79,
+    "baseline": {
+      "accuracy_pct": 88.95435361771683,
+      "distance": 12846,
+      "reference_chars": 131755,
+      "micro_cer_pct": 9.749914614246139,
+      "nonspace_cer_pct": 9.114799667710397,
+      "exact_pages": 0,
+      "capped_pages": 0,
+      "reference_numbers": 3055,
+      "output_numbers": 3389,
+      "matched_numbers": 2884,
+      "ordered_numbers": 2785,
+      "digits": 9346,
+      "digit_distance": 1498,
+      "digit_cer_pct": 16.028247378557673,
+      "digit_pages": 95,
+      "exact_digit_pages": 17,
+      "same_digit_inventory_pages": 37,
+      "long_insert": 4234,
+      "long_delete": 1214,
+      "gaps": {
+        "spans": 34,
+        "windows": 798,
+        "in_output": 394,
+        "in_lines": 421
+      },
+      "classes": {
+        "insert": {
+          "count": 6239,
+          "share_pct": 48.56764751673673,
+          "loss_pp": 5.68306361564646
+        },
+        "delete": {
+          "count": 3341,
+          "share_pct": 26.008095905340184,
+          "loss_pp": 2.6851783352034766
+        },
+        "order": {
+          "count": 1150,
+          "share_pct": 8.952203020395453,
+          "loss_pp": 1.0088504933374756
+        },
+        "consonant": {
+          "count": 763,
+          "share_pct": 5.939592090923244,
+          "loss_pp": 0.5923601949254323
+        },
+        "vowel": {
+          "count": 292,
+          "share_pct": 2.273081114743889,
+          "loss_pp": 0.23197780844876303
+        },
+        "tone": {
+          "count": 70,
+          "share_pct": 0.5449167055892885,
+          "loss_pp": 0.06094598555886515
+        },
+        "other_thai_mark": {
+          "count": 15,
+          "share_pct": 0.11676786548341897,
+          "loss_pp": 0.010239007491999045
+        },
+        "digit": {
+          "count": 327,
+          "share_pct": 2.5455394675385334,
+          "loss_pp": 0.2679506043198878
+        },
+        "space": {
+          "count": 75,
+          "share_pct": 0.5838393274170948,
+          "loss_pp": 0.0660182155218495
+        },
+        "other_letter": {
+          "count": 377,
+          "share_pct": 2.9347656858165965,
+          "loss_pp": 0.2511538948674436
+        },
+        "symbol": {
+          "count": 197,
+          "share_pct": 1.533551300015569,
+          "loss_pp": 0.18790822696151127
+        }
+      },
+      "raw": {
+        "insert": {
+          "consonant": 1788,
+          "tone": 224,
+          "vowel": 868,
+          "digit": 1205,
+          "space": 849,
+          "symbol": 559,
+          "other_letter": 1033,
+          "other_thai_mark": 26
+        },
+        "delete": {
+          "digit": 511,
+          "consonant": 1003,
+          "vowel": 502,
+          "symbol": 363,
+          "tone": 186,
+          "space": 431,
+          "other_thai_mark": 43,
+          "other_letter": 615
+        },
+        "replace": {
+          "digit": 395,
+          "consonant": 988,
+          "tone": 92,
+          "vowel": 396,
+          "space": 95,
+          "symbol": 216,
+          "other_letter": 439,
+          "other_thai_mark": 19
+        }
+      }
+    },
+    "latest": {
+      "accuracy_pct": 88.95435361771683,
+      "distance": 12846,
+      "reference_chars": 131755,
+      "micro_cer_pct": 9.749914614246139,
+      "nonspace_cer_pct": 9.114799667710397,
+      "exact_pages": 0,
+      "capped_pages": 0,
+      "reference_numbers": 3055,
+      "output_numbers": 3389,
+      "matched_numbers": 2884,
+      "ordered_numbers": 2785,
+      "digits": 9346,
+      "digit_distance": 1498,
+      "digit_cer_pct": 16.028247378557673,
+      "digit_pages": 95,
+      "exact_digit_pages": 17,
+      "same_digit_inventory_pages": 37,
+      "long_insert": 4234,
+      "long_delete": 1214,
+      "gaps": {
+        "spans": 34,
+        "windows": 798,
+        "in_output": 394,
+        "in_lines": 421
+      },
+      "classes": {
+        "insert": {
+          "count": 6239,
+          "share_pct": 48.56764751673673,
+          "loss_pp": 5.68306361564646
+        },
+        "delete": {
+          "count": 3341,
+          "share_pct": 26.008095905340184,
+          "loss_pp": 2.6851783352034766
+        },
+        "order": {
+          "count": 1150,
+          "share_pct": 8.952203020395453,
+          "loss_pp": 1.0088504933374756
+        },
+        "consonant": {
+          "count": 763,
+          "share_pct": 5.939592090923244,
+          "loss_pp": 0.5923601949254323
+        },
+        "vowel": {
+          "count": 292,
+          "share_pct": 2.273081114743889,
+          "loss_pp": 0.23197780844876303
+        },
+        "tone": {
+          "count": 70,
+          "share_pct": 0.5449167055892885,
+          "loss_pp": 0.06094598555886515
+        },
+        "other_thai_mark": {
+          "count": 15,
+          "share_pct": 0.11676786548341897,
+          "loss_pp": 0.010239007491999045
+        },
+        "digit": {
+          "count": 327,
+          "share_pct": 2.5455394675385334,
+          "loss_pp": 0.2679506043198878
+        },
+        "space": {
+          "count": 75,
+          "share_pct": 0.5838393274170948,
+          "loss_pp": 0.0660182155218495
+        },
+        "other_letter": {
+          "count": 377,
+          "share_pct": 2.9347656858165965,
+          "loss_pp": 0.2511538948674436
+        },
+        "symbol": {
+          "count": 197,
+          "share_pct": 1.533551300015569,
+          "loss_pp": 0.18790822696151127
+        }
+      },
+      "raw": {
+        "insert": {
+          "consonant": 1788,
+          "tone": 224,
+          "vowel": 868,
+          "digit": 1205,
+          "space": 849,
+          "symbol": 559,
+          "other_letter": 1033,
+          "other_thai_mark": 26
+        },
+        "delete": {
+          "digit": 511,
+          "consonant": 1003,
+          "vowel": 502,
+          "symbol": 363,
+          "tone": 186,
+          "space": 431,
+          "other_thai_mark": 43,
+          "other_letter": 615
+        },
+        "replace": {
+          "digit": 395,
+          "consonant": 988,
+          "tone": 92,
+          "vowel": 396,
+          "space": 95,
+          "symbol": 216,
+          "other_letter": 439,
+          "other_thai_mark": 19
+        }
+      }
+    },
+    "delta_pp": 0.0,
+    "ci95_pp": [
+      0.0,
+      0.0
+    ],
+    "improved": 0,
+    "worse": 0,
+    "tied": 95,
+    "raw_changed": 0
+  },
+  "groups": {
+    "government": {
+      "pages": 30,
+      "inputs": 14,
+      "baseline": {
+        "accuracy_pct": 95.43586049131368,
+        "distance": 1566,
+        "reference_chars": 46992,
+        "micro_cer_pct": 3.332482124616956,
+        "nonspace_cer_pct": 3.0490423430387357,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 478,
+        "output_numbers": 504,
+        "matched_numbers": 466,
+        "ordered_numbers": 449,
+        "digits": 1109,
+        "digit_distance": 140,
+        "digit_cer_pct": 12.623985572587918,
+        "digit_pages": 30,
+        "exact_digit_pages": 3,
+        "same_digit_inventory_pages": 15,
+        "long_insert": 548,
+        "long_delete": 63,
+        "gaps": {
+          "spans": 1,
+          "windows": 54,
+          "in_output": 54,
+          "in_lines": 54
+        },
+        "classes": {
+          "insert": {
+            "count": 886,
+            "share_pct": 56.57726692209451,
+            "loss_pp": 2.888123024395814
+          },
+          "delete": {
+            "count": 375,
+            "share_pct": 23.946360153256705,
+            "loss_pp": 1.0957209166136006
+          },
+          "order": {
+            "count": 0,
+            "share_pct": 0.0,
+            "loss_pp": 0.0
+          },
+          "consonant": {
+            "count": 154,
+            "share_pct": 9.83397190293742,
+            "loss_pp": 0.28982791912230094
+          },
+          "vowel": {
+            "count": 58,
+            "share_pct": 3.7037037037037037,
+            "loss_pp": 0.11440514864657755
+          },
+          "tone": {
+            "count": 12,
+            "share_pct": 0.7662835249042146,
+            "loss_pp": 0.022257134726956007
+          },
+          "other_thai_mark": {
+            "count": 0,
+            "share_pct": 0.0,
+            "loss_pp": 0
+          },
+          "digit": {
+            "count": 69,
+            "share_pct": 4.406130268199234,
+            "loss_pp": 0.11376236210372466
+          },
+          "space": {
+            "count": 3,
+            "share_pct": 0.19157088122605365,
+            "loss_pp": 0.006530698946265149
+          },
+          "other_letter": {
+            "count": 1,
+            "share_pct": 0.06385696040868455,
+            "loss_pp": 0.0029815146094215863
+          },
+          "symbol": {
+            "count": 8,
+            "share_pct": 0.5108556832694764,
+            "loss_pp": 0.030530789521667556
+          }
+        },
+        "raw": {
+          "insert": {
+            "consonant": 265,
+            "tone": 31,
+            "vowel": 133,
+            "digit": 136,
+            "space": 128,
+            "symbol": 48,
+            "other_letter": 145
+          },
+          "delete": {
+            "digit": 65,
+            "consonant": 177,
+            "vowel": 83,
+            "symbol": 16,
+            "tone": 15,
+            "space": 14,
+            "other_thai_mark": 5
+          },
+          "replace": {
+            "digit": 69,
+            "consonant": 154,
+            "tone": 12,
+            "vowel": 58,
+            "space": 3,
+            "symbol": 8,
+            "other_letter": 1
+          }
+        }
+      },
+      "latest": {
+        "accuracy_pct": 95.43586049131368,
+        "distance": 1566,
+        "reference_chars": 46992,
+        "micro_cer_pct": 3.332482124616956,
+        "nonspace_cer_pct": 3.0490423430387357,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 478,
+        "output_numbers": 504,
+        "matched_numbers": 466,
+        "ordered_numbers": 449,
+        "digits": 1109,
+        "digit_distance": 140,
+        "digit_cer_pct": 12.623985572587918,
+        "digit_pages": 30,
+        "exact_digit_pages": 3,
+        "same_digit_inventory_pages": 15,
+        "long_insert": 548,
+        "long_delete": 63,
+        "gaps": {
+          "spans": 1,
+          "windows": 54,
+          "in_output": 54,
+          "in_lines": 54
+        },
+        "classes": {
+          "insert": {
+            "count": 886,
+            "share_pct": 56.57726692209451,
+            "loss_pp": 2.888123024395814
+          },
+          "delete": {
+            "count": 375,
+            "share_pct": 23.946360153256705,
+            "loss_pp": 1.0957209166136006
+          },
+          "order": {
+            "count": 0,
+            "share_pct": 0.0,
+            "loss_pp": 0.0
+          },
+          "consonant": {
+            "count": 154,
+            "share_pct": 9.83397190293742,
+            "loss_pp": 0.28982791912230094
+          },
+          "vowel": {
+            "count": 58,
+            "share_pct": 3.7037037037037037,
+            "loss_pp": 0.11440514864657755
+          },
+          "tone": {
+            "count": 12,
+            "share_pct": 0.7662835249042146,
+            "loss_pp": 0.022257134726956007
+          },
+          "other_thai_mark": {
+            "count": 0,
+            "share_pct": 0.0,
+            "loss_pp": 0
+          },
+          "digit": {
+            "count": 69,
+            "share_pct": 4.406130268199234,
+            "loss_pp": 0.11376236210372466
+          },
+          "space": {
+            "count": 3,
+            "share_pct": 0.19157088122605365,
+            "loss_pp": 0.006530698946265149
+          },
+          "other_letter": {
+            "count": 1,
+            "share_pct": 0.06385696040868455,
+            "loss_pp": 0.0029815146094215863
+          },
+          "symbol": {
+            "count": 8,
+            "share_pct": 0.5108556832694764,
+            "loss_pp": 0.030530789521667556
+          }
+        },
+        "raw": {
+          "insert": {
+            "consonant": 265,
+            "tone": 31,
+            "vowel": 133,
+            "digit": 136,
+            "space": 128,
+            "symbol": 48,
+            "other_letter": 145
+          },
+          "delete": {
+            "digit": 65,
+            "consonant": 177,
+            "vowel": 83,
+            "symbol": 16,
+            "tone": 15,
+            "space": 14,
+            "other_thai_mark": 5
+          },
+          "replace": {
+            "digit": 69,
+            "consonant": 154,
+            "tone": 12,
+            "vowel": 58,
+            "space": 3,
+            "symbol": 8,
+            "other_letter": 1
+          }
+        }
+      },
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "improved": 0,
+      "worse": 0,
+      "tied": 30,
+      "raw_changed": 0
+    },
+    "business": {
+      "pages": 20,
+      "inputs": 20,
+      "baseline": {
+        "accuracy_pct": 78.59487856749055,
+        "distance": 5869,
+        "reference_chars": 29793,
+        "micro_cer_pct": 19.69925821501695,
+        "nonspace_cer_pct": 18.584199433098334,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 794,
+        "output_numbers": 1038,
+        "matched_numbers": 750,
+        "ordered_numbers": 718,
+        "digits": 2390,
+        "digit_distance": 836,
+        "digit_cer_pct": 34.97907949790795,
+        "digit_pages": 20,
+        "exact_digit_pages": 2,
+        "same_digit_inventory_pages": 5,
+        "long_insert": 2619,
+        "long_delete": 687,
+        "gaps": {
+          "spans": 17,
+          "windows": 458,
+          "in_output": 199,
+          "in_lines": 220
+        },
+        "classes": {
+          "insert": {
+            "count": 3265,
+            "share_pct": 55.63128301243823,
+            "loss_pp": 12.811853020529
+          },
+          "delete": {
+            "count": 1396,
+            "share_pct": 23.785994206849548,
+            "loss_pp": 4.01012148713169
+          },
+          "order": {
+            "count": 477,
+            "share_pct": 8.12744930993355,
+            "loss_pp": 2.3595075980613434
+          },
+          "consonant": {
+            "count": 193,
+            "share_pct": 3.2884648151303457,
+            "loss_pp": 0.5915512374099721
+          },
+          "vowel": {
+            "count": 79,
+            "share_pct": 1.3460555460896235,
+            "loss_pp": 0.2674487984575394
+          },
+          "tone": {
+            "count": 10,
+            "share_pct": 0.17038677798602828,
+            "loss_pp": 0.06171226690800646
+          },
+          "other_thai_mark": {
+            "count": 5,
+            "share_pct": 0.08519338899301414,
+            "loss_pp": 0.011162695152013147
+          },
+          "digit": {
+            "count": 107,
+            "share_pct": 1.8231385244505027,
+            "loss_pp": 0.3640437856779535
+          },
+          "space": {
+            "count": 24,
+            "share_pct": 0.4089282671664679,
+            "loss_pp": 0.09652984212265925
+          },
+          "other_letter": {
+            "count": 251,
+            "share_pct": 4.27670812744931,
+            "loss_pp": 0.5986292369813766
+          },
+          "symbol": {
+            "count": 62,
+            "share_pct": 1.0563980235133754,
+            "loss_pp": 0.2325614640779017
+          }
+        },
+        "raw": {
+          "insert": {
+            "consonant": 809,
+            "other_letter": 563,
+            "space": 490,
+            "digit": 724,
+            "symbol": 327,
+            "vowel": 403,
+            "tone": 92,
+            "other_thai_mark": 13
+          },
+          "delete": {
+            "space": 200,
+            "symbol": 133,
+            "consonant": 338,
+            "tone": 74,
+            "vowel": 172,
+            "other_thai_mark": 19,
+            "other_letter": 420,
+            "digit": 196
+          },
+          "replace": {
+            "consonant": 251,
+            "tone": 10,
+            "digit": 122,
+            "symbol": 70,
+            "space": 35,
+            "other_letter": 302,
+            "vowel": 99,
+            "other_thai_mark": 7
+          }
+        }
+      },
+      "latest": {
+        "accuracy_pct": 78.59487856749055,
+        "distance": 5869,
+        "reference_chars": 29793,
+        "micro_cer_pct": 19.69925821501695,
+        "nonspace_cer_pct": 18.584199433098334,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 794,
+        "output_numbers": 1038,
+        "matched_numbers": 750,
+        "ordered_numbers": 718,
+        "digits": 2390,
+        "digit_distance": 836,
+        "digit_cer_pct": 34.97907949790795,
+        "digit_pages": 20,
+        "exact_digit_pages": 2,
+        "same_digit_inventory_pages": 5,
+        "long_insert": 2619,
+        "long_delete": 687,
+        "gaps": {
+          "spans": 17,
+          "windows": 458,
+          "in_output": 199,
+          "in_lines": 220
+        },
+        "classes": {
+          "insert": {
+            "count": 3265,
+            "share_pct": 55.63128301243823,
+            "loss_pp": 12.811853020529
+          },
+          "delete": {
+            "count": 1396,
+            "share_pct": 23.785994206849548,
+            "loss_pp": 4.01012148713169
+          },
+          "order": {
+            "count": 477,
+            "share_pct": 8.12744930993355,
+            "loss_pp": 2.3595075980613434
+          },
+          "consonant": {
+            "count": 193,
+            "share_pct": 3.2884648151303457,
+            "loss_pp": 0.5915512374099721
+          },
+          "vowel": {
+            "count": 79,
+            "share_pct": 1.3460555460896235,
+            "loss_pp": 0.2674487984575394
+          },
+          "tone": {
+            "count": 10,
+            "share_pct": 0.17038677798602828,
+            "loss_pp": 0.06171226690800646
+          },
+          "other_thai_mark": {
+            "count": 5,
+            "share_pct": 0.08519338899301414,
+            "loss_pp": 0.011162695152013147
+          },
+          "digit": {
+            "count": 107,
+            "share_pct": 1.8231385244505027,
+            "loss_pp": 0.3640437856779535
+          },
+          "space": {
+            "count": 24,
+            "share_pct": 0.4089282671664679,
+            "loss_pp": 0.09652984212265925
+          },
+          "other_letter": {
+            "count": 251,
+            "share_pct": 4.27670812744931,
+            "loss_pp": 0.5986292369813766
+          },
+          "symbol": {
+            "count": 62,
+            "share_pct": 1.0563980235133754,
+            "loss_pp": 0.2325614640779017
+          }
+        },
+        "raw": {
+          "insert": {
+            "consonant": 809,
+            "other_letter": 563,
+            "space": 490,
+            "digit": 724,
+            "symbol": 327,
+            "vowel": 403,
+            "tone": 92,
+            "other_thai_mark": 13
+          },
+          "delete": {
+            "space": 200,
+            "symbol": 133,
+            "consonant": 338,
+            "tone": 74,
+            "vowel": 172,
+            "other_thai_mark": 19,
+            "other_letter": 420,
+            "digit": 196
+          },
+          "replace": {
+            "consonant": 251,
+            "tone": 10,
+            "digit": 122,
+            "symbol": 70,
+            "space": 35,
+            "other_letter": 302,
+            "vowel": 99,
+            "other_thai_mark": 7
+          }
+        }
+      },
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "improved": 0,
+      "worse": 0,
+      "tied": 20,
+      "raw_changed": 0
+    },
+    "forms_tables": {
+      "pages": 20,
+      "inputs": 20,
+      "baseline": {
+        "accuracy_pct": 90.73178544643915,
+        "distance": 2319,
+        "reference_chars": 28146,
+        "micro_cer_pct": 8.23918141121296,
+        "nonspace_cer_pct": 8.177178549664838,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 1057,
+        "output_numbers": 1111,
+        "matched_numbers": 996,
+        "ordered_numbers": 986,
+        "digits": 3326,
+        "digit_distance": 183,
+        "digit_cer_pct": 5.50210463018641,
+        "digit_pages": 20,
+        "exact_digit_pages": 6,
+        "same_digit_inventory_pages": 8,
+        "long_insert": 689,
+        "long_delete": 121,
+        "gaps": {
+          "spans": 4,
+          "windows": 80,
+          "in_output": 54,
+          "in_lines": 63
+        },
+        "classes": {
+          "insert": {
+            "count": 1151,
+            "share_pct": 49.63346269943941,
+            "loss_pp": 5.4143053749796
+          },
+          "delete": {
+            "count": 483,
+            "share_pct": 20.827943078913325,
+            "loss_pp": 1.6629338407228653
+          },
+          "order": {
+            "count": 154,
+            "share_pct": 6.640793445450625,
+            "loss_pp": 0.3825310134859564
+          },
+          "consonant": {
+            "count": 229,
+            "share_pct": 9.8749460974558,
+            "loss_pp": 0.7252520644595489
+          },
+          "vowel": {
+            "count": 87,
+            "share_pct": 3.7516170763260024,
+            "loss_pp": 0.26443321481107535
+          },
+          "tone": {
+            "count": 29,
+            "share_pct": 1.2505390254420008,
+            "loss_pp": 0.08931507901217745
+          },
+          "other_thai_mark": {
+            "count": 7,
+            "share_pct": 0.30185424752048295,
+            "loss_pp": 0.023800894325554264
+          },
+          "digit": {
+            "count": 59,
+            "share_pct": 2.5442000862440706,
+            "loss_pp": 0.2131185962608826
+          },
+          "space": {
+            "count": 20,
+            "share_pct": 0.8624407072013799,
+            "loss_pp": 0.07758863941174138
+          },
+          "other_letter": {
+            "count": 26,
+            "share_pct": 1.1211729193617939,
+            "loss_pp": 0.10887146984011273
+          },
+          "symbol": {
+            "count": 74,
+            "share_pct": 3.1910306166451057,
+            "loss_pp": 0.30606436625133415
+          }
+        },
+        "raw": {
+          "insert": {
+            "vowel": 209,
+            "consonant": 475,
+            "symbol": 61,
+            "digit": 112,
+            "space": 96,
+            "tone": 67,
+            "other_thai_mark": 8,
+            "other_letter": 142
+          },
+          "delete": {
+            "vowel": 91,
+            "consonant": 187,
+            "symbol": 90,
+            "tone": 31,
+            "other_letter": 39,
+            "space": 42,
+            "digit": 18,
+            "other_thai_mark": 4
+          },
+          "replace": {
+            "consonant": 305,
+            "digit": 62,
+            "other_letter": 26,
+            "vowel": 116,
+            "symbol": 74,
+            "tone": 36,
+            "other_thai_mark": 7,
+            "space": 21
+          }
+        }
+      },
+      "latest": {
+        "accuracy_pct": 90.73178544643915,
+        "distance": 2319,
+        "reference_chars": 28146,
+        "micro_cer_pct": 8.23918141121296,
+        "nonspace_cer_pct": 8.177178549664838,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 1057,
+        "output_numbers": 1111,
+        "matched_numbers": 996,
+        "ordered_numbers": 986,
+        "digits": 3326,
+        "digit_distance": 183,
+        "digit_cer_pct": 5.50210463018641,
+        "digit_pages": 20,
+        "exact_digit_pages": 6,
+        "same_digit_inventory_pages": 8,
+        "long_insert": 689,
+        "long_delete": 121,
+        "gaps": {
+          "spans": 4,
+          "windows": 80,
+          "in_output": 54,
+          "in_lines": 63
+        },
+        "classes": {
+          "insert": {
+            "count": 1151,
+            "share_pct": 49.63346269943941,
+            "loss_pp": 5.4143053749796
+          },
+          "delete": {
+            "count": 483,
+            "share_pct": 20.827943078913325,
+            "loss_pp": 1.6629338407228653
+          },
+          "order": {
+            "count": 154,
+            "share_pct": 6.640793445450625,
+            "loss_pp": 0.3825310134859564
+          },
+          "consonant": {
+            "count": 229,
+            "share_pct": 9.8749460974558,
+            "loss_pp": 0.7252520644595489
+          },
+          "vowel": {
+            "count": 87,
+            "share_pct": 3.7516170763260024,
+            "loss_pp": 0.26443321481107535
+          },
+          "tone": {
+            "count": 29,
+            "share_pct": 1.2505390254420008,
+            "loss_pp": 0.08931507901217745
+          },
+          "other_thai_mark": {
+            "count": 7,
+            "share_pct": 0.30185424752048295,
+            "loss_pp": 0.023800894325554264
+          },
+          "digit": {
+            "count": 59,
+            "share_pct": 2.5442000862440706,
+            "loss_pp": 0.2131185962608826
+          },
+          "space": {
+            "count": 20,
+            "share_pct": 0.8624407072013799,
+            "loss_pp": 0.07758863941174138
+          },
+          "other_letter": {
+            "count": 26,
+            "share_pct": 1.1211729193617939,
+            "loss_pp": 0.10887146984011273
+          },
+          "symbol": {
+            "count": 74,
+            "share_pct": 3.1910306166451057,
+            "loss_pp": 0.30606436625133415
+          }
+        },
+        "raw": {
+          "insert": {
+            "vowel": 209,
+            "consonant": 475,
+            "symbol": 61,
+            "digit": 112,
+            "space": 96,
+            "tone": 67,
+            "other_thai_mark": 8,
+            "other_letter": 142
+          },
+          "delete": {
+            "vowel": 91,
+            "consonant": 187,
+            "symbol": 90,
+            "tone": 31,
+            "other_letter": 39,
+            "space": 42,
+            "digit": 18,
+            "other_thai_mark": 4
+          },
+          "replace": {
+            "consonant": 305,
+            "digit": 62,
+            "other_letter": 26,
+            "vowel": 116,
+            "symbol": 74,
+            "tone": 36,
+            "other_thai_mark": 7,
+            "space": 21
+          }
+        }
+      },
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "improved": 0,
+      "worse": 0,
+      "tied": 20,
+      "raw_changed": 0
+    },
+    "receipts": {
+      "pages": 15,
+      "inputs": 15,
+      "baseline": {
+        "accuracy_pct": 84.76235752333479,
+        "distance": 1991,
+        "reference_chars": 11708,
+        "micro_cer_pct": 17.00546634779638,
+        "nonspace_cer_pct": 16.671370778060023,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 491,
+        "output_numbers": 494,
+        "matched_numbers": 446,
+        "ordered_numbers": 415,
+        "digits": 1812,
+        "digit_distance": 257,
+        "digit_cer_pct": 14.183222958057396,
+        "digit_pages": 15,
+        "exact_digit_pages": 3,
+        "same_digit_inventory_pages": 5,
+        "long_insert": 182,
+        "long_delete": 222,
+        "gaps": {
+          "spans": 7,
+          "windows": 143,
+          "in_output": 68,
+          "in_lines": 65
+        },
+        "classes": {
+          "insert": {
+            "count": 541,
+            "share_pct": 27.17227523857358,
+            "loss_pp": 4.095186668405938
+          },
+          "delete": {
+            "count": 744,
+            "share_pct": 37.36815670517328,
+            "loss_pp": 5.793129943130008
+          },
+          "order": {
+            "count": 264,
+            "share_pct": 13.259668508287293,
+            "loss_pp": 1.9254188368780634
+          },
+          "consonant": {
+            "count": 149,
+            "share_pct": 7.4836765444500255,
+            "loss_pp": 1.2023632793418795
+          },
+          "vowel": {
+            "count": 58,
+            "share_pct": 2.9131089904570566,
+            "loss_pp": 0.48884952987638675
+          },
+          "tone": {
+            "count": 14,
+            "share_pct": 0.7031642390758412,
+            "loss_pp": 0.11083657875410444
+          },
+          "other_thai_mark": {
+            "count": 1,
+            "share_pct": 0.050226017076845805,
+            "loss_pp": 0.005050505050505051
+          },
+          "digit": {
+            "count": 74,
+            "share_pct": 3.7167252636865897,
+            "loss_pp": 0.5701773789434899
+          },
+          "space": {
+            "count": 22,
+            "share_pct": 1.1049723756906078,
+            "loss_pp": 0.13611861948117315
+          },
+          "other_letter": {
+            "count": 82,
+            "share_pct": 4.118533400301356,
+            "loss_pp": 0.5710635923044141
+          },
+          "symbol": {
+            "count": 42,
+            "share_pct": 2.109492717227524,
+            "loss_pp": 0.33944754449925507
+          }
+        },
+        "raw": {
+          "insert": {
+            "digit": 166,
+            "space": 70,
+            "consonant": 126,
+            "vowel": 67,
+            "other_letter": 60,
+            "symbol": 63,
+            "tone": 20,
+            "other_thai_mark": 3
+          },
+          "delete": {
+            "space": 110,
+            "digit": 169,
+            "other_thai_mark": 9,
+            "consonant": 194,
+            "vowel": 103,
+            "tone": 43,
+            "symbol": 77,
+            "other_letter": 73
+          },
+          "replace": {
+            "other_letter": 93,
+            "symbol": 51,
+            "consonant": 214,
+            "vowel": 94,
+            "digit": 127,
+            "tone": 26,
+            "space": 31,
+            "other_thai_mark": 2
+          }
+        }
+      },
+      "latest": {
+        "accuracy_pct": 84.76235752333479,
+        "distance": 1991,
+        "reference_chars": 11708,
+        "micro_cer_pct": 17.00546634779638,
+        "nonspace_cer_pct": 16.671370778060023,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 491,
+        "output_numbers": 494,
+        "matched_numbers": 446,
+        "ordered_numbers": 415,
+        "digits": 1812,
+        "digit_distance": 257,
+        "digit_cer_pct": 14.183222958057396,
+        "digit_pages": 15,
+        "exact_digit_pages": 3,
+        "same_digit_inventory_pages": 5,
+        "long_insert": 182,
+        "long_delete": 222,
+        "gaps": {
+          "spans": 7,
+          "windows": 143,
+          "in_output": 68,
+          "in_lines": 65
+        },
+        "classes": {
+          "insert": {
+            "count": 541,
+            "share_pct": 27.17227523857358,
+            "loss_pp": 4.095186668405938
+          },
+          "delete": {
+            "count": 744,
+            "share_pct": 37.36815670517328,
+            "loss_pp": 5.793129943130008
+          },
+          "order": {
+            "count": 264,
+            "share_pct": 13.259668508287293,
+            "loss_pp": 1.9254188368780634
+          },
+          "consonant": {
+            "count": 149,
+            "share_pct": 7.4836765444500255,
+            "loss_pp": 1.2023632793418795
+          },
+          "vowel": {
+            "count": 58,
+            "share_pct": 2.9131089904570566,
+            "loss_pp": 0.48884952987638675
+          },
+          "tone": {
+            "count": 14,
+            "share_pct": 0.7031642390758412,
+            "loss_pp": 0.11083657875410444
+          },
+          "other_thai_mark": {
+            "count": 1,
+            "share_pct": 0.050226017076845805,
+            "loss_pp": 0.005050505050505051
+          },
+          "digit": {
+            "count": 74,
+            "share_pct": 3.7167252636865897,
+            "loss_pp": 0.5701773789434899
+          },
+          "space": {
+            "count": 22,
+            "share_pct": 1.1049723756906078,
+            "loss_pp": 0.13611861948117315
+          },
+          "other_letter": {
+            "count": 82,
+            "share_pct": 4.118533400301356,
+            "loss_pp": 0.5710635923044141
+          },
+          "symbol": {
+            "count": 42,
+            "share_pct": 2.109492717227524,
+            "loss_pp": 0.33944754449925507
+          }
+        },
+        "raw": {
+          "insert": {
+            "digit": 166,
+            "space": 70,
+            "consonant": 126,
+            "vowel": 67,
+            "other_letter": 60,
+            "symbol": 63,
+            "tone": 20,
+            "other_thai_mark": 3
+          },
+          "delete": {
+            "space": 110,
+            "digit": 169,
+            "other_thai_mark": 9,
+            "consonant": 194,
+            "vowel": 103,
+            "tone": 43,
+            "symbol": 77,
+            "other_letter": 73
+          },
+          "replace": {
+            "other_letter": 93,
+            "symbol": 51,
+            "consonant": 214,
+            "vowel": 94,
+            "digit": 127,
+            "tone": 26,
+            "space": 31,
+            "other_thai_mark": 2
+          }
+        }
+      },
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "improved": 0,
+      "worse": 0,
+      "tied": 15,
+      "raw_changed": 0
+    },
+    "photos": {
+      "pages": 10,
+      "inputs": 10,
+      "baseline": {
+        "accuracy_pct": 92.96191358150736,
+        "distance": 1101,
+        "reference_chars": 15116,
+        "micro_cer_pct": 7.2836729293463875,
+        "nonspace_cer_pct": 6.738411760568334,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 235,
+        "output_numbers": 242,
+        "matched_numbers": 226,
+        "ordered_numbers": 217,
+        "digits": 709,
+        "digit_distance": 82,
+        "digit_cer_pct": 11.56558533145275,
+        "digit_pages": 10,
+        "exact_digit_pages": 3,
+        "same_digit_inventory_pages": 4,
+        "long_insert": 196,
+        "long_delete": 121,
+        "gaps": {
+          "spans": 5,
+          "windows": 63,
+          "in_output": 19,
+          "in_lines": 19
+        },
+        "classes": {
+          "insert": {
+            "count": 396,
+            "share_pct": 35.967302452316076,
+            "loss_pp": 2.7296384818278208
+          },
+          "delete": {
+            "count": 343,
+            "share_pct": 31.15349682107175,
+            "loss_pp": 2.186225864188099
+          },
+          "order": {
+            "count": 255,
+            "share_pct": 23.160762942779293,
+            "loss_pp": 1.2118742082943217
+          },
+          "consonant": {
+            "count": 38,
+            "share_pct": 3.4514078110808355,
+            "loss_pp": 0.3207865716728464
+          },
+          "vowel": {
+            "count": 10,
+            "share_pct": 0.9082652134423251,
+            "loss_pp": 0.06353541297170703
+          },
+          "tone": {
+            "count": 5,
+            "share_pct": 0.45413260672116257,
+            "loss_pp": 0.04390589865682646
+          },
+          "other_thai_mark": {
+            "count": 2,
+            "share_pct": 0.18165304268846502,
+            "loss_pp": 0.019767634643098546
+          },
+          "digit": {
+            "count": 18,
+            "share_pct": 1.6348773841961852,
+            "loss_pp": 0.19465282243485288
+          },
+          "space": {
+            "count": 6,
+            "share_pct": 0.5449591280653951,
+            "loss_pp": 0.055166058328213655
+          },
+          "other_letter": {
+            "count": 17,
+            "share_pct": 1.5440508628519527,
+            "loss_pp": 0.10542065531284917
+          },
+          "symbol": {
+            "count": 11,
+            "share_pct": 0.9990917347865577,
+            "loss_pp": 0.10711281016199985
+          }
+        },
+        "raw": {
+          "insert": {
+            "vowel": 56,
+            "consonant": 113,
+            "tone": 14,
+            "space": 65,
+            "digit": 67,
+            "symbol": 60,
+            "other_letter": 123,
+            "other_thai_mark": 2
+          },
+          "delete": {
+            "consonant": 107,
+            "digit": 63,
+            "vowel": 53,
+            "other_thai_mark": 6,
+            "other_letter": 83,
+            "symbol": 47,
+            "space": 65,
+            "tone": 23
+          },
+          "replace": {
+            "consonant": 64,
+            "vowel": 29,
+            "other_thai_mark": 3,
+            "space": 5,
+            "symbol": 13,
+            "other_letter": 17,
+            "tone": 8,
+            "digit": 15
+          }
+        }
+      },
+      "latest": {
+        "accuracy_pct": 92.96191358150736,
+        "distance": 1101,
+        "reference_chars": 15116,
+        "micro_cer_pct": 7.2836729293463875,
+        "nonspace_cer_pct": 6.738411760568334,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 235,
+        "output_numbers": 242,
+        "matched_numbers": 226,
+        "ordered_numbers": 217,
+        "digits": 709,
+        "digit_distance": 82,
+        "digit_cer_pct": 11.56558533145275,
+        "digit_pages": 10,
+        "exact_digit_pages": 3,
+        "same_digit_inventory_pages": 4,
+        "long_insert": 196,
+        "long_delete": 121,
+        "gaps": {
+          "spans": 5,
+          "windows": 63,
+          "in_output": 19,
+          "in_lines": 19
+        },
+        "classes": {
+          "insert": {
+            "count": 396,
+            "share_pct": 35.967302452316076,
+            "loss_pp": 2.7296384818278208
+          },
+          "delete": {
+            "count": 343,
+            "share_pct": 31.15349682107175,
+            "loss_pp": 2.186225864188099
+          },
+          "order": {
+            "count": 255,
+            "share_pct": 23.160762942779293,
+            "loss_pp": 1.2118742082943217
+          },
+          "consonant": {
+            "count": 38,
+            "share_pct": 3.4514078110808355,
+            "loss_pp": 0.3207865716728464
+          },
+          "vowel": {
+            "count": 10,
+            "share_pct": 0.9082652134423251,
+            "loss_pp": 0.06353541297170703
+          },
+          "tone": {
+            "count": 5,
+            "share_pct": 0.45413260672116257,
+            "loss_pp": 0.04390589865682646
+          },
+          "other_thai_mark": {
+            "count": 2,
+            "share_pct": 0.18165304268846502,
+            "loss_pp": 0.019767634643098546
+          },
+          "digit": {
+            "count": 18,
+            "share_pct": 1.6348773841961852,
+            "loss_pp": 0.19465282243485288
+          },
+          "space": {
+            "count": 6,
+            "share_pct": 0.5449591280653951,
+            "loss_pp": 0.055166058328213655
+          },
+          "other_letter": {
+            "count": 17,
+            "share_pct": 1.5440508628519527,
+            "loss_pp": 0.10542065531284917
+          },
+          "symbol": {
+            "count": 11,
+            "share_pct": 0.9990917347865577,
+            "loss_pp": 0.10711281016199985
+          }
+        },
+        "raw": {
+          "insert": {
+            "vowel": 56,
+            "consonant": 113,
+            "tone": 14,
+            "space": 65,
+            "digit": 67,
+            "symbol": 60,
+            "other_letter": 123,
+            "other_thai_mark": 2
+          },
+          "delete": {
+            "consonant": 107,
+            "digit": 63,
+            "vowel": 53,
+            "other_thai_mark": 6,
+            "other_letter": 83,
+            "symbol": 47,
+            "space": 65,
+            "tone": 23
+          },
+          "replace": {
+            "consonant": 64,
+            "vowel": 29,
+            "other_thai_mark": 3,
+            "space": 5,
+            "symbol": 13,
+            "other_letter": 17,
+            "tone": 8,
+            "digit": 15
+          }
+        }
+      },
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "improved": 0,
+      "worse": 0,
+      "tied": 10,
+      "raw_changed": 0
+    },
+    "old_books": {
+      "pages": 5,
+      "inputs": 4,
+      "baseline": {
+        "accuracy_pct": 92.12698481705726,
+        "distance": 484,
+        "reference_chars": 5627,
+        "micro_cer_pct": 8.601386173804869,
+        "nonspace_cer_pct": 7.8970877255672685,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 77,
+        "output_numbers": 91,
+        "matched_numbers": 70,
+        "ordered_numbers": 68,
+        "digits": 120,
+        "digit_distance": 29,
+        "digit_cer_pct": 24.166666666666668,
+        "digit_pages": 5,
+        "exact_digit_pages": 1,
+        "same_digit_inventory_pages": 1,
+        "long_insert": 0,
+        "long_delete": 0,
+        "gaps": {
+          "spans": 0,
+          "windows": 0,
+          "in_output": 0,
+          "in_lines": 0
+        },
+        "classes": {
+          "insert": {
+            "count": 130,
+            "share_pct": 26.859504132231404,
+            "loss_pp": 2.093706483988102
+          },
+          "delete": {
+            "count": 117,
+            "share_pct": 24.173553719008265,
+            "loss_pp": 1.9155144749485793
+          },
+          "order": {
+            "count": 63,
+            "share_pct": 13.016528925619834,
+            "loss_pp": 1.0523170785289706
+          },
+          "consonant": {
+            "count": 104,
+            "share_pct": 21.487603305785125,
+            "loss_pp": 1.6889803635341383
+          },
+          "vowel": {
+            "count": 43,
+            "share_pct": 8.884297520661157,
+            "loss_pp": 0.6603349647414719
+          },
+          "tone": {
+            "count": 11,
+            "share_pct": 2.272727272727273,
+            "loss_pp": 0.18781157643614255
+          },
+          "other_thai_mark": {
+            "count": 1,
+            "share_pct": 0.2066115702479339,
+            "loss_pp": 0.012779552715654952
+          },
+          "digit": {
+            "count": 6,
+            "share_pct": 1.2396694214876034,
+            "loss_pp": 0.11101137982763923
+          },
+          "space": {
+            "count": 0,
+            "share_pct": 0.0,
+            "loss_pp": 0
+          },
+          "other_letter": {
+            "count": 0,
+            "share_pct": 0.0,
+            "loss_pp": 0
+          },
+          "symbol": {
+            "count": 9,
+            "share_pct": 1.859504132231405,
+            "loss_pp": 0.15055930822203475
+          }
+        },
+        "raw": {
+          "insert": {
+            "digit": 18,
+            "tone": 14,
+            "space": 21,
+            "symbol": 7,
+            "consonant": 68,
+            "vowel": 22,
+            "other_thai_mark": 8,
+            "other_letter": 1
+          },
+          "delete": {
+            "digit": 3,
+            "tone": 29,
+            "consonant": 59,
+            "vowel": 34,
+            "other_thai_mark": 2,
+            "symbol": 5,
+            "space": 14
+          },
+          "replace": {
+            "consonant": 107,
+            "vowel": 45,
+            "tone": 11,
+            "other_thai_mark": 1,
+            "symbol": 9,
+            "digit": 6
+          }
+        }
+      },
+      "latest": {
+        "accuracy_pct": 93.2176405537332,
+        "distance": 418,
+        "reference_chars": 5627,
+        "micro_cer_pct": 7.428469877376933,
+        "nonspace_cer_pct": 6.700017866714311,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 77,
+        "output_numbers": 91,
+        "matched_numbers": 70,
+        "ordered_numbers": 69,
+        "digits": 120,
+        "digit_distance": 27,
+        "digit_cer_pct": 22.5,
+        "digit_pages": 5,
+        "exact_digit_pages": 1,
+        "same_digit_inventory_pages": 1,
+        "long_insert": 0,
+        "long_delete": 0,
+        "gaps": {
+          "spans": 0,
+          "windows": 0,
+          "in_output": 0,
+          "in_lines": 0
+        },
+        "classes": {
+          "insert": {
+            "count": 105,
+            "share_pct": 25.119617224880383,
+            "loss_pp": 1.7742176660967286
+          },
+          "delete": {
+            "count": 92,
+            "share_pct": 22.00956937799043,
+            "loss_pp": 1.5960256570572051
+          },
+          "order": {
+            "count": 27,
+            "share_pct": 6.45933014354067,
+            "loss_pp": 0.3450479233226837
+          },
+          "consonant": {
+            "count": 116,
+            "share_pct": 27.751196172248804,
+            "loss_pp": 1.8423349961219975
+          },
+          "vowel": {
+            "count": 49,
+            "share_pct": 11.722488038277511,
+            "loss_pp": 0.7370122810354016
+          },
+          "tone": {
+            "count": 13,
+            "share_pct": 3.110047846889952,
+            "loss_pp": 0.21337068186745245
+          },
+          "other_thai_mark": {
+            "count": 1,
+            "share_pct": 0.23923444976076555,
+            "loss_pp": 0.012779552715654952
+          },
+          "digit": {
+            "count": 6,
+            "share_pct": 1.4354066985645932,
+            "loss_pp": 0.11101137982763923
+          },
+          "space": {
+            "count": 0,
+            "share_pct": 0.0,
+            "loss_pp": 0
+          },
+          "other_letter": {
+            "count": 0,
+            "share_pct": 0.0,
+            "loss_pp": 0
+          },
+          "symbol": {
+            "count": 9,
+            "share_pct": 2.15311004784689,
+            "loss_pp": 0.15055930822203475
+          }
+        },
+        "raw": {
+          "insert": {
+            "digit": 19,
+            "tone": 11,
+            "space": 22,
+            "symbol": 9,
+            "consonant": 41,
+            "vowel": 12,
+            "other_thai_mark": 8,
+            "other_letter": 1
+          },
+          "delete": {
+            "digit": 1,
+            "tone": 25,
+            "consonant": 38,
+            "vowel": 25,
+            "other_thai_mark": 2,
+            "symbol": 5,
+            "space": 14
+          },
+          "replace": {
+            "consonant": 112,
+            "vowel": 45,
+            "tone": 12,
+            "other_thai_mark": 1,
+            "symbol": 9,
+            "digit": 6
+          }
+        }
+      },
+      "delta_pp": 1.0906557366759415,
+      "ci95_pp": [
+        0.0,
+        2.6522593320235686
+      ],
+      "improved": 2,
+      "worse": 0,
+      "tied": 3,
+      "raw_changed": 2
+    }
+  },
+  "diagnostics": {
+    "reference_figure_False": {
+      "pages": 33,
+      "inputs": 33,
+      "baseline": {
+        "accuracy_pct": 92.00688047735504,
+        "distance": 2636,
+        "reference_chars": 37415,
+        "micro_cer_pct": 7.045302686088467,
+        "nonspace_cer_pct": 6.80195739781232,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 1411,
+        "output_numbers": 1430,
+        "matched_numbers": 1317,
+        "ordered_numbers": 1280,
+        "digits": 4738,
+        "digit_distance": 317,
+        "digit_cer_pct": 6.6905867454622205,
+        "digit_pages": 33,
+        "exact_digit_pages": 10,
+        "same_digit_inventory_pages": 14,
+        "long_insert": 207,
+        "long_delete": 221,
+        "gaps": {
+          "spans": 7,
+          "windows": 144,
+          "in_output": 61,
+          "in_lines": 70
+        },
+        "classes": {
+          "insert": {
+            "count": 616,
+            "share_pct": 23.368740515933233,
+            "loss_pp": 1.8667578642538427
+          },
+          "delete": {
+            "count": 992,
+            "share_pct": 37.63277693474962,
+            "loss_pp": 3.0983622226678613
+          },
+          "order": {
+            "count": 259,
+            "share_pct": 9.825493171471928,
+            "loss_pp": 0.8037947660757143
+          },
+          "consonant": {
+            "count": 293,
+            "share_pct": 11.115326251896814,
+            "loss_pp": 0.8226929376640534
+          },
+          "vowel": {
+            "count": 109,
+            "share_pct": 4.1350531107738995,
+            "loss_pp": 0.31810986066938984
+          },
+          "tone": {
+            "count": 31,
+            "share_pct": 1.1760242792109257,
+            "loss_pp": 0.0844464198558627
+          },
+          "other_thai_mark": {
+            "count": 7,
+            "share_pct": 0.26555386949924126,
+            "loss_pp": 0.016050906616511252
+          },
+          "digit": {
+            "count": 123,
+            "share_pct": 4.666160849772383,
+            "loss_pp": 0.37753824460436514
+          },
+          "space": {
+            "count": 23,
+            "share_pct": 0.8725341426403642,
+            "loss_pp": 0.06364589000736573
+          },
+          "other_letter": {
+            "count": 93,
+            "share_pct": 3.528072837632777,
+            "loss_pp": 0.27378121276443945
+          },
+          "symbol": {
+            "count": 90,
+            "share_pct": 3.4142640364188166,
+            "loss_pp": 0.2679391974655483
+          }
+        },
+        "raw": {
+          "insert": {
+            "consonant": 170,
+            "tone": 26,
+            "digit": 194,
+            "other_letter": 51,
+            "space": 80,
+            "vowel": 73,
+            "symbol": 85,
+            "other_thai_mark": 4
+          },
+          "delete": {
+            "space": 154,
+            "symbol": 154,
+            "consonant": 296,
+            "tone": 55,
+            "vowel": 150,
+            "other_thai_mark": 13,
+            "digit": 162,
+            "other_letter": 75
+          },
+          "replace": {
+            "symbol": 96,
+            "digit": 151,
+            "other_letter": 103,
+            "consonant": 334,
+            "space": 30,
+            "vowel": 131,
+            "tone": 41,
+            "other_thai_mark": 8
+          }
+        }
+      },
+      "latest": {
+        "accuracy_pct": 92.00688047735504,
+        "distance": 2636,
+        "reference_chars": 37415,
+        "micro_cer_pct": 7.045302686088467,
+        "nonspace_cer_pct": 6.80195739781232,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 1411,
+        "output_numbers": 1430,
+        "matched_numbers": 1317,
+        "ordered_numbers": 1280,
+        "digits": 4738,
+        "digit_distance": 317,
+        "digit_cer_pct": 6.6905867454622205,
+        "digit_pages": 33,
+        "exact_digit_pages": 10,
+        "same_digit_inventory_pages": 14,
+        "long_insert": 207,
+        "long_delete": 221,
+        "gaps": {
+          "spans": 7,
+          "windows": 144,
+          "in_output": 61,
+          "in_lines": 70
+        },
+        "classes": {
+          "insert": {
+            "count": 616,
+            "share_pct": 23.368740515933233,
+            "loss_pp": 1.8667578642538427
+          },
+          "delete": {
+            "count": 992,
+            "share_pct": 37.63277693474962,
+            "loss_pp": 3.0983622226678613
+          },
+          "order": {
+            "count": 259,
+            "share_pct": 9.825493171471928,
+            "loss_pp": 0.8037947660757143
+          },
+          "consonant": {
+            "count": 293,
+            "share_pct": 11.115326251896814,
+            "loss_pp": 0.8226929376640534
+          },
+          "vowel": {
+            "count": 109,
+            "share_pct": 4.1350531107738995,
+            "loss_pp": 0.31810986066938984
+          },
+          "tone": {
+            "count": 31,
+            "share_pct": 1.1760242792109257,
+            "loss_pp": 0.0844464198558627
+          },
+          "other_thai_mark": {
+            "count": 7,
+            "share_pct": 0.26555386949924126,
+            "loss_pp": 0.016050906616511252
+          },
+          "digit": {
+            "count": 123,
+            "share_pct": 4.666160849772383,
+            "loss_pp": 0.37753824460436514
+          },
+          "space": {
+            "count": 23,
+            "share_pct": 0.8725341426403642,
+            "loss_pp": 0.06364589000736573
+          },
+          "other_letter": {
+            "count": 93,
+            "share_pct": 3.528072837632777,
+            "loss_pp": 0.27378121276443945
+          },
+          "symbol": {
+            "count": 90,
+            "share_pct": 3.4142640364188166,
+            "loss_pp": 0.2679391974655483
+          }
+        },
+        "raw": {
+          "insert": {
+            "consonant": 170,
+            "tone": 26,
+            "digit": 194,
+            "other_letter": 51,
+            "space": 80,
+            "vowel": 73,
+            "symbol": 85,
+            "other_thai_mark": 4
+          },
+          "delete": {
+            "space": 154,
+            "symbol": 154,
+            "consonant": 296,
+            "tone": 55,
+            "vowel": 150,
+            "other_thai_mark": 13,
+            "digit": 162,
+            "other_letter": 75
+          },
+          "replace": {
+            "symbol": 96,
+            "digit": 151,
+            "other_letter": 103,
+            "consonant": 334,
+            "space": 30,
+            "vowel": 131,
+            "tone": 41,
+            "other_thai_mark": 8
+          }
+        }
+      },
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "improved": 0,
+      "worse": 0,
+      "tied": 33,
+      "raw_changed": 0
+    },
+    "reference_figure_True": {
+      "pages": 32,
+      "inputs": 32,
+      "baseline": {
+        "accuracy_pct": 79.7300225997179,
+        "distance": 8644,
+        "reference_chars": 47348,
+        "micro_cer_pct": 18.256314944665032,
+        "nonspace_cer_pct": 17.383773928896993,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 1166,
+        "output_numbers": 1455,
+        "matched_numbers": 1101,
+        "ordered_numbers": 1056,
+        "digits": 3499,
+        "digit_distance": 1041,
+        "digit_cer_pct": 29.751357530723062,
+        "digit_pages": 32,
+        "exact_digit_pages": 4,
+        "same_digit_inventory_pages": 8,
+        "long_insert": 3479,
+        "long_delete": 930,
+        "gaps": {
+          "spans": 26,
+          "windows": 600,
+          "in_output": 279,
+          "in_lines": 297
+        },
+        "classes": {
+          "insert": {
+            "count": 4737,
+            "share_pct": 54.80101804720037,
+            "loss_pp": 12.23888572606757
+          },
+          "delete": {
+            "count": 1974,
+            "share_pct": 22.83664969921333,
+            "loss_pp": 3.749198781183837
+          },
+          "order": {
+            "count": 891,
+            "share_pct": 10.307727903748265,
+            "loss_pp": 2.1661115495800494
+          },
+          "consonant": {
+            "count": 316,
+            "share_pct": 3.6557149467838963,
+            "loss_pp": 0.6384535625416661
+          },
+          "vowel": {
+            "count": 125,
+            "share_pct": 1.4460897732531235,
+            "loss_pp": 0.25337849816079067
+          },
+          "tone": {
+            "count": 27,
+            "share_pct": 0.3123553910226747,
+            "loss_pp": 0.07298196034500125
+          },
+          "other_thai_mark": {
+            "count": 8,
+            "share_pct": 0.09254974548819991,
+            "loss_pp": 0.013844556043594945
+          },
+          "digit": {
+            "count": 135,
+            "share_pct": 1.5617769551133733,
+            "loss_pp": 0.29948982735417334
+          },
+          "space": {
+            "count": 49,
+            "share_pct": 0.5668671911152244,
+            "loss_pp": 0.12423422299827115
+          },
+          "other_letter": {
+            "count": 283,
+            "share_pct": 3.2739472466450716,
+            "loss_pp": 0.4604810797780621
+          },
+          "symbol": {
+            "count": 99,
+            "share_pct": 1.1453031004164738,
+            "loss_pp": 0.2529176362290765
+          }
+        },
+        "raw": {
+          "insert": {
+            "vowel": 662,
+            "consonant": 1353,
+            "tone": 167,
+            "space": 641,
+            "digit": 875,
+            "symbol": 426,
+            "other_letter": 837,
+            "other_thai_mark": 22
+          },
+          "delete": {
+            "consonant": 530,
+            "digit": 284,
+            "vowel": 269,
+            "other_thai_mark": 25,
+            "other_letter": 540,
+            "symbol": 193,
+            "space": 263,
+            "tone": 116
+          },
+          "replace": {
+            "consonant": 500,
+            "vowel": 207,
+            "other_thai_mark": 11,
+            "space": 62,
+            "symbol": 112,
+            "other_letter": 335,
+            "tone": 39,
+            "digit": 175
+          }
+        }
+      },
+      "latest": {
+        "accuracy_pct": 79.7300225997179,
+        "distance": 8644,
+        "reference_chars": 47348,
+        "micro_cer_pct": 18.256314944665032,
+        "nonspace_cer_pct": 17.383773928896993,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 1166,
+        "output_numbers": 1455,
+        "matched_numbers": 1101,
+        "ordered_numbers": 1056,
+        "digits": 3499,
+        "digit_distance": 1041,
+        "digit_cer_pct": 29.751357530723062,
+        "digit_pages": 32,
+        "exact_digit_pages": 4,
+        "same_digit_inventory_pages": 8,
+        "long_insert": 3479,
+        "long_delete": 930,
+        "gaps": {
+          "spans": 26,
+          "windows": 600,
+          "in_output": 279,
+          "in_lines": 297
+        },
+        "classes": {
+          "insert": {
+            "count": 4737,
+            "share_pct": 54.80101804720037,
+            "loss_pp": 12.23888572606757
+          },
+          "delete": {
+            "count": 1974,
+            "share_pct": 22.83664969921333,
+            "loss_pp": 3.749198781183837
+          },
+          "order": {
+            "count": 891,
+            "share_pct": 10.307727903748265,
+            "loss_pp": 2.1661115495800494
+          },
+          "consonant": {
+            "count": 316,
+            "share_pct": 3.6557149467838963,
+            "loss_pp": 0.6384535625416661
+          },
+          "vowel": {
+            "count": 125,
+            "share_pct": 1.4460897732531235,
+            "loss_pp": 0.25337849816079067
+          },
+          "tone": {
+            "count": 27,
+            "share_pct": 0.3123553910226747,
+            "loss_pp": 0.07298196034500125
+          },
+          "other_thai_mark": {
+            "count": 8,
+            "share_pct": 0.09254974548819991,
+            "loss_pp": 0.013844556043594945
+          },
+          "digit": {
+            "count": 135,
+            "share_pct": 1.5617769551133733,
+            "loss_pp": 0.29948982735417334
+          },
+          "space": {
+            "count": 49,
+            "share_pct": 0.5668671911152244,
+            "loss_pp": 0.12423422299827115
+          },
+          "other_letter": {
+            "count": 283,
+            "share_pct": 3.2739472466450716,
+            "loss_pp": 0.4604810797780621
+          },
+          "symbol": {
+            "count": 99,
+            "share_pct": 1.1453031004164738,
+            "loss_pp": 0.2529176362290765
+          }
+        },
+        "raw": {
+          "insert": {
+            "vowel": 662,
+            "consonant": 1353,
+            "tone": 167,
+            "space": 641,
+            "digit": 875,
+            "symbol": 426,
+            "other_letter": 837,
+            "other_thai_mark": 22
+          },
+          "delete": {
+            "consonant": 530,
+            "digit": 284,
+            "vowel": 269,
+            "other_thai_mark": 25,
+            "other_letter": 540,
+            "symbol": 193,
+            "space": 263,
+            "tone": 116
+          },
+          "replace": {
+            "consonant": 500,
+            "vowel": 207,
+            "other_thai_mark": 11,
+            "space": 62,
+            "symbol": 112,
+            "other_letter": 335,
+            "tone": 39,
+            "digit": 175
+          }
+        }
+      },
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "improved": 0,
+      "worse": 0,
+      "tied": 32,
+      "raw_changed": 0
+    },
+    "reference_table_False": {
+      "pages": 11,
+      "inputs": 11,
+      "baseline": {
+        "accuracy_pct": 91.60784136340574,
+        "distance": 1112,
+        "reference_chars": 15009,
+        "micro_cer_pct": 7.408888000533014,
+        "nonspace_cer_pct": 6.785262269722964,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 189,
+        "output_numbers": 259,
+        "matched_numbers": 184,
+        "ordered_numbers": 183,
+        "digits": 488,
+        "digit_distance": 177,
+        "digit_cer_pct": 36.27049180327869,
+        "digit_pages": 11,
+        "exact_digit_pages": 6,
+        "same_digit_inventory_pages": 6,
+        "long_insert": 684,
+        "long_delete": 69,
+        "gaps": {
+          "spans": 2,
+          "windows": 45,
+          "in_output": 15,
+          "in_lines": 15
+        },
+        "classes": {
+          "insert": {
+            "count": 835,
+            "share_pct": 75.08992805755396,
+            "loss_pp": 6.476495009900624
+          },
+          "delete": {
+            "count": 166,
+            "share_pct": 14.928057553956835,
+            "loss_pp": 1.2046645776481082
+          },
+          "order": {
+            "count": 66,
+            "share_pct": 5.9352517985611515,
+            "loss_pp": 0.36900369003690037
+          },
+          "consonant": {
+            "count": 14,
+            "share_pct": 1.2589928057553956,
+            "loss_pp": 0.11563905406536104
+          },
+          "vowel": {
+            "count": 0,
+            "share_pct": 0.0,
+            "loss_pp": 0
+          },
+          "tone": {
+            "count": 2,
+            "share_pct": 0.17985611510791366,
+            "loss_pp": 0.011926850688482756
+          },
+          "other_thai_mark": {
+            "count": 0,
+            "share_pct": 0.0,
+            "loss_pp": 0
+          },
+          "digit": {
+            "count": 3,
+            "share_pct": 0.2697841726618705,
+            "loss_pp": 0.01762764493665855
+          },
+          "space": {
+            "count": 6,
+            "share_pct": 0.539568345323741,
+            "loss_pp": 0.047721307563827246
+          },
+          "other_letter": {
+            "count": 8,
+            "share_pct": 0.7194244604316546,
+            "loss_pp": 0.054121368670780476
+          },
+          "symbol": {
+            "count": 12,
+            "share_pct": 1.079136690647482,
+            "loss_pp": 0.09495913308351804
+          }
+        },
+        "raw": {
+          "insert": {
+            "consonant": 199,
+            "vowel": 132,
+            "tone": 44,
+            "space": 113,
+            "digit": 161,
+            "symbol": 62,
+            "other_letter": 125
+          },
+          "delete": {
+            "space": 24,
+            "symbol": 31,
+            "consonant": 53,
+            "tone": 12,
+            "vowel": 22,
+            "digit": 9,
+            "other_thai_mark": 3,
+            "other_letter": 13
+          },
+          "replace": {
+            "consonant": 40,
+            "vowel": 19,
+            "other_thai_mark": 1,
+            "space": 8,
+            "symbol": 15,
+            "other_letter": 17,
+            "tone": 5,
+            "digit": 4
+          }
+        }
+      },
+      "latest": {
+        "accuracy_pct": 91.60784136340574,
+        "distance": 1112,
+        "reference_chars": 15009,
+        "micro_cer_pct": 7.408888000533014,
+        "nonspace_cer_pct": 6.785262269722964,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 189,
+        "output_numbers": 259,
+        "matched_numbers": 184,
+        "ordered_numbers": 183,
+        "digits": 488,
+        "digit_distance": 177,
+        "digit_cer_pct": 36.27049180327869,
+        "digit_pages": 11,
+        "exact_digit_pages": 6,
+        "same_digit_inventory_pages": 6,
+        "long_insert": 684,
+        "long_delete": 69,
+        "gaps": {
+          "spans": 2,
+          "windows": 45,
+          "in_output": 15,
+          "in_lines": 15
+        },
+        "classes": {
+          "insert": {
+            "count": 835,
+            "share_pct": 75.08992805755396,
+            "loss_pp": 6.476495009900624
+          },
+          "delete": {
+            "count": 166,
+            "share_pct": 14.928057553956835,
+            "loss_pp": 1.2046645776481082
+          },
+          "order": {
+            "count": 66,
+            "share_pct": 5.9352517985611515,
+            "loss_pp": 0.36900369003690037
+          },
+          "consonant": {
+            "count": 14,
+            "share_pct": 1.2589928057553956,
+            "loss_pp": 0.11563905406536104
+          },
+          "vowel": {
+            "count": 0,
+            "share_pct": 0.0,
+            "loss_pp": 0
+          },
+          "tone": {
+            "count": 2,
+            "share_pct": 0.17985611510791366,
+            "loss_pp": 0.011926850688482756
+          },
+          "other_thai_mark": {
+            "count": 0,
+            "share_pct": 0.0,
+            "loss_pp": 0
+          },
+          "digit": {
+            "count": 3,
+            "share_pct": 0.2697841726618705,
+            "loss_pp": 0.01762764493665855
+          },
+          "space": {
+            "count": 6,
+            "share_pct": 0.539568345323741,
+            "loss_pp": 0.047721307563827246
+          },
+          "other_letter": {
+            "count": 8,
+            "share_pct": 0.7194244604316546,
+            "loss_pp": 0.054121368670780476
+          },
+          "symbol": {
+            "count": 12,
+            "share_pct": 1.079136690647482,
+            "loss_pp": 0.09495913308351804
+          }
+        },
+        "raw": {
+          "insert": {
+            "consonant": 199,
+            "vowel": 132,
+            "tone": 44,
+            "space": 113,
+            "digit": 161,
+            "symbol": 62,
+            "other_letter": 125
+          },
+          "delete": {
+            "space": 24,
+            "symbol": 31,
+            "consonant": 53,
+            "tone": 12,
+            "vowel": 22,
+            "digit": 9,
+            "other_thai_mark": 3,
+            "other_letter": 13
+          },
+          "replace": {
+            "consonant": 40,
+            "vowel": 19,
+            "other_thai_mark": 1,
+            "space": 8,
+            "symbol": 15,
+            "other_letter": 17,
+            "tone": 5,
+            "digit": 4
+          }
+        }
+      },
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "improved": 0,
+      "worse": 0,
+      "tied": 11,
+      "raw_changed": 0
+    },
+    "reference_table_True": {
+      "pages": 54,
+      "inputs": 54,
+      "baseline": {
+        "accuracy_pct": 84.81299118418937,
+        "distance": 10168,
+        "reference_chars": 69754,
+        "micro_cer_pct": 14.57694182412478,
+        "nonspace_cer_pct": 14.015963228671698,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 2388,
+        "output_numbers": 2626,
+        "matched_numbers": 2234,
+        "ordered_numbers": 2153,
+        "digits": 7749,
+        "digit_distance": 1181,
+        "digit_cer_pct": 15.240676216285973,
+        "digit_pages": 54,
+        "exact_digit_pages": 8,
+        "same_digit_inventory_pages": 16,
+        "long_insert": 3002,
+        "long_delete": 1082,
+        "gaps": {
+          "spans": 31,
+          "windows": 699,
+          "in_output": 325,
+          "in_lines": 352
+        },
+        "classes": {
+          "insert": {
+            "count": 4518,
+            "share_pct": 44.433516915814316,
+            "loss_pp": 7.074183474919117
+          },
+          "delete": {
+            "count": 2800,
+            "share_pct": 27.53737214791503,
+            "loss_pp": 3.86979637021839
+          },
+          "order": {
+            "count": 1084,
+            "share_pct": 10.66089693154996,
+            "loss_pp": 1.6996621532713752
+          },
+          "consonant": {
+            "count": 595,
+            "share_pct": 5.851691581431943,
+            "loss_pp": 0.8575435435097797
+          },
+          "vowel": {
+            "count": 234,
+            "share_pct": 2.3013375295043272,
+            "loss_pp": 0.34455069154139195
+          },
+          "tone": {
+            "count": 56,
+            "share_pct": 0.5507474429583006,
+            "loss_pp": 0.09242517090204072
+          },
+          "other_thai_mark": {
+            "count": 15,
+            "share_pct": 0.14752163650668765,
+            "loss_pp": 0.01801306873592425
+          },
+          "digit": {
+            "count": 255,
+            "share_pct": 2.50786782061369,
+            "loss_pp": 0.40460245283285834
+          },
+          "space": {
+            "count": 66,
+            "share_pct": 0.6490952006294256,
+            "loss_pp": 0.10279398375899346
+          },
+          "other_letter": {
+            "count": 368,
+            "share_pct": 3.6191974822974036,
+            "loss_pp": 0.42916369479159094
+          },
+          "symbol": {
+            "count": 177,
+            "share_pct": 1.7407553107789142,
+            "loss_pp": 0.2942742113291638
+          }
+        },
+        "raw": {
+          "insert": {
+            "vowel": 603,
+            "consonant": 1324,
+            "symbol": 449,
+            "digit": 908,
+            "space": 608,
+            "tone": 149,
+            "other_thai_mark": 26,
+            "other_letter": 763
+          },
+          "delete": {
+            "vowel": 397,
+            "consonant": 773,
+            "symbol": 316,
+            "tone": 159,
+            "other_letter": 602,
+            "space": 393,
+            "digit": 437,
+            "other_thai_mark": 35
+          },
+          "replace": {
+            "consonant": 794,
+            "digit": 322,
+            "other_letter": 421,
+            "vowel": 319,
+            "symbol": 193,
+            "tone": 75,
+            "other_thai_mark": 18,
+            "space": 84
+          }
+        }
+      },
+      "latest": {
+        "accuracy_pct": 84.81299118418937,
+        "distance": 10168,
+        "reference_chars": 69754,
+        "micro_cer_pct": 14.57694182412478,
+        "nonspace_cer_pct": 14.015963228671698,
+        "exact_pages": 0,
+        "capped_pages": 0,
+        "reference_numbers": 2388,
+        "output_numbers": 2626,
+        "matched_numbers": 2234,
+        "ordered_numbers": 2153,
+        "digits": 7749,
+        "digit_distance": 1181,
+        "digit_cer_pct": 15.240676216285973,
+        "digit_pages": 54,
+        "exact_digit_pages": 8,
+        "same_digit_inventory_pages": 16,
+        "long_insert": 3002,
+        "long_delete": 1082,
+        "gaps": {
+          "spans": 31,
+          "windows": 699,
+          "in_output": 325,
+          "in_lines": 352
+        },
+        "classes": {
+          "insert": {
+            "count": 4518,
+            "share_pct": 44.433516915814316,
+            "loss_pp": 7.074183474919117
+          },
+          "delete": {
+            "count": 2800,
+            "share_pct": 27.53737214791503,
+            "loss_pp": 3.86979637021839
+          },
+          "order": {
+            "count": 1084,
+            "share_pct": 10.66089693154996,
+            "loss_pp": 1.6996621532713752
+          },
+          "consonant": {
+            "count": 595,
+            "share_pct": 5.851691581431943,
+            "loss_pp": 0.8575435435097797
+          },
+          "vowel": {
+            "count": 234,
+            "share_pct": 2.3013375295043272,
+            "loss_pp": 0.34455069154139195
+          },
+          "tone": {
+            "count": 56,
+            "share_pct": 0.5507474429583006,
+            "loss_pp": 0.09242517090204072
+          },
+          "other_thai_mark": {
+            "count": 15,
+            "share_pct": 0.14752163650668765,
+            "loss_pp": 0.01801306873592425
+          },
+          "digit": {
+            "count": 255,
+            "share_pct": 2.50786782061369,
+            "loss_pp": 0.40460245283285834
+          },
+          "space": {
+            "count": 66,
+            "share_pct": 0.6490952006294256,
+            "loss_pp": 0.10279398375899346
+          },
+          "other_letter": {
+            "count": 368,
+            "share_pct": 3.6191974822974036,
+            "loss_pp": 0.42916369479159094
+          },
+          "symbol": {
+            "count": 177,
+            "share_pct": 1.7407553107789142,
+            "loss_pp": 0.2942742113291638
+          }
+        },
+        "raw": {
+          "insert": {
+            "vowel": 603,
+            "consonant": 1324,
+            "symbol": 449,
+            "digit": 908,
+            "space": 608,
+            "tone": 149,
+            "other_thai_mark": 26,
+            "other_letter": 763
+          },
+          "delete": {
+            "vowel": 397,
+            "consonant": 773,
+            "symbol": 316,
+            "tone": 159,
+            "other_letter": 602,
+            "space": 393,
+            "digit": 437,
+            "other_thai_mark": 35
+          },
+          "replace": {
+            "consonant": 794,
+            "digit": 322,
+            "other_letter": 421,
+            "vowel": 319,
+            "symbol": 193,
+            "tone": 75,
+            "other_thai_mark": 18,
+            "space": 84
+          }
+        }
+      },
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "improved": 0,
+      "worse": 0,
+      "tied": 54,
+      "raw_changed": 0
+    },
+    "business_figure_False": {
+      "pages": 5,
+      "latest_accuracy_pct": 96.06925964851406,
+      "insert": 18
+    },
+    "business_figure_True": {
+      "pages": 15,
+      "latest_accuracy_pct": 72.77008487381605,
+      "insert": 3247
+    },
+    "forms_tables_figure_False": {
+      "pages": 13,
+      "latest_accuracy_pct": 96.29473630703365,
+      "insert": 126
+    },
+    "forms_tables_figure_True": {
+      "pages": 7,
+      "latest_accuracy_pct": 80.40059099104938,
+      "insert": 1025
+    }
+  }
+}

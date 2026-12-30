@@ -1,0 +1,435 @@
+{
+  "bldg3": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "bldg5": {
+    "changes": [
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48
+    ],
+    "changed_truth": {
+      "table": 28
+    },
+    "body_to_table": 28
+  },
+  "bldg7": {
+    "changes": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58
+    ],
+    "changed_truth": {
+      "table": 30
+    },
+    "body_to_table": 30
+  },
+  "bldg9": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "tint4": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "tint6": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "tint7": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "tint9": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "tint10": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "tint11": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "tint15": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "tint13": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 5
+  },
+  "land37": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "land38": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "museum78": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "plan22": {
+    "changes": [
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92
+    ],
+    "changed_truth": {
+      "table": 39
+    },
+    "body_to_table": 39
+  },
+  "plan26": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "fiscal5": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "factory23": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "mhc26": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "ksu30": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "hfm2": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "hfm5": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "bldg4": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "service8": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "service9": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "service12": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "fine4": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "fine5": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "student23": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "oral5": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "oral7": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "oral9": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "oral10": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "worker11": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "worker14": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "worker15": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "worker16": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "cr38": {
+    "changes": [
+      11,
+      12
+    ],
+    "changed_truth": {
+      "table": 2
+    },
+    "body_to_table": 2
+  },
+  "cr39": {
+    "changes": [
+      11
+    ],
+    "changed_truth": {
+      "table": 1
+    },
+    "body_to_table": 1
+  },
+  "cr40": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "cr44": {
+    "changes": [
+      13,
+      14
+    ],
+    "changed_truth": {
+      "table": 2
+    },
+    "body_to_table": 2
+  },
+  "budget14": {
+    "changes": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41
+    ],
+    "changed_truth": {
+      "table": 35
+    },
+    "body_to_table": 35
+  },
+  "tupp52": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "tupp53": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "health3": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "health4": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "health5": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "mineral3": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "veg3": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "veg29": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 7
+  },
+  "chon16": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "school5": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "cmu3": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  },
+  "buu1": {
+    "changes": [],
+    "changed_truth": {},
+    "body_to_table": 0
+  }
+}

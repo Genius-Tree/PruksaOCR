@@ -291,6 +291,7 @@ class Recognizer:
     a cuDNN algorithm search."""
 
     second: "Recognizer | None" = None
+    visual = None  # optional ThaiVisual, installed by Converter
 
     def __init__(self, device: str = "auto", budget: int = 3_000_000, flip: bool | str = True,
                  flip_margin: float = 0.05, bucket: int | None = None, rescorer=None, analyzer=None,
@@ -580,7 +581,8 @@ class Recognizer:
                     if letter:
                         out[k] = self._put_tax_letter(row, read, letter, sure, want_audit)
                         continue
-                    out[k] = self._settle(row, *read, want_audit)
+                    visual_input = (xs[k], W, p.shape[1], ids[t, :T], pr[t, :T]) if self.visual is not None else None
+                    out[k] = self._settle(row, *read, want_audit, visual_input)
                     # a V that the picture speaks against, or a trace of one with nothing to measure: a true 0 without
                     # its top leaves that too. The number stays, for someone to look at
                     if out[k][3] is not None and (level == 2 or level == 1 and not shape):
@@ -598,14 +600,23 @@ class Recognizer:
                 out[3].update(needs_review=True, has_numeric=True)
         return out
 
-    def _settle(self, p, text, pconf, cconf, want_audit):
+    def _settle(self, p, text, pconf, cconf, want_audit, visual_input=None):
         """The line's final text, after the language model, with the audit analysis."""
         greedy = None
         if self.rescorer is not None and text:
             better = self.rescorer(p)
             if better and better != text:
                 greedy, text = text, better
+        # Keep tax-letter decisions and any language-model correction intact.
+        visual_from = None
+        if visual_input is not None and greedy is None and text:
+            crop, width, steps, ids, probs = visual_input
+            proposal = self.visual.propose(crop, width, steps, p, ids, probs, self.chars)
+            if proposal and (self.rescorer is None or self.rescorer.oov(proposal) <= self.rescorer.oov(text)):
+                visual_from, text = text, proposal
         raw_audit = self.analyzer.analyze(p, text) if want_audit else None
+        if raw_audit is not None and visual_from is not None:
+            raw_audit["visual_rescored"] = {"from": visual_from, "to": text, "conf": float(cconf)}
         if raw_audit is not None and greedy is not None:
             # the language model overrode the recognizer's first reading: keep that reading on record
             raw_audit["lm_rescored"] = {"from": greedy, "to": text, "conf": round(float(cconf), 4)}

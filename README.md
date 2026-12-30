@@ -175,6 +175,14 @@ do not are `--cell-recovery` → `table_cell_recovery` (`cell_recovery=True` is 
 `--line-flip on|off|auto` → `line_flip=True|False|"auto"` (`auto` is the default: a line is read upside down as well only when its upright reading is unsure).
 A name `load()` does not know raises `TypeError` naming the closest field.
 
+### Thai document review in 1.0.0rc1
+
+The Thai experiments are off by default. Use `pruksaocr report.pdf -f json --thai-chart-tables`
+to add `regions` with references to the existing lines. This option preserves the text and Markdown.
+For a read-only review, leave correction, recovery and reordering options off.
+The experimental cell ordering code in `tools/` requires a source checkout.
+See the [RC test results, limitations and installation steps (Thai)](docs/release-1.0.0rc1.md).
+
 ---
 
 ## Documentation & Engineering Reports
@@ -189,6 +197,34 @@ A name `load()` does not know raises `TypeError` naming the closest field.
 - [Phase 5B-1: PP-DocLayoutV4 (D²RO) & OpenThaiOCR-Bench-v1 Report](docs/phase5b-layout-v4-and-leaderboard-report.md)
 - [Phase 6: Thai Accuracy (Page Rules, Second Recognizer, Automatic Dewarping)](docs/phase6-thai-accuracy-report.md)
 - [Phase 7: Trained Recognizers, Two Readings Joined, More Page Rules](docs/phase7-accuracy-report.md)
+- [Thai visual verification with gradients and Fourier features (experiment, Thai)](docs/thai-visual-verifier.md)
+- [Thai visual substitutions on 296 Wikisource pages (follow-up, Thai)](docs/thai-visual-substitutions.md)
+- [Learning from Thai OCR errors on real scans with language model confirmation (Thai)](docs/thai-visual-real.md)
+- [Consonant-only Thai corrections on 401 government document pages (Thai)](docs/thai-visual-consonants.md)
+- [Confirming Thai consonants using repeated words in the same document (Thai)](docs/thai-repeat.md)
+- [Testing repeated words as optional support for Thai consonant corrections (Thai)](docs/thai-repeat-bonus.md)
+- [Checking proper names, book titles and compound boundaries in Thai OCR (Thai)](docs/thai-context-names.md)
+- [PruksaOCR baseline error analysis across 2,087 real pages (Thai)](docs/thai-error-analysis.md)
+- [Verifying overlapping boxes by re-reading full Thai lines on 143 new pages (Thai)](docs/thai-overlap.md)
+- [Checking Latin fragments and decorative rules on 171 new Thai pages (Thai)](docs/thai-ornaments.md)
+- [Recovering missed Thai text on 164 new pages and a separate missing-line test (Thai)](docs/thai-recovery.md)
+- [Reordering intact Thai OCR boxes by their positions on the page (Thai)](docs/thai-order.md)
+- [Thai line segmentation and visual checks of changed box pairs (Thai)](docs/thai-segmentation.md)
+- [Placing small right-edge markers on Thai scans, including two held-out tests (Thai)](docs/thai-small-boxes.md)
+- [Detecting paired quotation marks on Thai scans and measuring missed pairs (Thai)](docs/thai-quotes.md)
+- [Grouping table-cell fragments with frozen headings, 32 real Thai pages and two reference orders (Thai)](docs/cell-groups.md)
+- [Frozen multi-level table headings and data-row order across OCR blocks, 32 real Thai pages (Thai)](docs/header-rows.md)
+- [Reading order across blocks within a table, 30 real Thai pages and 12 synthetic pages (Thai)](docs/cross-block-order.md)
+- [Grouping table cells across OCR blocks below charts, 36 new Thai pages (Thai)](docs/detached-tables.md)
+- [Recovering tables assigned to charts or stamps, 36 Thai pages and 7 stamp controls (Thai)](docs/grid-recheck.md)
+- [Tables misclassified as body text and dash review coordinates, 36 new Thai pages (Thai)](docs/body-tables.md)
+- [Sparse tables with blank cells and dashes, 29 new Thai pages and one separate template check (Thai)](docs/sparse-tables.md)
+- [Independent chart-table confirmation and reading order, 25 pages from 12 Thai reports (Thai)](docs/chart-confirmation.md)
+- [Separating tables inside charts, 46 modern Thai pages and a separate post-review replay (Thai)](docs/chart-tables.md)
+- [Modern Thai OCR region benchmark and transcript audit, 40 new pages (Thai)](docs/modern-regions.md)
+- [Modern Thai OCR Benchmark v1, 100 pages across six categories (Thai)](docs/modern-thai-ocr.md)
+- [Adaptive quote detection on mixed-era scans and modern Thai official documents (Thai)](docs/thai-quote-adaptive.md)
+- [PruksaOCR engineering memory, decisions and handoff notes (Thai)](docs/ENGINEERING_MEMORY.md)
 
 ---
 

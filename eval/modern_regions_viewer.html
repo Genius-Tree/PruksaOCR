@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>PruksaOCR · ตรวจบริเวณเอกสาร</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,sans-serif;background:#f1f4f6;color:#183042}header{color:white;background:#112f37;padding:16px 4vw;display:flex;align-items:center;gap:24px;flex-wrap:wrap}header strong{font-size:20px}header span{color:#b1d6d7}header small{margin-left:auto;color:#fce2b7}main{margin:18px auto;width:min(94%,1500px)}nav,.keys{display:flex;align-items:center;gap:10px;flex-wrap:wrap}select,button{font:inherit;padding:7px 12px;border:1px solid #bacbd2;background:white;border-radius:6px;color:#183042}button{cursor:pointer}button:hover,button:focus-visible{background:#e7fcf9}nav label{display:flex;gap:7px;align-items:center}input{accent-color:#137569}.keys{margin:14px 0;font-size:13px;gap:6px 17px}.dot{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px}.cols{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start}.paper,aside{background:white;border:1px solid #d4dfe3;border-radius:10px;overflow:hidden}.paper{padding:12px}.canvas{position:relative;margin:auto}.canvas img{display:block;width:100%;height:auto}.canvas button{position:absolute;padding:0;background:transparent;border-radius:1px;border:1.4px solid var(--ink);box-shadow:inset 0 0 0 1px #ffffff77}.canvas button:hover,.canvas .selected{background:#ffca5055;outline:2px solid #d3400c;z-index:3}.canvas .flag{border:2px dashed #be123c;background:#ff375017}aside{padding:16px;position:sticky;top:6px;max-height:95vh;overflow:auto}h2{font-size:16px;margin:14px 0 6px}.stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:5px;font-size:13px}.stats div{padding:9px 4px;background:#eff8f6;color:#215952;border-radius:6px}.stats b{display:block;font-size:20px}pre{white-space:pre-wrap;font:inherit;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#f6f7fa;padding:9px}details{padding:10px 0;border-top:1px solid #e2eaeb}summary{cursor:pointer;font-weight:600}#line{background:#fff8e3;padding:9px;overflow-wrap:anywhere;margin:12px 0;min-height:63px}#items{max-height:310px;overflow:auto;margin-bottom:14px}#items button{font-size:14px;display:block;color:#263f50;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;width:100%;text-align:left;border:0;border-bottom:1px solid #e9eef1;border-radius:0;padding:6px 0}.note{color:#506777;font-size:13px}#items .selected{background:#fff3ce} @media(max-width:830px){.cols{grid-template-columns:1fr}aside{position:static;max-height:none}header{gap:6px}header small{margin-left:0;width:100%}}
+</style>
+<header><strong>PruksaOCR</strong><span>ตรวจกรอบข้อความและคำถอด</span><small>ใช้ในเครื่องเท่านั้น · มีภาพและข้อความต้นฉบับ</small></header>
+<main>
+<nav>
+<button id="prev" aria-label="หน้าก่อนหน้า">←</button><select id="page" aria-label="หน้าเอกสาร"></select><button id="next" aria-label="หน้าถัดไป">→</button>
+<select id="mode" aria-label="รุ่น"><option value="regions">รุ่นแยกบริเวณ</option><option value="latest">รุ่นล่าสุด</option><option value="baseline">PruksaOCR เดิม</option></select>
+<select id="filter" aria-label="กรอบที่แสดง"><option value="all">ทุกกรอบ</option><option value="wrong">จำแนกผิด</option><option value="review">ตรวจคำถอด</option><option value="off">ภาพต้นฉบับ</option></select>
+<label><input type="checkbox" id="truth">ใช้สีตามป้ายอ้างอิง</label>
+</nav>
+<div class="keys" id="legend"></div>
+<div class="cols">
+<section class="paper"><div class="canvas" id="picture"></div></section>
+<aside>
+<div class="stats" id="stats"></div>
+<div id="line" aria-live="polite"></div>
+<h2>กรอบที่แสดง</h2>
+<div id="items"></div>
+<details><summary>คำถอดต้นทาง</summary><pre id="reference"></pre></details>
+<details><summary>คำถอดตรวจเพิ่มจากภาพ</summary><pre id="extra"></pre></details>
+<details><summary>ข้อความ OCR ทั้งหน้า</summary><pre id="output"></pre></details>
+<p class="note">กรอบประสีแดงเป็นจุดที่ควรตรวจด้วยตา การจัดประเภทวัดเฉพาะกรอบที่ OCR พบแล้ว เลือกกรอบเพื่อดูข้อความและประเภทที่กำกับจากภาพ</p>
+</aside></div>
+</main>
+<script>
+const pages=/*PAGES*/[];
+const $=id=>document.getElementById(id);
+const kinds={body:['เนื้อหา','#2168b0'],table:['ตาราง','#008269'],chart:['กราฟ','#c15b06'],image:['ภาพ','#794dba'],stamp:['ตราประทับ','#b21953'],watermark:['ลายน้ำ','#596774'],header:['หัวกระดาษ','#047c9e'],footer:['ท้ายกระดาษ','#756718']};
+const label=k=>kinds[k][0];
+function node(name,txt){const e=document.createElement(name);if(txt!==undefined)e.textContent=txt;return e}
+for(const [k,[s,c]] of Object.entries(kinds)){
+ const p=node('span',s),d=node('i');d.className='dot';d.style.background=c;p.prepend(d);$('legend').append(p)
+}
+const chartTables=Array.isArray(pages[0].changes);
+const confirmation=pages[0].confirmation===true;
+const bodyTables=!!pages[0].body;
+const sparse=!!pages[0].sparse;
+const gridCheck=!!pages[0].verified;
+const detached=!!pages[0].detached;
+if(detached){
+ document.title='PruksaOCR · ตารางใต้กราฟข้ามบล็อก';
+ document.querySelector('header span').textContent='ตารางใต้กราฟข้ามบล็อก · '+pages.length+' หน้า';
+ $('mode').options[0].value='detached';
+ $('mode').options[0].text='รุ่นทดลองรวมกรอบตาราง';
+ $('filter').remove(2);
+ $('filter').add(new Option('ย้ายจากเนื้อหา','changed'),1);
+ $('filter').add(new Option('ตารางที่ระบบจัดให้','tables'),2);
+ $('extra').parentElement.querySelector('summary').textContent='คำถอดอ้างอิงตามบริเวณ';
+ document.querySelector('.note').textContent='เส้นประแสดงกรอบที่กฎใหม่ย้ายจากเนื้อหาเข้าตาราง เลือกกรอบเพื่อตรวจข้อความและเทียบประเภทกับป้ายอ้างอิง';
+}else if(gridCheck){
+ document.title='PruksaOCR · ตรวจตารางในกราฟและตราประทับ';
+ document.querySelector('header span').textContent='ตารางในกราฟและตราประทับ · '+pages.length+' หน้า';
+ $('mode').options[0].value='verified';
+ $('mode').options[0].text='รุ่นทดลองตรวจตารางซ้ำ';
+ $('filter').remove(2);
+ $('filter').add(new Option('ย้ายจากกราฟหรือตราประทับ','changed'),1);
+ $('filter').add(new Option('ตารางที่ระบบจัดให้','tables'),2);
+ $('extra').parentElement.querySelector('summary').textContent='คำถอดอ้างอิงตามบริเวณ';
+ document.querySelector('.note').textContent='เส้นประแสดงกรอบที่ย้ายเข้าตารางเมื่อเทียบกับรุ่นล่าสุด เลือกกรอบเพื่อดูป้ายและคำถอด';
+}else if(bodyTables){
+ document.title='PruksaOCR · ตารางในเนื้อหา';
+ document.querySelector('header span').textContent='ตารางที่ถูกจัดเป็นเนื้อหา · '+pages.length+' หน้า';
+ $('mode').options[0].value='body';
+ $('mode').options[0].text='รุ่นทดลองแยกจากเนื้อหา';
+ $('filter').remove(2);
+ $('filter').add(new Option('ย้ายจากเนื้อหา','changed'),1);
+ $('filter').add(new Option('ตารางที่ระบบจัดให้','tables'),2);
+ $('filter').add(new Option('พิกัดขีดที่ควรตรวจ','marks'),3);
+ $('mode').add(new Option('จำลองป้ายตารางหาย · ก่อนแก้','masked'));
+ $('mode').add(new Option('จำลองป้ายตารางหาย · หลังแก้','restored'));
+ for(const page of pages){
+   const ids=new Set(page.simulated);
+   for(const mode of ['masked','restored']){
+     page[mode]={...page.latest,table:null,lines:page.latest.lines.map((l,i)=>({...l,
+       assigned:mode==='restored'&&ids.has(i)?'table':l.assigned==='table'?'body':l.assigned,flagged:ids.has(i)}))};
+   }
+ }
+ $('extra').parentElement.querySelector('summary').textContent='คำถอดอ้างอิงตามบริเวณ';
+ document.querySelector('.note').textContent='กรอบเส้นประแสดงจุดที่รุ่นทดลองย้ายจากเนื้อหาเข้าตาราง พิกัดขีดเป็นข้อเสนอจากภาพสำหรับตรวจทาน ข้อความ OCR คงเดิม';
+}else if(sparse){
+ document.title='PruksaOCR · ตารางที่มีช่องว่างและขีด';
+ document.querySelector('header span').textContent='ตารางที่มีช่องว่างและขีด · ชุดหลัก 29 หน้า · ชุดเสริม 1 หน้า';
+ $('mode').options[0].value='sparse';
+ $('mode').options[0].text='รุ่นทดลองแยกตาราง';
+ $('filter').remove(2);
+ $('filter').add(new Option('แยกจากกราฟเพิ่ม','changed'),1);
+ $('filter').add(new Option('ตารางที่ระบบจัดให้','tables'),2);
+ $('extra').parentElement.querySelector('summary').textContent='คำถอดอ้างอิงตามบริเวณ';
+ document.querySelector('.note').textContent='เส้นประแดงแสดงกรอบที่รุ่นทดลองย้ายจากกราฟเข้าตารางเมื่อเทียบกับรุ่นล่าสุด เลือกกรอบเพื่อดูข้อความเดิมและป้ายอ้างอิง';
+}else if(confirmation){
+ document.title='PruksaOCR · ยืนยันตารางใต้กราฟ';
+ document.querySelector('header span').textContent='ยืนยันตารางใต้กราฟ · 25 หน้า';
+ $('mode').options[0].value='ordered';
+ $('mode').options[0].text='รุ่นล่าสุด + ลำดับตาราง';
+ $('mode').options[1].text='ก่อนแยกตาราง';
+ $('mode').add(new Option('รุ่นล่าสุดที่ตรึงไว้','refined'),1);
+ $('filter').options[2].text='เปลี่ยนลำดับ';
+ $('filter').add(new Option('แยกจากกราฟ','changed'),1);
+ $('filter').add(new Option('ตารางที่ระบบจัดให้','tables'),2);
+ $('extra').parentElement.querySelector('summary').textContent='คำถอดอ้างอิงตามบริเวณ';
+ document.querySelector('.note').textContent='รายการด้านบนเรียงตามรหัสบรรทัดที่แต่ละรุ่นส่งให้อ่าน กรอบเส้นประแสดงตำแหน่งที่เปลี่ยนลำดับในมุมมองทดลอง ข้อความ OCR ทั้งหน้าคงเดิม';
+}else if(chartTables){
+ document.title='PruksaOCR · แยกตารางออกจากกราฟ';
+ document.querySelector('header span').textContent='แยกตารางออกจากกราฟ';
+ $('mode').options[0].text='รุ่นทดลองก่อนดูผล';
+ $('mode').options[1].text='รุ่นล่าสุดก่อนแยกตาราง';
+ $('mode').add(new Option('ปรับเพิ่มหลังเห็นผล · ทดสอบซ้ำ','refined'));
+ $('filter').add(new Option('เปลี่ยนจากกราฟเป็นตาราง','changed'),1);
+ $('filter').add(new Option('เปลี่ยนแล้วผิด','regressed'),2);
+}
+pages.forEach((p,i)=>$('page').add(new Option((i+1)+' / '+pages.length+'   '+p.id+(bodyTables&&p.marks.length?' · ขีด '+p.marks.length:'')+(p.mixed?' · กรอบร่วม':p.changes?.length?' · '+p.changes.length+' กรอบที่เปลี่ยน':''),i)));
+$('page').value=Math.max(0,pages.findIndex(p=>bodyTables?p.marks.length:(detached||gridCheck||sparse)?p.changes.length:confirmation?p.reordered.length:chartTables?p.mixed:p.id==='ty_6BA3DF6E'));
+function render(){
+ const data=pages[+$('page').value],p=data[$('mode').value],f=$('filter').value;
+ const simulation=bodyTables&&['masked','restored'].includes($('mode').value);
+ const changed=new Set(detached&&$('mode').value==='latest'?data.legacyChanges:simulation?data.simulated:!confirmation&&$('mode').value==='refined'?data.replayChanges:data.changes);
+ const photo=node('img');photo.alt=data.id;photo.src=data.source;
+ $('picture').replaceChildren(photo);$('items').replaceChildren();$('stats').replaceChildren();
+ $('line').textContent=chartTables?('กรอบที่เปลี่ยนจากกราฟเป็นตาราง '+changed.size+' กรอบ · '+($('mode').value==='refined'?'ผลหลังปรับกฎด้วยชุดนี้':'เทียบรุ่นทดลองก่อนดูผลกับรุ่นล่าสุด')):'เลือกกรอบบนภาพหรือจากรายการด้านล่าง';
+ if(detached){
+   const group={detached:'ตารางใต้ป้ายแกน',attached:'ตารางติดกราฟ',adjacent:'ตารางใกล้กราฟ',control:'หน้าควบคุม'};
+   $('line').textContent=group[data.group]+' · กฎใหม่ย้ายจากเนื้อหา '+changed.size+' กรอบ';
+ }else if(gridCheck){
+   const group={embedded:'ตารางติดกราฟ',detached:'ตารางแยกใต้กราฟ',control:'หน้าควบคุม'};
+   $('line').textContent=group[data.group]+' · รุ่นทดลองย้ายเข้าตาราง '+changed.size+' กรอบ';
+ }else if(bodyTables){
+   $('line').textContent=(simulation?'จำลองป้ายตารางหาย · ':'ผลจริง · ')+(data.grids?'ตารางใต้กราฟ '+data.grids+' ชุด':'หน้าควบคุม')+' · รุ่นทดลองย้าย '+changed.size+' กรอบ · พิกัดขีดที่เสนอ '+data.marks.length+' จุด';
+ }else if(sparse){
+   const group={sparse:'ชุดหลัก · ตารางใต้กราฟ',control:'ชุดควบคุม',standalone:'ตารางเดี่ยว',related:'ชุดเสริม · แม่แบบใกล้เคียง'};
+   $('line').textContent=group[data.group]+' · รุ่นทดลองแยกเพิ่ม '+changed.size+' กรอบ';
+ }else if(confirmation){
+   $('line').textContent=(data.grids?'ตารางใต้กราฟ '+data.grids+' ชุด':'หน้าควบคุม')+' · แยก '+changed.size+' กรอบ · เปลี่ยนลำดับ '+data.reordered.length+' ตำแหน่ง'+(data.total?' · ผลจับคู่ของรุ่นทดลองตรงช่อง '+data.matched+'/'+data.total+' ตรงทั้งช่องและข้อความ '+data.exact+'/'+data.total:'');
+ }
+ $('reference').textContent=data.reference;$('output').textContent=p.output;
+ $('extra').textContent=Object.entries(data.extra).map(([k,t])=>label(k)+'\n'+t).join('\n\n')||'ไม่มีคำถอดเพิ่มเติม';
+ const n=p.lines.length, ok=p.lines.filter(l=>l.assigned===l.expected).length;
+ for(const [v,t] of [[p.score.toFixed(2)+'%','OCR ทั้งหน้า'],[ok+'/'+n,'จำแนกถูก'],detached||gridCheck||confirmation||sparse||bodyTables?[p.table===null?'—':p.table.toFixed(2)+'%','ข้อความตาราง']:[p.lines.filter(l=>l.flagged).length,'กรอบควรตรวจ']]){
+    const e=node('div',t);e.prepend(node('b',v));$('stats').append(e)
+ }
+ if(bodyTables&&f==='marks'){
+   data.marks.forEach(([x,y,r,b],i)=>{
+     const box=node('button'),item=node('button','จุดที่ '+(i+1)+' · ('+x+', '+y+')');
+     box.className='flag';box.setAttribute('aria-label',item.textContent);
+     Object.assign(box.style,{left:(x-6)/p.w*100+'%',top:(y-6)/p.h*100+'%',width:(r-x+12)/p.w*100+'%',height:(b-y+12)/p.h*100+'%'});
+     box.onclick=item.onclick=()=>{
+       document.querySelectorAll('.selected').forEach(e=>e.classList.remove('selected'));
+       box.classList.add('selected');item.classList.add('selected');
+       $('line').textContent='พิกัดที่เสนอจากภาพ · '+[x,y,r,b].join(', ')+' · ไม่มีการเติมขีดในข้อความ';
+       box.scrollIntoView({block:'nearest'});
+     };
+     $('picture').append(box);$('items').append(item)
+   });
+   if(!data.marks.length)$('items').textContent='ไม่มีพิกัดขีดที่เสนอในหน้านี้';
+   return;
+ }
+ (p.sequence||p.lines.map((_,i)=>i)).forEach(i=>{
+   const l=p.lines[i];
+   if(f==='tables'&&l.assigned!=='table')return;
+   if(f==='off'||f==='wrong'&&l.assigned===l.expected||f==='review'&&!l.flagged)return;
+   if((f==='changed'||f==='regressed')&&!changed.has(i))return;
+   if(f==='regressed'&&data.regions.lines[i].expected!=='chart')return;
+   const [x,y,r,b]=l.box, box=node('button'),item=node('button','#'+i+' · '+label(l.assigned)+'   '+l.text);
+   box.title=item.textContent;box.setAttribute('aria-label',box.title);box.classList.toggle('flag',l.flagged);
+   Object.assign(box.style,{left:x/p.w*100+'%',top:y/p.h*100+'%',width:(r-x)/p.w*100+'%',height:(b-y)/p.h*100+'%'});
+   box.style.setProperty('--ink',kinds[$('truth').checked?l.expected:l.assigned][1]);
+   box.onclick=item.onclick=event=>{
+     document.querySelectorAll('.selected').forEach(e=>e.classList.remove('selected'));
+     box.classList.add('selected');item.classList.add('selected');
+     $('line').replaceChildren(node('strong','#'+i+' · ระบบ '+label(l.assigned)+' · อ้างอิง '+label(l.expected)),node('div',l.text));
+     (event.currentTarget===box?item:box).scrollIntoView({block:'nearest'})
+   };
+   $('picture').append(box);$('items').append(item)
+ });
+ if(!$('items').children.length)$('items').textContent='ไม่มีกรอบที่ตรงเงื่อนไข';
+}
+for(const k of ['mode','page','truth','filter'])$(k).onchange=render;
+function move(step){$('page').value=(+$('page').value+step+pages.length)%pages.length;render()}
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);render();
+</script></html>

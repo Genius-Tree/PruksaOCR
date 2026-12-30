@@ -1,0 +1,289 @@
+{
+  "baseline_commit": "73c04dc88b04fa7f05c05b12d6d847b4f875aa13",
+  "model_sha256": "2139017c3fb936d877c052018ef299a4c7719e2f83676d0f3f9a26d32917396e",
+  "model_bytes": 108555,
+  "baseline_cached": true,
+  "baseline_first_page_rechecked_per_set": {
+    "docbench/gazette_2026-07-07-00115384_p0000": true,
+    "docbench/parliament_spec_year_68_00001937_p0310": true,
+    "wikisource_l4/ws4_54528": true,
+    "thaiocrbench/64B212A2": true,
+    "ocr104/34": true
+  },
+  "train": {
+    "pages": 232,
+    "books": 103,
+    "book_groups": 102,
+    "page_ids_sha256": "64579732ac1c5b000aafb1b001c8931a9ad62ca953dc7c7e7884f4200de4b3c0",
+    "crops": 22606,
+    "mistakes": 520,
+    "substitutions": 149
+  },
+  "dev": {
+    "pages": 64,
+    "books": 26,
+    "book_groups": 26,
+    "page_ids_sha256": "440a9ad96933c01925421caa8661b4bd512be0f3754b608553c5608bd3075e77",
+    "lines": 1270,
+    "candidates": 456,
+    "pixels": {
+      "harmed": 13,
+      "fixed": 10,
+      "unaligned": 18,
+      "still_wrong": 1
+    },
+    "confirmed": {
+      "fixed": 7,
+      "unaligned": 8,
+      "harmed": 1
+    },
+    "isolated_page_edits": {
+      "pixels": {
+        "worse": 19,
+        "better": 19,
+        "tied": 4
+      },
+      "confirmed": {
+        "better": 14,
+        "worse": 1,
+        "tied": 1
+      }
+    }
+  },
+  "open_thai_ocr_bench_v1": {
+    "page_ids_sha256": "13c9df8677d4cf11d659b0d4859d642c42e09d9bb846883172b73478bcf585f5",
+    "scorer_sha256": "0cc2776dc9cacd5046a4fab706cb5e7e1a02bf312335c749c391c5d031754cf2",
+    "overall": {
+      "pages": 415,
+      "baseline_accuracy_pct": 88.33375838895954,
+      "visual_accuracy_pct": 88.36604806672334,
+      "delta_pp": 0.03228967776380265,
+      "changed": 31,
+      "better": 23,
+      "worse": 6,
+      "same_cer": 386
+    },
+    "delta_pp_ci95": [
+      0.0016820936565739,
+      0.09132595216909294
+    ],
+    "isolated_edit_diagnostics": {
+      "base": {
+        "better": 22,
+        "worse": 3,
+        "tied": 2
+      },
+      "mark_replaced": {
+        "better": 5,
+        "worse": 3,
+        "tied": 1
+      }
+    },
+    "sets": {
+      "royal_gazette": {
+        "pages": 47,
+        "baseline_accuracy_pct": 94.93400940301164,
+        "visual_accuracy_pct": 94.93400940301164,
+        "delta_pp": 0.0,
+        "changed": 0,
+        "better": 0,
+        "worse": 0,
+        "same_cer": 47
+      },
+      "budget": {
+        "pages": 54,
+        "baseline_accuracy_pct": 75.10591896958805,
+        "visual_accuracy_pct": 75.10591896958805,
+        "delta_pp": 0.0,
+        "changed": 0,
+        "better": 0,
+        "worse": 0,
+        "same_cer": 54
+      },
+      "old_books": {
+        "pages": 61,
+        "baseline_accuracy_pct": 79.82870641182849,
+        "visual_accuracy_pct": 79.83993478749466,
+        "delta_pp": 0.01122837566615853,
+        "changed": 10,
+        "better": 7,
+        "worse": 1,
+        "same_cer": 53
+      },
+      "thaiocrbench": {
+        "pages": 195,
+        "baseline_accuracy_pct": 93.48421644651589,
+        "visual_accuracy_pct": 93.4907582987492,
+        "delta_pp": 0.006541852233316048,
+        "changed": 20,
+        "better": 15,
+        "worse": 5,
+        "same_cer": 175
+      },
+      "ocr104": {
+        "pages": 58,
+        "baseline_accuracy_pct": 98.3159407138536,
+        "visual_accuracy_pct": 98.45961887477314,
+        "delta_pp": 0.1436781609195404,
+        "changed": 1,
+        "better": 1,
+        "worse": 0,
+        "same_cer": 57
+      }
+    },
+    "guarded_isolated_substitutions": {
+      "base": {
+        "better": 22,
+        "worse": 3,
+        "tied": 2
+      },
+      "vowel": {
+        "better": 5,
+        "worse": 3,
+        "tied": 1
+      },
+      "tone": {
+        "better": 0,
+        "worse": 0,
+        "tied": 0
+      }
+    },
+    "raw_pages_checked": 415,
+    "changed_pages": {
+      "ocr104/57": {
+        "baseline_cer": 0.08333333333333333,
+        "visual_cer": 0.0
+      },
+      "thaiocrbench/05D1D2E1": {
+        "baseline_cer": 0.004228329809725159,
+        "visual_cer": 0.0028188865398167725
+      },
+      "thaiocrbench/08A1628F": {
+        "baseline_cer": 0.028606456885982835,
+        "visual_cer": 0.027789129546383327
+      },
+      "thaiocrbench/0B0966A3": {
+        "baseline_cer": 0.06746911624960406,
+        "visual_cer": 0.06778587266392144
+      },
+      "thaiocrbench/1A833A5A": {
+        "baseline_cer": 0.038651315789473686,
+        "visual_cer": 0.039473684210526314
+      },
+      "thaiocrbench/1B0AD18A": {
+        "baseline_cer": 0.0019047619047619048,
+        "visual_cer": 0.0015238095238095239
+      },
+      "thaiocrbench/213B2F80": {
+        "baseline_cer": 0.15085932527052834,
+        "visual_cer": 0.1511775938892425
+      },
+      "thaiocrbench/30BEE697": {
+        "baseline_cer": 0.015235457063711912,
+        "visual_cer": 0.014542936288088643
+      },
+      "thaiocrbench/322DB7DB": {
+        "baseline_cer": 0.0007022471910112359,
+        "visual_cer": 0.00035112359550561797
+      },
+      "thaiocrbench/39BF7C57": {
+        "baseline_cer": 0.0176,
+        "visual_cer": 0.0192
+      },
+      "thaiocrbench/52A433B2": {
+        "baseline_cer": 0.04175152749490835,
+        "visual_cer": 0.04226069246435845
+      },
+      "thaiocrbench/6AE45D11": {
+        "baseline_cer": 0.0035026269702276708,
+        "visual_cer": 0.002918855808523059
+      },
+      "thaiocrbench/6BA97DBE": {
+        "baseline_cer": 0.017607771706132362,
+        "visual_cer": 0.01700060716454159
+      },
+      "thaiocrbench/77155F88": {
+        "baseline_cer": 0.0041753653444676405,
+        "visual_cer": 0.0027835768963117608
+      },
+      "thaiocrbench/85252C85": {
+        "baseline_cer": 0.16945996275605213,
+        "visual_cer": 0.16883923029174425
+      },
+      "thaiocrbench/961DC4EB": {
+        "baseline_cer": 0.09137803979366249,
+        "visual_cer": 0.09064112011790715
+      },
+      "thaiocrbench/A6044BDC": {
+        "baseline_cer": 0.015957446808510637,
+        "visual_cer": 0.010638297872340425
+      },
+      "thaiocrbench/AF432B6A": {
+        "baseline_cer": 0.15484739676840215,
+        "visual_cer": 0.15439856373429084
+      },
+      "thaiocrbench/B4E5B000": {
+        "baseline_cer": 0.11232544019429265,
+        "visual_cer": 0.11171827565270188
+      },
+      "thaiocrbench/D78C8F3F": {
+        "baseline_cer": 0.008633093525179856,
+        "visual_cer": 0.007194244604316547
+      },
+      "thaiocrbench/DBC7753F": {
+        "baseline_cer": 0.02889908256880734,
+        "visual_cer": 0.02798165137614679
+      },
+      "wikisource_l4/ws4_37348": {
+        "baseline_cer": 0.11477987421383648,
+        "visual_cer": 0.1139937106918239
+      },
+      "wikisource_l4/ws4_37761": {
+        "baseline_cer": 0.1502843216896832,
+        "visual_cer": 0.1502843216896832
+      },
+      "wikisource_l4/ws4_42417": {
+        "baseline_cer": 0.10880829015544041,
+        "visual_cer": 0.10751295336787564
+      },
+      "wikisource_l4/ws4_45530": {
+        "baseline_cer": 0.18849840255591055,
+        "visual_cer": 0.18796592119275826
+      },
+      "wikisource_l4/ws4_45570": {
+        "baseline_cer": 0.6805194805194805,
+        "visual_cer": 0.6805194805194805
+      },
+      "wikisource_l4/ws4_52509": {
+        "baseline_cer": 0.12734584450402145,
+        "visual_cer": 0.128686327077748
+      },
+      "wikisource_l4/ws4_54528": {
+        "baseline_cer": 0.3452054794520548,
+        "visual_cer": 0.34383561643835614
+      },
+      "wikisource_l4/ws4_63584": {
+        "baseline_cer": 0.1522359657469077,
+        "visual_cer": 0.15128449096098953
+      },
+      "wikisource_l4/ws4_75763": {
+        "baseline_cer": 0.26791808873720135,
+        "visual_cer": 0.26621160409556316
+      },
+      "wikisource_l4/ws4_76033": {
+        "baseline_cer": 0.19040247678018576,
+        "visual_cer": 0.18885448916408668
+      }
+    },
+    "normalized_reference_chars": 446460,
+    "total_edit_distance": {
+      "baseline": 48284,
+      "visual": 48263
+    },
+    "largest_page_effect": {
+      "id": "ocr104/57",
+      "reference_chars": 12,
+      "delta_pp_without_page": 0.0035540455798954707
+    }
+  }
+}

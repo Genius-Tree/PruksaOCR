@@ -83,6 +83,41 @@ def main(argv=None):
                          "(build: python -m aksonocr_lite.lm build corpus.txt model.npz)")
     ap.add_argument("--second-rec", default=None, metavar="ONNX",
                     help="weights of a second recognizer, asked about lines the first is unsure of and lines with digits")
+    ap.add_argument("--thai-visual-path", help="experimental Thai verifier (.npz) for substitutions only, "
+                    "preserving existing vowel and tone positions")
+    ap.add_argument("--thai-consonants-only", action="store_true",
+                    help="allow the Thai visual verifier to change consonants only")
+    repeat = ap.add_mutually_exclusive_group()
+    repeat.add_argument("--thai-repeat", action="store_true",
+                        help="require a repeated common word in the same document, consonants only")
+    repeat.add_argument("--thai-repeat-bonus", action="store_true",
+                        help="use repeated words as supporting evidence for Thai consonants only")
+    repeat.add_argument("--thai-context-names", action="store_true",
+                        help="use the Thai repeat bonus with context-sensitive protection for names")
+    ap.add_argument("--thai-overlap", action="store_true",
+                    help="re-read full Thai lines to verify short overlapping noise rows (experimental, pages only)")
+    ap.add_argument("--thai-ornaments", action="store_true",
+                    help="extend --thai-overlap to visually verified Latin noise and decorative rules (pages only)")
+    ap.add_argument("--thai-recovery", action="store_true",
+                    help="insert missing printed Thai text from unboxed ink after verification (experimental, pages only)")
+    ap.add_argument("--thai-reading-order", action="store_true",
+                    help="reorder intact Thai boxes by position after OCR (experimental, pages only)")
+    ap.add_argument("--thai-line-segmentation", action="store_true",
+                    help="regroup existing Thai OCR boxes into visual lines (experimental, pages only)")
+    ap.add_argument("--thai-small-boxes", action="store_true",
+                    help="move raised right-edge markers after their Thai text, preserving all characters (experimental)")
+    ap.add_argument("--thai-quote-pairs", action="store_true",
+                    help="report visual Thai quote pairs in page audit issues (experimental)")
+    ap.add_argument("--thai-quote-order", action="store_true",
+                    help="also reorder detached closing quotes confirmed by paired ink (experimental)")
+    ap.add_argument("--thai-regions", action="store_true",
+                    help="include read-only text region metadata in JSON")
+    ap.add_argument("--thai-chart-tables", action="store_true",
+                    help="separate data grids within chart regions in JSON (implies --thai-regions)")
+    ap.add_argument("--region-reference", type=Path,
+                    help="compare a single page with a UTF-8 transcript after OCR (implies --thai-regions, JSON only)")
+    ap.add_argument("--thai-quote-adaptive", action="store_true",
+                    help="report extra Thai quote pairs using local thresholds and two image scales (read-only)")
     ap.add_argument("--line-flip", choices=["on", "off", "auto"], default="auto",
                     help="180-deg line re-read: auto (uncertain lines only, default), on (always), off")
     ap.add_argument("--audit", action="store_true",
@@ -95,8 +130,20 @@ def main(argv=None):
                     help="opt-in conservative AksonNum-H64 rescue on syntax-error / low-margin numeric cells (audited)")
     ap.add_argument("--quiet", "-q", action="store_true")
     a = ap.parse_args(argv)
+    reference = None
+    if a.region_reference is not None:
+        if len(a.inputs) != 1 or a.format != "json":
+            ap.error("--region-reference requires one input and --format json")
+        reference = a.region_reference.read_text(encoding="utf-8-sig")
+        if not reference.strip():
+            ap.error("--region-reference is empty")
+        a.thai_regions = True
     if a.no_lm and a.lm_path:
         ap.error("--lm-path has no effect together with --no-lm")
+    if a.thai_consonants_only and not a.thai_visual_path:
+        ap.error("--thai-consonants-only requires --thai-visual-path")
+    if (a.thai_repeat or a.thai_repeat_bonus or a.thai_context_names) and (not a.thai_visual_path or a.no_lm):
+        ap.error("Thai repeat policies require --thai-visual-path and the language model")
 
     from . import load
 
@@ -114,6 +161,15 @@ def main(argv=None):
         skip_watermark=not a.keep_watermark, raised_numbers=not a.no_raised_numbers,
         line_image=not a.no_line_image, line_fallback=not a.no_line_fallback,
         lm=not a.no_lm, lm_path=a.lm_path, second_rec_path=a.second_rec,
+        thai_visual_path=a.thai_visual_path,
+        thai_consonants_only=a.thai_consonants_only, thai_repeat=a.thai_repeat,
+        thai_repeat_bonus=a.thai_repeat_bonus, thai_context_names=a.thai_context_names,
+        thai_overlap=a.thai_overlap, thai_ornaments=a.thai_ornaments,
+        thai_recovery=a.thai_recovery, thai_reading_order=a.thai_reading_order,
+        thai_line_segmentation=a.thai_line_segmentation, thai_small_boxes=a.thai_small_boxes,
+        thai_quote_pairs=a.thai_quote_pairs, thai_quote_order=a.thai_quote_order,
+        thai_quote_adaptive=a.thai_quote_adaptive, thai_regions=a.thai_regions,
+        thai_chart_tables=a.thai_chart_tables,
         audit=a.audit or (verifier_val is not None), audit_threshold=a.audit_threshold,
         verifier=verifier_val, verifier_dir=a.verifier_dir, numeric_rescue=a.numeric_rescue,
     )
@@ -125,7 +181,16 @@ def main(argv=None):
         t0 = time.time()
         pages = list(conv.convert(src, max_pages=a.max_pages))
         if a.format == "json":
-            body = json.dumps({"source": src, "pages": [p.to_dict() for p in pages]}, ensure_ascii=False, indent=1)
+            output = {"source": src, "pages": [p.to_dict() for p in pages]}
+            if reference is not None:
+                from .thai_regions import audit_reference, audit_body
+                if len(pages) != 1:
+                    ap.error("--region-reference requires one output page")
+                output["transcript_review"] = {
+                    "visual": audit_reference(pages[0], reference),
+                    "unmatched_body": audit_body(pages[0], reference),
+                }
+            body = json.dumps(output, ensure_ascii=False, indent=1)
         else:
             sep = "\n\n<!-- page break -->\n\n" if a.format == "md" else "\n\n\f"
             body = sep.join(p.markdown if a.format == "md" else p.text for p in pages)

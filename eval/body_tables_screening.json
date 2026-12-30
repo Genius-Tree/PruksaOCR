@@ -1,0 +1,260 @@
+{
+  "previous": 3883,
+  "train": 232,
+  "dev": 64,
+  "plan_sha256": "694b54731d29ea9af62a10cb6d8cb79c8785c6de50b94e8525a924c738cd27ce",
+  "checks": [
+    {
+      "key": "school11",
+      "nearest": null,
+      "phash_distance": 18,
+      "max_similarity": 38.79381,
+      "reference_sha256": "4321597ddf73c16fdcba0393cd785073fb6896db45113bc2dfb1c7b64feb2092"
+    },
+    {
+      "key": "school13",
+      "nearest": "bt_school11",
+      "phash_distance": 8,
+      "max_similarity": 45.08393,
+      "reference_sha256": "4f5c8616cb831869003c37d8af0d33bb2f887f59127d640f679e881169ff43ed"
+    },
+    {
+      "key": "school14",
+      "nearest": "bt_school13",
+      "phash_distance": 4,
+      "max_similarity": 49.34153,
+      "reference_sha256": "eee124ac53dc1afa4593d42c112c404da4df1d13a002a3863eee26293d5b75c6"
+    },
+    {
+      "key": "school15",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 43.37121,
+      "reference_sha256": "9f08cc790663588d083b015f8958cc5d42f79289f912dc138cf53b217394d1cd"
+    },
+    {
+      "key": "school16",
+      "nearest": "bt_school15",
+      "phash_distance": 6,
+      "max_similarity": 42.69474,
+      "reference_sha256": "8d491ed64ee994fe2d15d1672c509eaa826530b79d155d5a916714092379b2fa"
+    },
+    {
+      "key": "school18",
+      "nearest": "bt_school16",
+      "phash_distance": 8,
+      "max_similarity": 68.18951,
+      "reference_sha256": "abe3729afdf6885cafca0467722abd32d90c89dc96f1c175b33821cd3c19da35"
+    },
+    {
+      "key": "school19",
+      "nearest": "bt_school16",
+      "phash_distance": 6,
+      "max_similarity": 51.58769,
+      "reference_sha256": "ce81c070e21c6bac78e573fb7cfe6062280ddcc10c6cd686d54f20338de0d7b5"
+    },
+    {
+      "key": "school21",
+      "nearest": "bt_school18",
+      "phash_distance": 8,
+      "max_similarity": 57.38523,
+      "reference_sha256": "f8e1e98ef9d57b531a3e1df49a19c62d74247b6192742cba1a6ec6789e98fc09"
+    },
+    {
+      "key": "school12",
+      "nearest": "bt_school13",
+      "phash_distance": 8,
+      "max_similarity": 50.35587,
+      "reference_sha256": "8fc3c5a177066b237caa5a2813f97c139bb70fd5580f87c67b8b1f9d7f20c70c"
+    },
+    {
+      "key": "school25",
+      "nearest": null,
+      "phash_distance": 18,
+      "max_similarity": 34.0678,
+      "reference_sha256": "ef34a4db471373cc768ddff9e43e67319ee9a80f019faeae4f252ca9a8279a8e"
+    },
+    {
+      "key": "target153",
+      "nearest": null,
+      "phash_distance": 10,
+      "max_similarity": 33.57558,
+      "reference_sha256": "0fa3718462f36563200cd23159cca54b17b2db26bf4431059bd306ff253a3f96"
+    },
+    {
+      "key": "target163",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 40.86799,
+      "reference_sha256": "1fd34b95a44f86d47b19eb3bcbc732cf3db2afbb6345d8f8460153567ef2ac00"
+    },
+    {
+      "key": "target164",
+      "nearest": null,
+      "phash_distance": 10,
+      "max_similarity": 59.79819,
+      "reference_sha256": "5dc13b0e9402d3f4f24a3b11ed84cf6b8a4ed3b54afaa799f0f13548b9a5c6bb"
+    },
+    {
+      "key": "target181",
+      "nearest": "ws3_37906",
+      "phash_distance": 8,
+      "max_similarity": 38.29615,
+      "reference_sha256": "173087c6485b59a1f92a4b94e0b564ec6bb8c275e5b9d887df8a6a3e4a33d226"
+    },
+    {
+      "key": "target286",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 36.14111,
+      "reference_sha256": "0c836b627f803563d938bd1eda537499dab64ee6860b29403cac5ee38eb21bae"
+    },
+    {
+      "key": "target182",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 51.69562,
+      "reference_sha256": "33397c8e4cea5147843f611922daac8450cf0a28f820e8875b585bb698e0139c"
+    },
+    {
+      "key": "grade53",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 30.48593,
+      "reference_sha256": "edf8c0879960eb1fa7e8de1b0fee3ae8af666aea20d50db27e84ef0739e96309"
+    },
+    {
+      "key": "grade55",
+      "nearest": "ws3_61334",
+      "phash_distance": 8,
+      "max_similarity": 42.60652,
+      "reference_sha256": "847de74f28c6031f83ef8d7cda5f6266b5dbd2501f46669175a73a4d6fc18e19"
+    },
+    {
+      "key": "grade62",
+      "nearest": null,
+      "phash_distance": 10,
+      "max_similarity": 74.97382,
+      "reference_sha256": "0c342343ff426570113f1ccb7f62336c14219b25201b48b2599292f6a9d6830e"
+    },
+    {
+      "key": "grade66",
+      "nearest": "bt_grade53",
+      "phash_distance": 6,
+      "max_similarity": 72.89398,
+      "reference_sha256": "088a6038bd5f40253aee3703ace44c7bd8a4502f59e23a8c633005a671716271"
+    },
+    {
+      "key": "grade69",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 69.47891,
+      "reference_sha256": "470132cb82772193398967774908895243abeb4a2a08b697c9566be0dd369d77"
+    },
+    {
+      "key": "grade72",
+      "nearest": null,
+      "phash_distance": 10,
+      "max_similarity": 77.23133,
+      "reference_sha256": "0b242bb64474caee3786032905a9a38489968c445421808d5d86817a59697dbf"
+    },
+    {
+      "key": "nkt13",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 30.45832,
+      "reference_sha256": "b8362522ab9b783e14e96554c10ecdbf0b69e31bbde0ba983088e8cdf14d6156"
+    },
+    {
+      "key": "rice2",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 32.90191,
+      "reference_sha256": "251522a40bdcca5957e9255bc02a0fe6ffa5323cf2fe27e2188642ed62d06627"
+    },
+    {
+      "key": "dss68",
+      "nearest": null,
+      "phash_distance": 16,
+      "max_similarity": 33.44201,
+      "reference_sha256": "d3270865084ff5216ec4d52cf57169be2ad70344b05e623403c558d28959ede5"
+    },
+    {
+      "key": "dss73",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 59.45493,
+      "reference_sha256": "e97ace43059051d670e1fcba2792bf3c23b1e3f3151b27e284d2a8259eff84f7"
+    },
+    {
+      "key": "dss75",
+      "nearest": null,
+      "phash_distance": 18,
+      "max_similarity": 52.60455,
+      "reference_sha256": "eb448c43793a29632021ed77c684dfc9a5b0d19925f1406edf466b482a20bfe2"
+    },
+    {
+      "key": "nkt19",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 29.94076,
+      "reference_sha256": "dc3e5213358fb636234e61b03471a1c3bf17b690313948a14d7c4cfbfd1f9503"
+    },
+    {
+      "key": "rubber9",
+      "nearest": null,
+      "phash_distance": 10,
+      "max_similarity": 30.76537,
+      "reference_sha256": "2ae06b69de42850b6fbbb79c5b9eb2a16928c155b16b743920b02a5429523e25"
+    },
+    {
+      "key": "rubber10",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 42.71372,
+      "reference_sha256": "9fef078358437ab7448176f80aa603e9b1721e67a8e79edb90f9b1e54870df5e"
+    },
+    {
+      "key": "skru15",
+      "nearest": null,
+      "phash_distance": 16,
+      "max_similarity": 28.09612,
+      "reference_sha256": "ce89333668535e47a0e831250e98bf334a0f1a2b159e614a7738aa87af96b8f9"
+    },
+    {
+      "key": "skru23",
+      "nearest": null,
+      "phash_distance": 16,
+      "max_similarity": 25.35948,
+      "reference_sha256": "428e4da98cd23461f0df49af623ce0e021ba848f931bad48851932695b3a6086"
+    },
+    {
+      "key": "ubu10",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 33.49153,
+      "reference_sha256": "f8627deea67949afffc3d46dab840dbfc7ec33f88d028f88442932aca99ac613"
+    },
+    {
+      "key": "ubu16",
+      "nearest": null,
+      "phash_distance": 12,
+      "max_similarity": 32.59153,
+      "reference_sha256": "842734316e9ce573caa15cc657834f72c1c13c8b4dff183a6043e71c272a962f"
+    },
+    {
+      "key": "water39",
+      "nearest": null,
+      "phash_distance": 16,
+      "max_similarity": 46.10778,
+      "reference_sha256": "93c7ba395881c8e78f2cc86359fd5fff1c16928790bcbb2fdbf3f5e4a26fbb28"
+    },
+    {
+      "key": "exam21",
+      "nearest": null,
+      "phash_distance": 14,
+      "max_similarity": 34.30844,
+      "reference_sha256": "69ff2c64ffe8433841600a81fbbb1dc9fefe28e45657c8c97c4cf645e5335cf1"
+    }
+  ]
+}

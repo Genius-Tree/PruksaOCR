@@ -53,6 +53,16 @@ def test_a_tilted_line_gets_its_marks_back():
     assert len(absorb_mark_strips([turn(strip), turn(line)], img)) == 1
 
 
+def test_mark_strip_height_tolerates_float32_roundoff_only():
+    img, line, strip = marks_page()
+    # The 54 px strip lies exactly at 1.2 times the 45 px ink height.
+    # Projecting the rotated box can give a height just below that boundary.
+    strip[2:, 1] = np.nextafter(np.float32(130), np.float32(0))
+    assert len(absorb_mark_strips([strip, line], img)) == 1
+    strip[2:, 1] = 129.99
+    assert len(absorb_mark_strips([strip, line], img)) == 2
+
+
 def test_a_real_line_above_is_kept():
     img = page()
     letters(img, 40, 640, 120, 160, 30)

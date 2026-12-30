@@ -10,6 +10,9 @@ bench/runner/
 bench/aksonocr_api_bench.py
 tools/export_rec.py
 .cache/
+.venv/
+.claude/worktrees/
+.DS_Store
 web/node_modules/
 web/dist/
 web/public/ort/

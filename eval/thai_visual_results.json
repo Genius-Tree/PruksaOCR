@@ -1,0 +1,292 @@
+{
+  "baseline_commit": "73c04dc88b04fa7f05c05b12d6d847b4f875aa13",
+  "model_sha256": "18a31acbe42b1092bfac6f083e2bd22834a9b80b3da083893a24855afbf0edc9",
+  "open_thai_ocr_bench_v1": {
+    "overall": {
+      "pages": 415,
+      "baseline_accuracy_pct": 88.33375838895954,
+      "visual_accuracy_pct": 88.3298885284233,
+      "delta_pp": -0.0038698605362430527,
+      "changed": 37,
+      "better": 14,
+      "worse": 18,
+      "same_cer": 383
+    },
+    "delta_pp_ci95": [
+      -0.008028629573790982,
+      0.00015349422190257558
+    ],
+    "isolated_edit_diagnostics": {
+      "mark_added": {
+        "better": 2,
+        "worse": 7,
+        "tied": 1
+      },
+      "mark_replaced": {
+        "better": 7,
+        "worse": 4,
+        "tied": 1
+      },
+      "mark_removed": {
+        "better": 4,
+        "worse": 18,
+        "tied": 0
+      },
+      "base": {
+        "better": 5,
+        "worse": 3,
+        "tied": 0
+      }
+    },
+    "sets": {
+      "royal_gazette": {
+        "pages": 47,
+        "baseline_accuracy_pct": 94.93400940301164,
+        "visual_accuracy_pct": 94.93400940301164,
+        "delta_pp": 0.0,
+        "changed": 0,
+        "better": 0,
+        "worse": 0,
+        "same_cer": 47
+      },
+      "budget": {
+        "pages": 54,
+        "baseline_accuracy_pct": 75.10591896958805,
+        "visual_accuracy_pct": 75.10096054610156,
+        "delta_pp": -0.004958423486486896,
+        "changed": 3,
+        "better": 0,
+        "worse": 2,
+        "same_cer": 52
+      },
+      "old_books": {
+        "pages": 61,
+        "baseline_accuracy_pct": 79.82870641182849,
+        "visual_accuracy_pct": 79.81519461644451,
+        "delta_pp": -0.013511795383969183,
+        "changed": 15,
+        "better": 3,
+        "worse": 9,
+        "same_cer": 49
+      },
+      "thaiocrbench": {
+        "pages": 195,
+        "baseline_accuracy_pct": 93.48421644651589,
+        "visual_accuracy_pct": 93.48333736270513,
+        "delta_pp": -0.0008790838107591847,
+        "changed": 19,
+        "better": 11,
+        "worse": 7,
+        "same_cer": 177
+      },
+      "ocr104": {
+        "pages": 58,
+        "baseline_accuracy_pct": 98.3159407138536,
+        "visual_accuracy_pct": 98.3159407138536,
+        "delta_pp": 0.0,
+        "changed": 0,
+        "better": 0,
+        "worse": 0,
+        "same_cer": 58
+      }
+    },
+    "pages_with_digit_stream_changed": 0
+  },
+  "synthetic_thai_lines": {
+    "both": {
+      "clean_hires": {
+        "lines": 480,
+        "characters": 14220,
+        "baseline_errors": 1,
+        "visual_errors": 1,
+        "baseline_exact": 479,
+        "visual_exact": 479,
+        "changed": 0,
+        "better": 0,
+        "worse": 0,
+        "examples": []
+      },
+      "low_150dpi": {
+        "lines": 480,
+        "characters": 14220,
+        "baseline_errors": 5,
+        "visual_errors": 4,
+        "baseline_exact": 475,
+        "visual_exact": 476,
+        "changed": 1,
+        "better": 1,
+        "worse": 0,
+        "examples": [
+          {
+            "font": "Thasadith-Regular",
+            "truth": "ผู้ซื้อบ้านลงชื่อในสัญญา",
+            "baseline": "ผู้ซื้อบ้านสงชื่อในสัญญา",
+            "visual": "ผู้ซื้อบ้านลงชื่อในสัญญา"
+          }
+        ]
+      },
+      "tiny_font": {
+        "lines": 480,
+        "characters": 14220,
+        "baseline_errors": 20,
+        "visual_errors": 16,
+        "baseline_exact": 461,
+        "visual_exact": 465,
+        "changed": 4,
+        "better": 4,
+        "worse": 0,
+        "examples": [
+          {
+            "font": "Mitr-Regular",
+            "truth": "ฝ่ายบัญชียื่นคำร้องขอคืนเงิน",
+            "baseline": "ฝ่ายบัญชียืนคำร้องขอคืนเงิน",
+            "visual": "ฝ่ายบัญชียื่นคำร้องขอคืนเงิน"
+          },
+          {
+            "font": "Mitr-Regular",
+            "truth": "ผู้จัดการส่วนกลางยื่นคำร้องขอคืนเงิน",
+            "baseline": "ผู้จัดการส่วนกลางยืนคำร้องขอคืนเงิน",
+            "visual": "ผู้จัดการส่วนกลางยื่นคำร้องขอคืนเงิน"
+          },
+          {
+            "font": "Mitr-Regular",
+            "truth": "ผู้รับมอบอำนาจยื่นคำร้องขอคืนเงิน",
+            "baseline": "ผู้รับมอบอำนาจยืนคำร้องขอคืนเงิน",
+            "visual": "ผู้รับมอบอำนาจยื่นคำร้องขอคืนเงิน"
+          },
+          {
+            "font": "Thasadith-Regular",
+            "truth": "ผู้รับมอบอำนาจลงชื่อในสัญญา",
+            "baseline": "ผู้รับมอบอำนาจสงชื่อในสัญญา",
+            "visual": "ผู้รับมอบอำนาจลงชื่อในสัญญา"
+          }
+        ]
+      }
+    },
+    "gradient": {
+      "clean_hires": {
+        "lines": 480,
+        "characters": 14220,
+        "baseline_errors": 1,
+        "visual_errors": 1,
+        "baseline_exact": 479,
+        "visual_exact": 479,
+        "changed": 0,
+        "better": 0,
+        "worse": 0,
+        "examples": []
+      },
+      "low_150dpi": {
+        "lines": 480,
+        "characters": 14220,
+        "baseline_errors": 5,
+        "visual_errors": 5,
+        "baseline_exact": 475,
+        "visual_exact": 475,
+        "changed": 0,
+        "better": 0,
+        "worse": 0,
+        "examples": []
+      },
+      "tiny_font": {
+        "lines": 480,
+        "characters": 14220,
+        "baseline_errors": 20,
+        "visual_errors": 19,
+        "baseline_exact": 461,
+        "visual_exact": 462,
+        "changed": 1,
+        "better": 1,
+        "worse": 0,
+        "examples": [
+          {
+            "font": "Mitr-Regular",
+            "truth": "ฝ่ายบัญชียื่นคำร้องขอคืนเงิน",
+            "baseline": "ฝ่ายบัญชียืนคำร้องขอคืนเงิน",
+            "visual": "ฝ่ายบัญชียื่นคำร้องขอคืนเงิน"
+          }
+        ]
+      }
+    },
+    "fourier": {
+      "clean_hires": {
+        "lines": 480,
+        "characters": 14220,
+        "baseline_errors": 1,
+        "visual_errors": 1,
+        "baseline_exact": 479,
+        "visual_exact": 479,
+        "changed": 0,
+        "better": 0,
+        "worse": 0,
+        "examples": []
+      },
+      "low_150dpi": {
+        "lines": 480,
+        "characters": 14220,
+        "baseline_errors": 5,
+        "visual_errors": 5,
+        "baseline_exact": 475,
+        "visual_exact": 475,
+        "changed": 0,
+        "better": 0,
+        "worse": 0,
+        "examples": []
+      },
+      "tiny_font": {
+        "lines": 480,
+        "characters": 14220,
+        "baseline_errors": 20,
+        "visual_errors": 17,
+        "baseline_exact": 461,
+        "visual_exact": 464,
+        "changed": 5,
+        "better": 4,
+        "worse": 1,
+        "examples": [
+          {
+            "font": "Mitr-Regular",
+            "truth": "เจ้าหน้าที่ประจำชั้นยื่นคำร้องขอคืนเงิน",
+            "baseline": "เจ้าหน้าที่ประจำชั้นยืนคำร้องขอคืนเงิน",
+            "visual": "เจ้าหน้าที่ประจำชั้นยื่นคำร้องขอคืนเงิน"
+          },
+          {
+            "font": "Mitr-Regular",
+            "truth": "ฝ่ายบัญชียื่นคำร้องขอคืนเงิน",
+            "baseline": "ฝ่ายบัญชียืนคำร้องขอคืนเงิน",
+            "visual": "ฝ่ายบัญชียื่นคำร้องขอคืนเงิน"
+          },
+          {
+            "font": "Mitr-Regular",
+            "truth": "ผู้เช่าซื้อยื่นคำร้องขอคืนเงิน",
+            "baseline": "ผู้เช่าซื้อยืนคำร้องขอคืนเงิน",
+            "visual": "ผู้เช่าซื้อยื่นคำร้องขอคืนเงิน"
+          },
+          {
+            "font": "Mitr-Regular",
+            "truth": "ผู้รับมอบอำนาจยื่นคำร้องขอคืนเงิน",
+            "baseline": "ผู้รับมอบอำนาจยืนคำร้องขอคืนเงิน",
+            "visual": "ผู้รับมอบอำนาจยื่นคำร้องขอคืนเงิน"
+          },
+          {
+            "font": "Thasadith-Regular",
+            "truth": "เจ้าของห้องชุดรับหนังสือแจ้งหนี้",
+            "baseline": "เจ้าของห้องชุดรับหนังสือแจ้งหนี้",
+            "visual": "เจ้าของห้องชุตรับหนังสือแจ้งหนี้"
+          }
+        ]
+      }
+    }
+  },
+  "synthetic_financial_lines": {
+    "lines": 600,
+    "characters": 12884,
+    "baseline_errors": 532,
+    "visual_errors": 532,
+    "baseline_exact": 457,
+    "visual_exact": 457,
+    "changed": 0,
+    "better": 0,
+    "worse": 0
+  }
+}

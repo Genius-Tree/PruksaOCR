@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>PruksaOCR · ลำดับการอ่านตาราง</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f3;color:#183535;font:16px/1.55 'Sarabun',sans-serif}
+header{background:#123834;color:white;padding:19px 4vw;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:21px;margin:0 auto 0 0}h2{font-size:18px;margin:4px 0 8px}
+select,button{font:inherit;color:inherit;background:white;border:1px solid #bad0c8;border-radius:6px;padding:6px 10px;cursor:pointer}
+header select{color:#163935;max-width:100%}main{width:min(1380px,94%);margin:18px auto}
+nav{display:flex;gap:8px;flex-wrap:wrap}button[aria-pressed=true]{color:white;background:#09685a}
+article{display:grid;grid-template-columns:1.08fr 1fr;gap:20px;margin-top:16px}
+aside,section{padding:16px;border:1px solid #dae1db;border-radius:9px;background:white;min-width:0}
+aside{align-self:start;position:sticky;top:10px}figure{position:relative;margin:0}img{display:block;width:100%}
+#focus{position:absolute;outline:3px solid #a94800;background:#ffba422f;pointer-events:none}
+#stats{display:flex;flex-wrap:wrap;gap:16px 5%;font-size:14px;color:#395b52}strong{display:block;font:600 24px/1.3 system-ui;color:#123834}
+#tokens{display:flex;flex-wrap:wrap;gap:5px;max-height:48vh;overflow:auto;padding:3px}
+#tokens button{padding:3px 7px;font-size:14px}small{color:#4e7168;margin-right:5px}
+#tokens button.heading{background:#e2f0fb;border-color:#8ab9d3}
+#tokens button.changed{background:#fff0d9;border-color:#e7bc87}
+#tokens button:hover,#tokens button:focus,#tokens button.active{background:#ffdaa0;color:#482c16;border-color:#92490d}
+p{margin:12px 0;color:#4c625d;font-size:14px}#ref{white-space:pre-wrap;font-size:14px;overflow-wrap:anywhere}
+summary{cursor:pointer;margin:17px 0 8px;font-weight:600}#note{border-left:3px solid #cc8027;padding-left:12px}
+@media(max-width:850px){article{grid-template-columns:1fr}aside{position:static}h1{width:100%}}
+</style>
+<header><h1>PruksaOCR　/　ลำดับการอ่านตาราง</h1>
+<select id="group" aria-label="ชุดเอกสาร"><option value="real">เอกสารจริง · 30 หน้า</option><option value="synthetic">เอกสารจำลอง · 12 หน้า</option><option value="split">จำลองแยกบล็อกบนภาพจริง</option></select>
+<select id="page" aria-label="หน้า"></select></header>
+<main><nav id="modes"></nav><p id="note"></p>
+<article><aside><figure><img id="scan" alt="ภาพหน้าเอกสาร"><div id="focus" hidden></div></figure></aside>
+<section><div id="stats"></div><p id="hint"></p><h2>ลำดับกรอบในพื้นที่ตารางอ้างอิง</h2>
+<p>เลือกกรอบเพื่อดูตำแหน่งบนภาพ สีส้มแสดงจุดที่ลำดับต่างระหว่างรุ่นล่าสุดและรุ่นใหม่</p>
+<div id="tokens"></div>
+<details open><summary>คำถอดตารางอ้างอิง</summary><div id="ref"></div></details>
+<p>คะแนนตารางวัดจากข้อความที่ระบบจัดเข้าตาราง ส่วนรายการกรอบด้านบนใช้พื้นที่อ้างอิงเดียวกันทุกโหมดเพื่อตรวจลำดับ</p>
+</section></article></main>
+<script>
+const pages=/*PAGES*/[];
+const el=id=>document.getElementById(id), titles={baseline:"PruksaOCR เดิม",latest:"รุ่นล่าสุด",ordered:"เรียงข้ามบล็อก",split_latest:"รุ่นล่าสุด",split_ordered:"เรียงข้ามบล็อก"};
+const isHeaderStudy=pages[0]?.headers!==undefined;
+if(isHeaderStudy){
+ document.title="PruksaOCR · ตรึงหัวตารางหลายชั้น";
+ document.querySelector("h1").textContent="PruksaOCR　/　ตรึงหัวตารางหลายชั้น";
+ Object.assign(titles,{ordered:"ตรึงหัวตาราง",split_ordered:"ตรึงหัวตาราง",before:"รุ่นล่าสุด",after:"ตรึงหัวตาราง"});
+ el("group").replaceChildren(new Option("เอกสารจริง · "+pages.length+" หน้า","real"),new Option("จำลองแบ่งเฉพาะแถวข้อมูล","data"),new Option("จำลองแบ่งทั้งตาราง","split"));
+}
+let mode,choices;
+function init(){
+ const group=el("group").value, split=group==="split";
+ choices=group==="data"?["before","after"]:split?["split_latest","split_ordered"]:["baseline","latest","ordered"];
+ mode=choices.at(-1);
+ el("note").textContent={real:"ข้อมูลจริงตามที่ OCR แบ่งบล็อก ทุกตารางที่กำกับช่องอยู่ในบล็อกเดียว",synthetic:"เอกสารจำลองที่ OCR อ่านจากภาพเอง ตัวอย่างที่มีการแก้ลำดับอยู่หน้า synth2_3",split:"การทดสอบจำลองแบ่งตารางซ้ายและขวาบนกรอบจากภาพจริง ผลส่วนนี้แยกจากการใช้งานปกติ"}[group];
+ if(isHeaderStudy){
+  el("note").textContent={real:"ผลจริงตามบล็อกที่ OCR ตรวจพบ",data:"จำลองแบ่งซ้ายขวาเฉพาะแถวข้อมูลโดยตรึงหัวตารางต้นฉบับ",split:"จำลองแบ่งซ้ายขวาทั้งตารางรวมส่วนหัว ตรึงส่วนหัวตามลำดับหลังแบ่ง"}[group]+" · สีฟ้าแสดงหัวตารางที่กำกับไว้";
+ }
+ el("page").replaceChildren(...pages.filter(x=>x.group===(split||group==="data"?"real":group)).map(x=>new Option(x.key,x.key)));
+ if(isHeaderStudy)el("page").value=group==="real"?"p12_68":"p14_22";
+ else if(split)el("page").value="2ita_4";
+ if(group==="synthetic")el("page").value="synth2_3";
+ show();
+}
+function show(){
+ const p=pages.find(x=>x.key===el("page").value), d=p.modes[mode];
+ el("modes").replaceChildren(...choices.map(m=>{const b=document.createElement("button");b.textContent=titles[m];b.setAttribute("aria-pressed",m===mode);b.onclick=()=>{mode=m;show()};return b}));
+ const pct=v=>v===null?"—":v.toFixed(2)+"%";
+ el("stats").replaceChildren(...[["ทั้งหน้า",pct(d.full)],["ข้อความตาราง",pct(d.table)],["คู่ผิดลำดับในส่วนที่กำกับ",d.pairs?d.wrong+" / "+d.pairs:"—"]].map(([label,num])=>{const box=document.createElement("div"),s=document.createElement("strong");s.textContent=num;box.append(s,label);return box}));
+ el("scan").src="data:image/png;base64,"+p.image;
+ const focus=el("focus");focus.hidden=true;
+ const [latest,newest]=choices.slice(-2).map(m=>p.modes[m].order);
+ const changes=new Set(latest.filter((id,i)=>id!==newest[i]));
+ el("hint").textContent=d.order.length?"กรอบที่เปลี่ยนตำแหน่งในลำดับ "+changes.size+" จาก "+d.order.length+" กรอบ":"หน้านี้ไม่มีกรอบในตารางอ้างอิง";
+ el("ref").textContent=p.ref||"—";
+ el("tokens").replaceChildren(...d.order.map((id,i)=>{
+   const b=document.createElement("button"), n=document.createElement("small");
+   n.textContent=i+1;b.append(n,p.text[id]);b.title="ID "+id;
+   b.classList.toggle("heading",p.headers?.includes(id)??false);
+   b.classList.toggle("changed",changes.has(id));
+   b.onclick=()=>{const [x,y,r,t]=p.boxes[id];focus.hidden=false;
+     Object.assign(focus.style,{left:x*100/p.w+"%",top:y*100/p.h+"%",width:(r-x)*100/p.w+"%",height:(t-y)*100/p.h+"%"});
+     el("tokens").querySelector(".active")?.classList.remove("active");b.classList.add("active")};
+   return b
+ }));
+ el("tokens").scrollTop=0;
+}
+el("page").onchange=show;el("group").onchange=init;init();
+</script></html>

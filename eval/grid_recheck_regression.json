@@ -1,0 +1,560 @@
+{
+  "body_tables": {
+    "pages": 36,
+    "moved": {
+      "chart": 78,
+      "correct": 94,
+      "stamp": 16
+    },
+    "changed": {
+      "school11": {
+        "changes": [
+          66
+        ],
+        "changed_truth": {
+          "table": 1
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 3,
+            "moved": 1,
+            "recovered": 1
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "school15": {
+        "changes": [
+          117
+        ],
+        "changed_truth": {
+          "table": 1
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 2,
+            "moved": 1,
+            "recovered": 1
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "target153": {
+        "changes": [
+          26
+        ],
+        "changed_truth": {
+          "table": 1
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 1,
+            "moved": 1,
+            "recovered": 1
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "target163": {
+        "changes": [
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          91,
+          92,
+          105,
+          120,
+          134
+        ],
+        "changed_truth": {
+          "table": 36
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 34,
+            "moved": 32,
+            "recovered": 32
+          },
+          "stamp": {
+            "misplaced": 4,
+            "moved": 4,
+            "recovered": 4
+          }
+        }
+      },
+      "target164": {
+        "changes": [
+          19,
+          20,
+          33,
+          48,
+          62,
+          77
+        ],
+        "changed_truth": {
+          "table": 6
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 4,
+            "moved": 2,
+            "recovered": 2
+          },
+          "stamp": {
+            "misplaced": 4,
+            "moved": 4,
+            "recovered": 4
+          }
+        }
+      },
+      "target181": {
+        "changes": [
+          20,
+          21,
+          34,
+          49,
+          64
+        ],
+        "changed_truth": {
+          "table": 5
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 2,
+            "moved": 1,
+            "recovered": 1
+          },
+          "stamp": {
+            "misplaced": 4,
+            "moved": 4,
+            "recovered": 4
+          }
+        }
+      },
+      "target286": {
+        "changes": [
+          26,
+          38,
+          39,
+          53,
+          54
+        ],
+        "changed_truth": {
+          "table": 5
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 2,
+            "moved": 1,
+            "recovered": 1
+          },
+          "stamp": {
+            "misplaced": 4,
+            "moved": 4,
+            "recovered": 4
+          }
+        }
+      },
+      "grade53": {
+        "changes": [
+          178
+        ],
+        "changed_truth": {
+          "table": 1
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 2,
+            "moved": 1,
+            "recovered": 1
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "grade55": {
+        "changes": [
+          132
+        ],
+        "changed_truth": {
+          "table": 1
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 2,
+            "moved": 1,
+            "recovered": 1
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "grade62": {
+        "changes": [
+          152
+        ],
+        "changed_truth": {
+          "table": 1
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 2,
+            "moved": 1,
+            "recovered": 1
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "grade66": {
+        "changes": [
+          104
+        ],
+        "changed_truth": {
+          "table": 1
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 2,
+            "moved": 1,
+            "recovered": 1
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "grade72": {
+        "changes": [
+          103
+        ],
+        "changed_truth": {
+          "table": 1
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 2,
+            "moved": 1,
+            "recovered": 1
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "nkt13": {
+        "changes": [
+          23,
+          98,
+          104
+        ],
+        "changed_truth": {
+          "table": 3
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 8,
+            "moved": 3,
+            "recovered": 3
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "dss68": {
+        "changes": [
+          40,
+          41,
+          42,
+          43,
+          44,
+          71,
+          72,
+          73,
+          74,
+          75
+        ],
+        "changed_truth": {
+          "table": 10
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 14,
+            "moved": 10,
+            "recovered": 10
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "dss73": {
+        "changes": [
+          22,
+          23,
+          24,
+          25,
+          26,
+          53,
+          54,
+          55,
+          56,
+          57
+        ],
+        "changed_truth": {
+          "table": 10
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 13,
+            "moved": 10,
+            "recovered": 10
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "dss75": {
+        "changes": [
+          51,
+          52,
+          53,
+          54,
+          55
+        ],
+        "changed_truth": {
+          "table": 5
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 6,
+            "moved": 5,
+            "recovered": 5
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "rubber9": {
+        "changes": [
+          23,
+          92,
+          160,
+          161
+        ],
+        "changed_truth": {
+          "table": 4
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 4,
+            "moved": 4,
+            "recovered": 4
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "rubber10": {
+        "changes": [
+          13,
+          100
+        ],
+        "changed_truth": {
+          "table": 2
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 2,
+            "moved": 2,
+            "recovered": 2
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      }
+    }
+  },
+  "sparse_tables": {
+    "pages": 30,
+    "moved": {
+      "chart": 0,
+      "correct": 0,
+      "stamp": 0
+    },
+    "changed": {}
+  },
+  "chart_confirmation": {
+    "pages": 25,
+    "moved": {
+      "chart": 27,
+      "correct": 27,
+      "stamp": 0
+    },
+    "changed": {
+      "cr40": {
+        "changes": [
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69
+        ],
+        "changed_truth": {
+          "table": 19
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 22,
+            "moved": 19,
+            "recovered": 19
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "tupp52": {
+        "changes": [
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50
+        ],
+        "changed_truth": {
+          "table": 7
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 7,
+            "moved": 7,
+            "recovered": 7
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      },
+      "mineral3": {
+        "changes": [
+          48
+        ],
+        "changed_truth": {
+          "table": 1
+        },
+        "sources": {
+          "chart": {
+            "misplaced": 1,
+            "moved": 1,
+            "recovered": 1
+          },
+          "stamp": {
+            "misplaced": 0,
+            "moved": 0,
+            "recovered": 0
+          }
+        }
+      }
+    }
+  },
+  "modern_chart_tables": {
+    "pages": 46,
+    "moved": {
+      "chart": 0,
+      "correct": 0,
+      "stamp": 0
+    },
+    "changed": {}
+  }
+}

@@ -1,0 +1,304 @@
+{
+  "sets": [
+    "thai_small_boxes",
+    "thai_small_minutes"
+  ],
+  "summary": {
+    "pairs": 47,
+    "moved": 8,
+    "pages": 235,
+    "better": 5,
+    "worse": 0,
+    "edits_saved": 16
+  },
+  "previous_review": 8,
+  "previous_cases_moved": 7,
+  "detached": [
+    {
+      "id": "ws3_45654",
+      "opening": [
+        78,
+        360,
+        87,
+        366
+      ],
+      "closing": [
+        112,
+        360,
+        120,
+        367
+      ],
+      "host": 22,
+      "marker": 23,
+      "moved": true,
+      "previous_case": false
+    },
+    {
+      "id": "ws3_71761",
+      "opening": [
+        82,
+        128,
+        91,
+        136
+      ],
+      "closing": [
+        145,
+        129,
+        153,
+        136
+      ],
+      "host": 6,
+      "marker": 7,
+      "moved": true,
+      "previous_case": true
+    },
+    {
+      "id": "ws3_57163",
+      "opening": [
+        116,
+        564,
+        130,
+        575
+      ],
+      "closing": [
+        187,
+        564,
+        201,
+        575
+      ],
+      "host": 39,
+      "marker": 32,
+      "moved": false,
+      "previous_case": false
+    },
+    {
+      "id": "ws3_57163",
+      "opening": [
+        117,
+        246,
+        131,
+        258
+      ],
+      "closing": [
+        225,
+        248,
+        239,
+        259
+      ],
+      "host": 22,
+      "marker": 18,
+      "moved": true,
+      "previous_case": true
+    },
+    {
+      "id": "ws3_57163",
+      "opening": [
+        688,
+        564,
+        702,
+        576
+      ],
+      "closing": [
+        816,
+        563,
+        830,
+        574
+      ],
+      "host": 41,
+      "marker": 36,
+      "moved": true,
+      "previous_case": true
+    },
+    {
+      "id": "ws3_53014",
+      "opening": [
+        414,
+        643,
+        425,
+        652
+      ],
+      "closing": [
+        538,
+        641,
+        549,
+        650
+      ],
+      "host": 20,
+      "marker": 18,
+      "moved": false,
+      "previous_case": false
+    },
+    {
+      "id": "ws3_52834",
+      "opening": [
+        465,
+        903,
+        476,
+        910
+      ],
+      "closing": [
+        570,
+        901,
+        581,
+        909
+      ],
+      "host": 24,
+      "marker": 25,
+      "moved": false,
+      "previous_case": false
+    },
+    {
+      "id": "ws3_52834",
+      "opening": [
+        527,
+        979,
+        538,
+        988
+      ],
+      "closing": [
+        654,
+        978,
+        665,
+        987
+      ],
+      "host": 28,
+      "marker": 29,
+      "moved": true,
+      "previous_case": true
+    },
+    {
+      "id": "ws3_53908",
+      "opening": [
+        181,
+        360,
+        193,
+        370
+      ],
+      "closing": [
+        294,
+        359,
+        306,
+        366
+      ],
+      "host": 11,
+      "marker": 8,
+      "moved": true,
+      "previous_case": true
+    },
+    {
+      "id": "ws3_53908",
+      "opening": [
+        242,
+        324,
+        253,
+        332
+      ],
+      "closing": [
+        346,
+        322,
+        357,
+        330
+      ],
+      "host": 4,
+      "marker": 2,
+      "moved": false,
+      "previous_case": false
+    },
+    {
+      "id": "ws3_53908",
+      "opening": [
+        337,
+        548,
+        349,
+        557
+      ],
+      "closing": [
+        423,
+        547,
+        434,
+        554
+      ],
+      "host": 31,
+      "marker": 32,
+      "moved": true,
+      "previous_case": true
+    },
+    {
+      "id": "ws3_53908",
+      "opening": [
+        403,
+        585,
+        414,
+        593
+      ],
+      "closing": [
+        579,
+        583,
+        589,
+        590
+      ],
+      "host": 41,
+      "marker": 39,
+      "moved": true,
+      "previous_case": true
+    },
+    {
+      "id": "ws3_52822",
+      "opening": [
+        220,
+        857,
+        231,
+        865
+      ],
+      "closing": [
+        324,
+        857,
+        336,
+        866
+      ],
+      "host": 38,
+      "marker": 39,
+      "moved": false,
+      "previous_case": false
+    },
+    {
+      "id": "ws3_52822",
+      "opening": [
+        220,
+        740,
+        230,
+        748
+      ],
+      "closing": [
+        339,
+        739,
+        351,
+        747
+      ],
+      "host": 31,
+      "marker": 32,
+      "moved": false,
+      "previous_case": true
+    },
+    {
+      "id": "ws3_52823",
+      "opening": [
+        454,
+        352,
+        464,
+        360
+      ],
+      "closing": [
+        594,
+        351,
+        606,
+        360
+      ],
+      "host": 7,
+      "marker": 3,
+      "moved": false,
+      "previous_case": false
+    }
+  ],
+  "code_sha256": "1506c17bc84434b5c867341684f98eb1a09a1076683489d9e0c0d53d2972e5bc"
+}

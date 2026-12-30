@@ -1,0 +1,472 @@
+{
+  "pages": 58,
+  "books": 8,
+  "reference_chars": 64847,
+  "modes": {
+    "baseline": {
+      "accuracy_pct": 88.89969891149418,
+      "edit_distance": 6188,
+      "micro_cer_pct": 9.542461486267676,
+      "distance_without_spaces": 4907
+    },
+    "quote_only": {
+      "accuracy_pct": 88.89969891149418,
+      "edit_distance": 6188,
+      "micro_cer_pct": 9.542461486267676,
+      "distance_without_spaces": 4907
+    },
+    "layout": {
+      "accuracy_pct": 89.60157060775016,
+      "edit_distance": 5717,
+      "micro_cer_pct": 8.816136444245686,
+      "distance_without_spaces": 4410
+    },
+    "layout_quotes": {
+      "accuracy_pct": 89.60157060775016,
+      "edit_distance": 5717,
+      "micro_cer_pct": 8.816136444245686,
+      "distance_without_spaces": 4410
+    },
+    "latest": {
+      "accuracy_pct": 89.77851226669002,
+      "edit_distance": 5607,
+      "micro_cer_pct": 8.646506391968789,
+      "distance_without_spaces": 4357
+    },
+    "quotes": {
+      "accuracy_pct": 89.77851226669002,
+      "edit_distance": 5607,
+      "micro_cer_pct": 8.646506391968789,
+      "distance_without_spaces": 4357
+    }
+  },
+  "comparisons": {
+    "quote_only_vs_baseline": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 58,
+      "edits_saved": 0
+    },
+    "layout_vs_baseline": {
+      "delta_pp": 0.7018716962559727,
+      "ci95_pp": [
+        0.07844756399669693,
+        1.5007750028777382
+      ],
+      "equal_book_delta_pp": 0.7236341144340175,
+      "changed_pages": 13,
+      "better": 9,
+      "worse": 0,
+      "same_cer": 49,
+      "edits_saved": 471
+    },
+    "layout_quotes_vs_baseline": {
+      "delta_pp": 0.7018716962559727,
+      "ci95_pp": [
+        0.07844756399669693,
+        1.5007750028777382
+      ],
+      "equal_book_delta_pp": 0.7236341144340175,
+      "changed_pages": 13,
+      "better": 9,
+      "worse": 0,
+      "same_cer": 49,
+      "edits_saved": 471
+    },
+    "latest_vs_baseline": {
+      "delta_pp": 0.8788133551958262,
+      "ci95_pp": [
+        0.1196398495009527,
+        1.8534972582311966
+      ],
+      "equal_book_delta_pp": 0.9164637957797354,
+      "changed_pages": 15,
+      "better": 14,
+      "worse": 0,
+      "same_cer": 44,
+      "edits_saved": 581
+    },
+    "quotes_vs_baseline": {
+      "delta_pp": 0.8788133551958262,
+      "ci95_pp": [
+        0.1196398495009527,
+        1.8534972582311966
+      ],
+      "equal_book_delta_pp": 0.9164637957797354,
+      "changed_pages": 15,
+      "better": 14,
+      "worse": 0,
+      "same_cer": 44,
+      "edits_saved": 581
+    },
+    "layout_vs_quote_only": {
+      "delta_pp": 0.7018716962559727,
+      "ci95_pp": [
+        0.07844756399669693,
+        1.5007750028777382
+      ],
+      "equal_book_delta_pp": 0.7236341144340175,
+      "changed_pages": 13,
+      "better": 9,
+      "worse": 0,
+      "same_cer": 49,
+      "edits_saved": 471
+    },
+    "layout_quotes_vs_quote_only": {
+      "delta_pp": 0.7018716962559727,
+      "ci95_pp": [
+        0.07844756399669693,
+        1.5007750028777382
+      ],
+      "equal_book_delta_pp": 0.7236341144340175,
+      "changed_pages": 13,
+      "better": 9,
+      "worse": 0,
+      "same_cer": 49,
+      "edits_saved": 471
+    },
+    "latest_vs_quote_only": {
+      "delta_pp": 0.8788133551958262,
+      "ci95_pp": [
+        0.1196398495009527,
+        1.8534972582311966
+      ],
+      "equal_book_delta_pp": 0.9164637957797354,
+      "changed_pages": 15,
+      "better": 14,
+      "worse": 0,
+      "same_cer": 44,
+      "edits_saved": 581
+    },
+    "quotes_vs_quote_only": {
+      "delta_pp": 0.8788133551958262,
+      "ci95_pp": [
+        0.1196398495009527,
+        1.8534972582311966
+      ],
+      "equal_book_delta_pp": 0.9164637957797354,
+      "changed_pages": 15,
+      "better": 14,
+      "worse": 0,
+      "same_cer": 44,
+      "edits_saved": 581
+    },
+    "layout_quotes_vs_layout": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 58,
+      "edits_saved": 0
+    },
+    "latest_vs_layout": {
+      "delta_pp": 0.17694165893985334,
+      "ci95_pp": [
+        0.04119228550425576,
+        0.36652200780398186
+      ],
+      "equal_book_delta_pp": 0.19282968134571798,
+      "changed_pages": 11,
+      "better": 11,
+      "worse": 0,
+      "same_cer": 47,
+      "edits_saved": 110
+    },
+    "quotes_vs_layout": {
+      "delta_pp": 0.17694165893985334,
+      "ci95_pp": [
+        0.04119228550425576,
+        0.36652200780398186
+      ],
+      "equal_book_delta_pp": 0.19282968134571798,
+      "changed_pages": 11,
+      "better": 11,
+      "worse": 0,
+      "same_cer": 47,
+      "edits_saved": 110
+    },
+    "latest_vs_layout_quotes": {
+      "delta_pp": 0.17694165893985334,
+      "ci95_pp": [
+        0.04119228550425576,
+        0.36652200780398186
+      ],
+      "equal_book_delta_pp": 0.19282968134571798,
+      "changed_pages": 11,
+      "better": 11,
+      "worse": 0,
+      "same_cer": 47,
+      "edits_saved": 110
+    },
+    "quotes_vs_layout_quotes": {
+      "delta_pp": 0.17694165893985334,
+      "ci95_pp": [
+        0.04119228550425576,
+        0.36652200780398186
+      ],
+      "equal_book_delta_pp": 0.19282968134571798,
+      "changed_pages": 11,
+      "better": 11,
+      "worse": 0,
+      "same_cer": 47,
+      "edits_saved": 110
+    },
+    "quotes_vs_latest": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 58,
+      "edits_saved": 0
+    }
+  },
+  "page_ids_sha256": "162baf15bc439c49b28dae4990818ac14327dac5918331cea71a33f0d39b529f",
+  "per_book": [
+    {
+      "book": "จารึกสุโขทัย - ๒๔๗๘.pdf",
+      "pages": 7,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรบ ปรับเป็นพินัย ๒๕๖๕.pdf",
+      "pages": 7,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรบ แก้ ปพพ (๒๕๓๓-๐๙-๐๘).pdf",
+      "pages": 8,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรบ แก้ ปพพ (๒๕๖๗-๐๘-๑๒).djvu",
+      "pages": 8,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ราชสาส์นไปอังกฤษ - ๒๕๐๒.pdf",
+      "pages": 5,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "อธิบายล่องลำน้ำพิง - ดำรง - ๒๔๗๓.pdf",
+      "pages": 8,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "เทศาภิบาล - ดำรง - ๒๔๙๘.pdf",
+      "pages": 7,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "เสนาบดี มท และ นคบ - ๒๔๗๗.pdf",
+      "pages": 8,
+      "delta_pp": 0.0
+    }
+  ],
+  "model_sha256": "2139017c3fb936d877c052018ef299a4c7719e2f83676d0f3f9a26d32917396e",
+  "counts": {
+    "quote_only": {
+      "consonant": 36768,
+      "vowel": 17728,
+      "space": 4528,
+      "tone": 4795,
+      "digit": 2830,
+      "symbol": 1214,
+      "other_thai_mark": 885,
+      "lines": 2112,
+      "blocks": 488,
+      "pairs": 3,
+      "with_marker": 0,
+      "moved": 0,
+      "changed_pages": 0,
+      "other_letter": 181
+    },
+    "layout_quotes": {
+      "consonant": 36768,
+      "vowel": 17728,
+      "space": 4528,
+      "tone": 4795,
+      "digit": 2830,
+      "symbol": 1214,
+      "other_thai_mark": 885,
+      "lines": 2112,
+      "blocks": 488,
+      "pairs": 3,
+      "with_marker": 0,
+      "moved": 0,
+      "changed_pages": 0,
+      "other_letter": 181
+    },
+    "quotes": {
+      "consonant": 36768,
+      "vowel": 17728,
+      "space": 4489,
+      "tone": 4795,
+      "digit": 2781,
+      "symbol": 1213,
+      "other_thai_mark": 885,
+      "lines": 2112,
+      "blocks": 488,
+      "pairs": 3,
+      "with_marker": 0,
+      "moved": 0,
+      "changed_pages": 0,
+      "other_letter": 178
+    }
+  },
+  "moves": {
+    "quote_only": [],
+    "layout_quotes": [],
+    "quotes": []
+  },
+  "inherited_edits": {
+    "removed_boxes": 33,
+    "consonants": 1
+  },
+  "inherited_additions": [],
+  "inherited_small_moves": 1,
+  "candidates": [
+    {
+      "id": "ws3_55656",
+      "marker": 48,
+      "host": 49
+    }
+  ],
+  "pairs": [
+    {
+      "id": "ws3_55649",
+      "opening": [
+        377,
+        729,
+        391,
+        741
+      ],
+      "closing": [
+        534,
+        729,
+        548,
+        740
+      ],
+      "host": 17,
+      "marker": null
+    },
+    {
+      "id": "ws3_55658",
+      "opening": [
+        446,
+        368,
+        460,
+        379
+      ],
+      "closing": [
+        727,
+        366,
+        741,
+        377
+      ],
+      "host": 8,
+      "marker": null
+    },
+    {
+      "id": "ws3_56112",
+      "opening": [
+        836,
+        1541,
+        848,
+        1549
+      ],
+      "closing": [
+        1102,
+        1537,
+        1115,
+        1546
+      ],
+      "host": 31,
+      "marker": null
+    }
+  ],
+  "verified_original_pages": 58,
+  "verified_live_pages": 58,
+  "visual_audit": {
+    "total": 3,
+    "correct": 3,
+    "wrong": 0,
+    "uncertain": 0
+  },
+  "sample_audit": {
+    "total": 7,
+    "found": 1,
+    "misses": {
+      "missing_both": 2,
+      "missing_one": 4
+    },
+    "pages": [
+      {
+        "id": "ws3_72907",
+        "total": 0,
+        "found": 0,
+        "extra": 0
+      },
+      {
+        "id": "ws3_58557",
+        "total": 3,
+        "found": 0,
+        "extra": 0
+      },
+      {
+        "id": "ws3_56112",
+        "total": 1,
+        "found": 1,
+        "extra": 0
+      },
+      {
+        "id": "ws3_58176",
+        "total": 0,
+        "found": 0,
+        "extra": 0
+      },
+      {
+        "id": "ws3_55656",
+        "total": 2,
+        "found": 0,
+        "extra": 0
+      },
+      {
+        "id": "ws3_63385",
+        "total": 0,
+        "found": 0,
+        "extra": 0
+      },
+      {
+        "id": "ws3_60190",
+        "total": 1,
+        "found": 0,
+        "extra": 0
+      }
+    ]
+  },
+  "planned": 72,
+  "plan_sha256": "9d4cba76732c3a4836fe3680bc0d1bfe7fb02241ab2fdaa758c9a3ff4acd2ba7",
+  "fetched": 58,
+  "omitted": {
+    "single_page_book": 0
+  },
+  "code_sha256": "1506c17bc84434b5c867341684f98eb1a09a1076683489d9e0c0d53d2972e5bc"
+}

@@ -421,7 +421,10 @@ def _marks_top(img_bgr, axes, strip, why=None, stacked: bool = True) -> float | 
     if (not few and cover > 0.7 and aspect > 1.6) or (cover > 0.6 and aspect > 3.5) or (cover > 0.5 and aspect > 6) or (n_own >= 4 and n_own > 2.2 * aspect):
         return no(f"dense {cover:.2f} n {n_own} aspect {aspect:.1f}")
     n_own = int(own.sum())
-    if (n_own >= 2 and y1 - y0 < 1.2 * letter_h) or (n_own >= 3 and tall[own].max() < 0.42 * letter_h):
+    # A float32 projection can put the same tilted box a few millionths
+    # of a pixel either side of the cutoff on ARM and x86. Keep ties as marks.
+    short_strip = y1 - y0 < 1.2 * letter_h - 1e-4
+    if (n_own >= 2 and short_strip) or (n_own >= 3 and tall[own].max() < 0.42 * letter_h):
         return no("small print over large print")
     # Marks sit right on a letter or on another mark. The next text line is further away than that.
     seat = letters | own

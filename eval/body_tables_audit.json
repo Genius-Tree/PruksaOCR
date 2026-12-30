@@ -1,0 +1,822 @@
+{
+  "dash_cells": {
+    "school15": {
+      "cells": 72,
+      "blank": 0,
+      "dashes": 40,
+      "detected": 28,
+      "proposed": 7,
+      "added": 7,
+      "false": 0,
+      "duplicates": 0,
+      "covered": 35
+    },
+    "ubu10": {
+      "cells": 32,
+      "blank": 0,
+      "dashes": 8,
+      "detected": 1,
+      "proposed": 4,
+      "added": 4,
+      "false": 0,
+      "duplicates": 0,
+      "covered": 5
+    },
+    "water39": {
+      "cells": 35,
+      "blank": 35,
+      "dashes": 0,
+      "detected": 0,
+      "proposed": 0,
+      "added": 0,
+      "false": 0,
+      "duplicates": 0,
+      "covered": 0
+    }
+  },
+  "dash_total": {
+    "cells": 139,
+    "blank": 35,
+    "dashes": 48,
+    "detected": 29,
+    "proposed": 11,
+    "added": 11,
+    "false": 0,
+    "duplicates": 0,
+    "covered": 40
+  },
+  "by_document": {
+    "dss": {
+      "pages": 3,
+      "targets": {
+        "baseline": 0,
+        "latest": 56,
+        "body": 56,
+        "original_lines": 89,
+        "lines": 89,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 9,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 60.262008733624455,
+        "table": 45.08212049760143,
+        "body": 96.32178761239176,
+        "routed": 59.675301351822625
+      },
+      "latest": {
+        "labels": 85.58951965065502,
+        "table": 77.18904546511412,
+        "body": 98.51102291154663,
+        "routed": 77.0568896903235
+      },
+      "body": {
+        "labels": 85.58951965065502,
+        "table": 77.18904546511412,
+        "body": 98.51102291154663,
+        "routed": 77.0568896903235
+      }
+    },
+    "exam": {
+      "pages": 1,
+      "targets": {
+        "baseline": 0,
+        "latest": 0,
+        "body": 0,
+        "original_lines": 0,
+        "lines": 0,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 0,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 100.0,
+        "table": 98.97209985315712,
+        "body": 100.0,
+        "routed": 96.84046520926833
+      },
+      "latest": {
+        "labels": 100.0,
+        "table": 98.97209985315712,
+        "body": 100.0,
+        "routed": 96.84046520926833
+      },
+      "body": {
+        "labels": 100.0,
+        "table": 98.97209985315712,
+        "body": 100.0,
+        "routed": 96.84046520926833
+      }
+    },
+    "grade": {
+      "pages": 6,
+      "targets": {
+        "baseline": 0,
+        "latest": 213,
+        "body": 213,
+        "original_lines": 224,
+        "lines": 224,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 6,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 76.64376840039255,
+        "table": 78.60784632151612,
+        "body": 40.88058509603678,
+        "routed": 57.019580065139664
+      },
+      "latest": {
+        "labels": 97.54661432777233,
+        "table": 97.16262365957873,
+        "body": 40.88058509603678,
+        "routed": 66.19406336570998
+      },
+      "body": {
+        "labels": 97.54661432777233,
+        "table": 97.16262365957873,
+        "body": 40.88058509603678,
+        "routed": 66.19406336570998
+      }
+    },
+    "nkt": {
+      "pages": 2,
+      "targets": {
+        "baseline": 0,
+        "latest": 44,
+        "body": 44,
+        "original_lines": 52,
+        "lines": 52,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 2,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 75.9825327510917,
+        "table": 49.35622317596567,
+        "body": 81.9796614297893,
+        "routed": 55.785785787034506
+      },
+      "latest": {
+        "labels": 95.19650655021834,
+        "table": 86.69527896995707,
+        "body": 81.9796614297893,
+        "routed": 63.25359694583279
+      },
+      "body": {
+        "labels": 95.19650655021834,
+        "table": 86.69527896995707,
+        "body": 81.9796614297893,
+        "routed": 63.25359694583279
+      }
+    },
+    "rice": {
+      "pages": 1,
+      "targets": {
+        "baseline": 0,
+        "latest": 18,
+        "body": 18,
+        "original_lines": 18,
+        "lines": 18,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 1,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 71.62162162162163,
+        "table": 64.03326403326403,
+        "body": 92.9945054945055,
+        "routed": 64.25694238194238
+      },
+      "latest": {
+        "labels": 95.94594594594595,
+        "table": 99.58419958419958,
+        "body": 92.9945054945055,
+        "routed": 84.15096557785238
+      },
+      "body": {
+        "labels": 95.94594594594595,
+        "table": 99.58419958419958,
+        "body": 92.9945054945055,
+        "routed": 84.15096557785238
+      }
+    },
+    "rubber": {
+      "pages": 2,
+      "targets": {
+        "baseline": 0,
+        "latest": 0,
+        "body": 0,
+        "original_lines": 0,
+        "lines": 0,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 0,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 6.544502617801047,
+        "table": 0,
+        "body": 97.78085991678225,
+        "routed": 49.26028663892742
+      },
+      "latest": {
+        "labels": 98.42931937172774,
+        "table": 95.65517415779415,
+        "body": 97.78085991678225,
+        "routed": 81.14534469152547
+      },
+      "body": {
+        "labels": 98.42931937172774,
+        "table": 95.65517415779415,
+        "body": 97.78085991678225,
+        "routed": 81.14534469152547
+      }
+    },
+    "school": {
+      "pages": 10,
+      "targets": {
+        "baseline": 0,
+        "latest": 237,
+        "body": 237,
+        "original_lines": 245,
+        "lines": 245,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 9,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 61.276595744680854,
+        "table": 44.95532605901079,
+        "body": 84.73869390619524,
+        "routed": 48.99691661474722
+      },
+      "latest": {
+        "labels": 94.04255319148936,
+        "table": 70.67870506332294,
+        "body": 84.73869390619524,
+        "routed": 54.58926258297875
+      },
+      "body": {
+        "labels": 94.04255319148936,
+        "table": 70.67870506332294,
+        "body": 84.73869390619524,
+        "routed": 54.58926258297875
+      }
+    },
+    "skru": {
+      "pages": 2,
+      "targets": {
+        "baseline": 0,
+        "latest": 0,
+        "body": 0,
+        "original_lines": 0,
+        "lines": 0,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 0,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 100.0,
+        "table": null,
+        "body": 80.58510638297872,
+        "routed": 82.62366866560222
+      },
+      "latest": {
+        "labels": 100.0,
+        "table": null,
+        "body": 84.70744680851064,
+        "routed": 84.68483887836817
+      },
+      "body": {
+        "labels": 100.0,
+        "table": null,
+        "body": 84.70744680851064,
+        "routed": 84.68483887836817
+      }
+    },
+    "target": {
+      "pages": 6,
+      "targets": {
+        "baseline": 0,
+        "latest": 242,
+        "body": 242,
+        "original_lines": 301,
+        "lines": 301,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 7,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 62.607626076260765,
+        "table": 24.755785591209328,
+        "body": 94.07016419789447,
+        "routed": 64.29391188189152
+      },
+      "latest": {
+        "labels": 92.619926199262,
+        "table": 64.77569175734595,
+        "body": 94.45829205177576,
+        "routed": 80.52290783811094
+      },
+      "body": {
+        "labels": 92.619926199262,
+        "table": 64.77569175734595,
+        "body": 94.45829205177576,
+        "routed": 80.52290783811094
+      }
+    },
+    "ubu": {
+      "pages": 2,
+      "targets": {
+        "baseline": 0,
+        "latest": 0,
+        "body": 0,
+        "original_lines": 0,
+        "lines": 0,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 0,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 99.44444444444444,
+        "table": 63.322321682296106,
+        "body": 89.5211526129898,
+        "routed": 55.098135512938825
+      },
+      "latest": {
+        "labels": 99.44444444444444,
+        "table": 63.322321682296106,
+        "body": 89.5211526129898,
+        "routed": 55.098135512938825
+      },
+      "body": {
+        "labels": 99.44444444444444,
+        "table": 63.322321682296106,
+        "body": 89.5211526129898,
+        "routed": 55.098135512938825
+      }
+    },
+    "water": {
+      "pages": 1,
+      "targets": {
+        "baseline": 0,
+        "latest": 0,
+        "body": 0,
+        "original_lines": 0,
+        "lines": 0,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 0,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 100.0,
+        "table": 100.0,
+        "body": 44.505494505494504,
+        "routed": 81.5018315018315
+      },
+      "latest": {
+        "labels": 100.0,
+        "table": 100.0,
+        "body": 44.505494505494504,
+        "routed": 81.5018315018315
+      },
+      "body": {
+        "labels": 100.0,
+        "table": 100.0,
+        "body": 44.505494505494504,
+        "routed": 81.5018315018315
+      }
+    }
+  },
+  "excluding_document": {
+    "dss": {
+      "pages": 33,
+      "targets": {
+        "baseline": 0,
+        "latest": 754,
+        "body": 754,
+        "original_lines": 840,
+        "lines": 840,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 25,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 65.14094334356685,
+        "table": 50.47537780808375,
+        "body": 78.61590895486728,
+        "routed": 57.83236646955497
+      },
+      "latest": {
+        "labels": 95.86938319843706,
+        "table": 79.687752005481,
+        "body": 78.93631646924156,
+        "routed": 67.5352116982156
+      },
+      "body": {
+        "labels": 95.86938319843706,
+        "table": 79.687752005481,
+        "body": 78.93631646924156,
+        "routed": 67.5352116982156
+      }
+    },
+    "exam": {
+      "pages": 35,
+      "targets": {
+        "baseline": 0,
+        "latest": 810,
+        "body": 810,
+        "original_lines": 929,
+        "lines": 929,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 34,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 64.3237486687966,
+        "table": 48.38903929271213,
+        "body": 79.52258166707986,
+        "routed": 57.15925244379662
+      },
+      "latest": {
+        "labels": 95.18104366347178,
+        "table": 78.8238659581011,
+        "body": 80.01232892056032,
+        "routed": 67.72205123986197
+      },
+      "body": {
+        "labels": 95.18104366347178,
+        "table": 78.8238659581011,
+        "body": 80.01232892056032,
+        "routed": 67.72205123986197
+      }
+    },
+    "grade": {
+      "pages": 30,
+      "targets": {
+        "baseline": 0,
+        "latest": 597,
+        "body": 597,
+        "original_lines": 705,
+        "lines": 705,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 28,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 60.54421768707483,
+        "table": 43.36097076915909,
+        "body": 87.93356159238581,
+        "routed": 58.1792172386648
+      },
+      "latest": {
+        "labels": 94.41460794844254,
+        "table": 75.36677702295458,
+        "body": 88.50493338811303,
+        "routed": 68.75560916392752
+      },
+      "body": {
+        "labels": 94.41460794844254,
+        "table": 75.36677702295458,
+        "body": 88.50493338811303,
+        "routed": 68.75560916392752
+      }
+    },
+    "nkt": {
+      "pages": 34,
+      "targets": {
+        "baseline": 0,
+        "latest": 766,
+        "body": 766,
+        "original_lines": 877,
+        "lines": 877,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 32,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 64.13619871615964,
+        "table": 49.98955144358927,
+        "body": 79.98032457318284,
+        "routed": 58.06508677171191
+      },
+      "latest": {
+        "labels": 95.25537259279933,
+        "table": 79.21989243820433,
+        "body": 80.48447615764802,
+        "routed": 68.5112419835912
+      },
+      "body": {
+        "labels": 95.25537259279933,
+        "table": 79.21989243820433,
+        "body": 80.48447615764802,
+        "routed": 68.5112419835912
+      }
+    },
+    "rice": {
+      "pages": 35,
+      "targets": {
+        "baseline": 0,
+        "latest": 792,
+        "body": 792,
+        "original_lines": 911,
+        "lines": 911,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 33,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 64.71375066880685,
+        "table": 49.51609851270868,
+        "body": 79.72273865295114,
+        "routed": 57.80677300482399
+      },
+      "latest": {
+        "labels": 95.23809523809524,
+        "table": 78.80412080548683,
+        "body": 80.2124859064316,
+        "routed": 67.8766197009781
+      },
+      "body": {
+        "labels": 95.23809523809524,
+        "table": 78.80412080548683,
+        "body": 80.2124859064316,
+        "routed": 67.8766197009781
+      }
+    },
+    "rubber": {
+      "pages": 34,
+      "targets": {
+        "baseline": 0,
+        "latest": 810,
+        "body": 810,
+        "original_lines": 929,
+        "lines": 929,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 34,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 71.34110787172011,
+        "table": 53.3010772642411,
+        "body": 79.05084230924209,
+        "routed": 58.36532079977945
+      },
+      "latest": {
+        "labels": 94.89795918367346,
+        "table": 78.3733865412901,
+        "body": 79.55499389370726,
+        "routed": 67.77143878477673
+      },
+      "body": {
+        "labels": 94.89795918367346,
+        "table": 78.3733865412901,
+        "body": 79.55499389370726,
+        "routed": 67.77143878477673
+      }
+    },
+    "school": {
+      "pages": 26,
+      "targets": {
+        "baseline": 0,
+        "latest": 573,
+        "body": 573,
+        "original_lines": 684,
+        "lines": 684,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 25,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 65.65819118120373,
+        "table": 51.93192971287548,
+        "body": 78.30397766484012,
+        "routed": 62.20528393800771
+      },
+      "latest": {
+        "labels": 95.52623109108465,
+        "table": 82.88711299932108,
+        "body": 78.96325281375611,
+        "routed": 74.77780144521755
+      },
+      "body": {
+        "labels": 95.52623109108465,
+        "table": 82.88711299932108,
+        "body": 78.96325281375611,
+        "routed": 74.77780144521755
+      }
+    },
+    "skru": {
+      "pages": 34,
+      "targets": {
+        "baseline": 0,
+        "latest": 810,
+        "body": 810,
+        "original_lines": 929,
+        "lines": 929,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 34,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 63.97849462365591,
+        "table": 49.96975993522604,
+        "body": 80.06235722299523,
+        "routed": 57.282009396719424
+      },
+      "latest": {
+        "labels": 95.13440860215054,
+        "table": 79.4534982673216,
+        "body": 80.32401819419383,
+        "routed": 67.86136617810621
+      },
+      "body": {
+        "labels": 95.13440860215054,
+        "table": 79.4534982673216,
+        "body": 80.32401819419383,
+        "routed": 67.86136617810621
+      }
+    },
+    "target": {
+      "pages": 30,
+      "targets": {
+        "baseline": 0,
+        "latest": 568,
+        "body": 568,
+        "original_lines": 628,
+        "lines": 628,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 27,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 65.45515171723908,
+        "table": 55.78836939922989,
+        "body": 77.29564577201428,
+        "routed": 56.32595292759984
+      },
+      "latest": {
+        "labels": 95.96532177392464,
+        "table": 82.84068438500829,
+        "body": 77.78939199696524,
+        "routed": 65.11967881846503
+      },
+      "body": {
+        "labels": 95.96532177392464,
+        "table": 82.84068438500829,
+        "body": 77.78939199696524,
+        "routed": 65.11967881846503
+      }
+    },
+    "ubu": {
+      "pages": 34,
+      "targets": {
+        "baseline": 0,
+        "latest": 810,
+        "body": 810,
+        "original_lines": 929,
+        "lines": 929,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 34,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 63.13325991189427,
+        "table": 49.07958915208803,
+        "body": 79.53670744475929,
+        "routed": 58.133496654106246
+      },
+      "latest": {
+        "labels": 95.04405286343612,
+        "table": 80.52891003965664,
+        "body": 80.04085902922446,
+        "routed": 69.00469833472825
+      },
+      "body": {
+        "labels": 95.04405286343612,
+        "table": 80.52891003965664,
+        "body": 80.04085902922446,
+        "routed": 69.00469833472825
+      }
+    },
+    "water": {
+      "pages": 35,
+      "targets": {
+        "baseline": 0,
+        "latest": 810,
+        "body": 810,
+        "original_lines": 929,
+        "lines": 929,
+        "in_body": 0,
+        "recovered": 0,
+        "tables": 34,
+        "affected": 0,
+        "improved": 0,
+        "fully_recovered": 0
+      },
+      "moved": {},
+      "baseline": {
+        "labels": 64.5408838317015,
+        "table": 48.355881223459136,
+        "body": 81.10813896692288,
+        "routed": 57.48560635246548
+      },
+      "latest": {
+        "labels": 95.21037311458058,
+        "table": 78.7907078888481,
+        "body": 81.59788622040334,
+        "routed": 68.04840514853083
+      },
+      "body": {
+        "labels": 95.21037311458058,
+        "table": 78.7907078888481,
+        "body": 81.59788622040334,
+        "routed": 68.04840514853083
+      }
+    }
+  }
+}

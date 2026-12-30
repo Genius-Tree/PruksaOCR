@@ -1,0 +1,637 @@
+{
+  "96": {
+    "h3_d14": {
+      "sha": "a0224b4cb82651db612b294a46a8fec80b20f09c11f7f5ec3cbdfe79e0eb3b52",
+      "lines": 41,
+      "markdown_sha256": "bc6c08398b4f6c5a9ad6df188a01961dbfb6434fe864704a372f59b7b77611d2",
+      "changes": [
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "changed_truth": {
+        "table": 27
+      }
+    },
+    "h3_d15": {
+      "sha": "9fe0d64845bedabb1ec7ffc3d15479392b1ada77b6fd709dd9b590017516db3c",
+      "lines": 59,
+      "markdown_sha256": "4b86ba295fb451c80401a4f525d92c90f5f75a7aa7703c55c81e072f86f7b6a8",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "h3_d16": {
+      "sha": "a03128bb97087c602d0f3463a7f0074b8f1716c94b0fd9006d6d97fc481d10a5",
+      "lines": 59,
+      "markdown_sha256": "74298e4d26f67cb5dbf79792bbe0751f755a11e411ef5e6ba12bc44ef26d4538",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "h3_d17": {
+      "sha": "133708780abc8ecbc0971528d7877e67c9e6fdc1981abada9b1ea4818c3737b1",
+      "lines": 48,
+      "markdown_sha256": "e497e3ecc983775317c4573fb124235371d8a149bae958a6a59f03aab40a7eac",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "h3_a1": {
+      "sha": "47f162e46a9bf8190e37c15d4925f512bbd8aab7d12403fa211479dcd463296a",
+      "lines": 65,
+      "markdown_sha256": "4f715ed5dd33daca78e8743db717da06944c1216cd38dedf08aec1d3aa8d209f",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red2_a4": {
+      "sha": "b239fe878d85ab6895b36646397f35217e5e75649c25853120424ef5c5d5781a",
+      "lines": 75,
+      "markdown_sha256": "c065986ccdaf09f81b3f26e0987a52a7b9653c16038fafa49380f61e01c9eccc",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red6_c6": {
+      "sha": "564fd2298c90d6bbd0aeba22d161ee25f8681e2b5c22a8ba96960cce211f99e4",
+      "lines": 55,
+      "markdown_sha256": "72e660f31d86815e4aa7a914a66b54c57e1da8398b745a804e4a9d23df1f5b54",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e16": {
+      "sha": "e36b819721d8cf6650cde45f120b3f531ec75e3a65b0a1ed4e60b3bf1116f7ef",
+      "lines": 98,
+      "markdown_sha256": "94d3ec473ededfd8c576eaa1cd297da67fd26199577e674acb111e8245308226",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e17": {
+      "sha": "f7d393e77b73fd80d73de692fd0bc83de4e52ec2870a11b8ff809c0a0fad75ee",
+      "lines": 99,
+      "markdown_sha256": "3828d3c1be2852040a3c5a82120b88afd842bf2e251cf160b0c983f88cee2d05",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e19": {
+      "sha": "9ee6aa6d506815b146ec9b330a5415d68217b55fe7660268178f8d531adca024",
+      "lines": 81,
+      "markdown_sha256": "be0c3696cb57d95f0e8fffa625748dd4e9b6c4d974a4a2ade0cab74c4ba13808",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e20": {
+      "sha": "5ea2c82292d17d7f9f35f7fa3ac62f90ab833814ffaf397ca1eb372e0be129f6",
+      "lines": 70,
+      "markdown_sha256": "567d153399bc1202de70dc84db3487105326d2a2e28802910974fbb0930822ea",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e21": {
+      "sha": "9efe5753d2bf34e614f1f2c0af4967cd696585b692a74d91b4295f101349aac8",
+      "lines": 55,
+      "markdown_sha256": "4cb8c1427de0e68a289a06148abbe71fc8e1ae6ad4fe4390b62e3916324d9c3e",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e22": {
+      "sha": "9aa9cc0cf3b4ee7d7373edd7137cfdbee590746f800af99d4ac62175ed554b5f",
+      "lines": 92,
+      "markdown_sha256": "062d4cc5d52174011aeb191796bdbfcf497a0ecc7f07c2989be9f4a11d17462d",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e23": {
+      "sha": "09d58264ff2caea289dc348119c68137f500187a7dc8b2c7e394296e3ae383c8",
+      "lines": 47,
+      "markdown_sha256": "db9ba77b03e1f6f8779c3f77bfbd019632bddc18c84209531836832466cad2ed",
+      "changes": [],
+      "changed_truth": {}
+    }
+  },
+  "216": {
+    "h3_d14": {
+      "sha": "0200b3ed69d4f4da9d00f721fa0da34bc778eb7c34ddc0c6cdbde9937bb3d714",
+      "lines": 41,
+      "markdown_sha256": "543dadd6b77dfcfbba0e865afec9c65f90797316f20a29a1f7d4bd578943daca",
+      "changes": [
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "changed_truth": {
+        "table": 27
+      }
+    },
+    "h3_d15": {
+      "sha": "f828bce86203554bf8dcc63b3940c955d52bf702abaee1b127887b8db565ec50",
+      "lines": 59,
+      "markdown_sha256": "4b86ba295fb451c80401a4f525d92c90f5f75a7aa7703c55c81e072f86f7b6a8",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "h3_d16": {
+      "sha": "77419b24edcde7686fe9722a90e1c7b816e23588dc462470d7f7c39e2efdd94a",
+      "lines": 59,
+      "markdown_sha256": "0769c8c929b2ca718619753d1d7e4324daece3bbe3043949b04402ef253f3ef7",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "h3_d17": {
+      "sha": "e8680f29aa9a2a2c97ccf6190a3fae72be2ecb4fe616c3769990d28c683aa8a8",
+      "lines": 48,
+      "markdown_sha256": "a15f7eaab3ee00a6c2c68d819f07e91389c81c631c08df59d3db8decca1bae27",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "h3_a1": {
+      "sha": "3efa7dc374571ab89a30c34a52c4874a05261db95192c5b154b0d8dd9c008079",
+      "lines": 66,
+      "markdown_sha256": "a8ad72c49785f9ca0e78ce8a8f6a25a2c2fd9e30e1f138195ae61e1ce4ee6cda",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red2_a4": {
+      "sha": "69a761567cf91db84ebb31bb65d3bcbc1f6302b5e4ae91eb05758d5001c65794",
+      "lines": 75,
+      "markdown_sha256": "9a95ee8245a445cea9a6ddb8c115b0ad6892997a09894cc7d288069bdb5d0588",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red6_c6": {
+      "sha": "7fdee7c67604fb20d2a8fa959587b9632c81a8b2bc31ab6e86bbc926e2774fe2",
+      "lines": 55,
+      "markdown_sha256": "cb312748cb511e754cc51e26928f3d4ddf6654bfcfdf65e9031d170dd34bdcdb",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e16": {
+      "sha": "2a5e5cb3de1c325595e03142cfd658e8a954080d1e7bee97d7e661d1007acebd",
+      "lines": 99,
+      "markdown_sha256": "346baf48fdf83357f68e9347baea61e798848c03280f0f0c13ba8ea9467a52e5",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e17": {
+      "sha": "5ba39b4e90413eac31210f2a13c84927e3f4db3909442680400f6b80762e183a",
+      "lines": 108,
+      "markdown_sha256": "941957ff5dab51c779bb38b5e55aefc026dcd485c5845ad3603758c3c43e886a",
+      "changes": [
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53
+      ],
+      "changed_truth": {
+        "table": 27
+      }
+    },
+    "study_e19": {
+      "sha": "2a22a5db52bc7b03d27010096b15c866bd279032d671a0c0d01a45faafc27f3a",
+      "lines": 89,
+      "markdown_sha256": "3d4c1b8bf76eef231f1eeb595b7ef00eabca4e145c56c10db644ec7721ecd102",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e20": {
+      "sha": "eee7b3761b444f4635894655ea5fa5a804cfcba9f5172e27f64355bf5f87f797",
+      "lines": 73,
+      "markdown_sha256": "9c50cd168e66786ba39ead5476b33d605636569a45688e5d7b4bcaf0cea1acc8",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e21": {
+      "sha": "2f4082cba6f6c8d74bfc182ee4bf673823018ce38cf8ad030b4c3654bd195f08",
+      "lines": 59,
+      "markdown_sha256": "58a2d9f4d55e9bafbdf26ec63aadb48587d1545b630b4e28944e32e664cb95c2",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e22": {
+      "sha": "ba3dd462a638b7fdf6ffb5f7bd95ed55ab5607ef78c95ed6239478c6d43bf688",
+      "lines": 93,
+      "markdown_sha256": "aa46f462ed8b5d9eea45873d5a665a42a0073311d42dad521ef0c5dc13c57ba1",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e23": {
+      "sha": "cc4fdf97188bb10806888db90c8f931d4fd1eb8b3a7440ba03cef1a9af916da7",
+      "lines": 49,
+      "markdown_sha256": "9d2c7bfebc5c421164546589cedee332f0f1f4887fce90e59c0826bcaa74351a",
+      "changes": [],
+      "changed_truth": {}
+    }
+  },
+  "144": {
+    "h3_d14": {
+      "sha": "6c2b1b5fc36c85e333e26fb1f30d25475f3d950db3674b0c6096cd80eaf13d3f",
+      "lines": 41,
+      "markdown_sha256": "543dadd6b77dfcfbba0e865afec9c65f90797316f20a29a1f7d4bd578943daca",
+      "changes": [
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "changed_truth": {
+        "table": 27
+      }
+    },
+    "h3_d15": {
+      "sha": "259a4f867f20e38a068a886ea4563b5ca7202bc63c8f9574f3a43f0953ef14b7",
+      "lines": 59,
+      "markdown_sha256": "4b86ba295fb451c80401a4f525d92c90f5f75a7aa7703c55c81e072f86f7b6a8",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "h3_d16": {
+      "sha": "a362ff958b45e3f36cdaac1984c1167b25eb4710fc87f10f4ccc050a88cf46db",
+      "lines": 59,
+      "markdown_sha256": "668e9f26b054fab9d34822e2e57763251590ea5746d1e6489465037b9039aadc",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "h3_d17": {
+      "sha": "c09d4f8de1b9784c32d695e9c24e14b9b6a951a959aae6f71c128b554da975fe",
+      "lines": 48,
+      "markdown_sha256": "3ab0f1f2e2d13f7906d6e7eb41eaee05e91228867d3e2d4237214bd3b3c6ab0f",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "h3_a1": {
+      "sha": "e0d4c8b400955ec554ea316ad25e883f362be1d0421159f356326b86164d3f76",
+      "lines": 65,
+      "markdown_sha256": "1989e5d3538b567cf1d436a9985bdbb948d231f673a4fe61e544cc25a41673bf",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red2_a4": {
+      "sha": "6223fa40dbe60e53cc39aa8a93e1a1754c130d67e959a1280e79cd899f2607c9",
+      "lines": 76,
+      "markdown_sha256": "2e620797bfe61fee94ae127ba2288581455d595926889f3c31dbc3d3709f4ba9",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red6_c6": {
+      "sha": "5e6459f9f640b25a77e3a5101519c637f91a6f51842dc8086ea8aca57e4efd75",
+      "lines": 55,
+      "markdown_sha256": "dfb9fca4a8ccc0e4b63af7b67453e4eb05af97678bb6215423fd8ea950b2d2c8",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e16": {
+      "sha": "43d07c6ec7fb55e4f575226283e92bb200c5ce559693f2dad73c848ac240a8ab",
+      "lines": 104,
+      "markdown_sha256": "9c4157e6dd26b6c0936aee36f94e4ffc75bd65165d61e8e67a32a918fc68ea72",
+      "changes": [
+        30
+      ],
+      "changed_truth": {
+        "table": 1
+      }
+    },
+    "study_e17": {
+      "sha": "5d9fd04d7e98ad1fd7a17eca822b0781abc8966aaa5485d0d3ccdd3da872d035",
+      "lines": 104,
+      "markdown_sha256": "ac43085bef3fec63fcad20e3eabb2a446d9a25bf1129a211697c0c009dc4c5c7",
+      "changes": [
+        24
+      ],
+      "changed_truth": {
+        "table": 1
+      }
+    },
+    "study_e19": {
+      "sha": "3b78943c9f5b859006834b983d2255d0f7470611932c7a8a110159840fa3844a",
+      "lines": 86,
+      "markdown_sha256": "8f5209616d1ef463f4ff1d7e9c146f198a1784eac16fb83fd6de1c07431bfcd0",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e20": {
+      "sha": "b3f96872e428604d9ecb721144e2d3cc898f7c4677603b9c1b20ce49f7baeaeb",
+      "lines": 71,
+      "markdown_sha256": "dc62c442a0930fa19c628090c13a7394885fb8af307bc20063beb67a63c17344",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e21": {
+      "sha": "368f8c4f6f56eb3ba69244f3ec4ab7f20150d7ca46a17bcc14eb614bf91a17a9",
+      "lines": 59,
+      "markdown_sha256": "e5b953c990301765a950d5cf6a86acc3b743bdf52dd6391c5000f7ddf97aef42",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e22": {
+      "sha": "58ca8205276abad05130dcdd47e469459f42c2d7ac1cd74461e543751d0c2c08",
+      "lines": 90,
+      "markdown_sha256": "f8d85d5bbb49f13cddbc7954efaa8aec65136c72b55c958d23cbb3f1287c5bcc",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_e23": {
+      "sha": "f9b9f58cc182231ad844c811eaef50c23929444a5317fe295e7f0a77b597ebe4",
+      "lines": 47,
+      "markdown_sha256": "a4c39e633be2b8d76ef7573a99d168c6f172c99551960cadd9b4fdd382707bb2",
+      "changes": [
+        24
+      ],
+      "changed_truth": {
+        "table": 1
+      }
+    },
+    "red7_b49": {
+      "sha": "e300adb321f6d1ad566225da507b0391c88ba418c159d142c869289819c43a24",
+      "lines": 145,
+      "markdown_sha256": "7cb51ce57d55c66ea32973877951540bc086699efba5067617a7a8b7d60a0bb2",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red7_b50": {
+      "sha": "30601f3eeef863f8b60b16b4e1cadb8a05c41b4abf30c3fa26d0907777c98923",
+      "lines": 172,
+      "markdown_sha256": "2aa0ea9218e48fd041421bca24fc7b292bf521655d2a6fe0a72ad6de46711093",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red7_b53": {
+      "sha": "01b9200b2469af9a37b7d9194c7f733ba436b2eee59987b8ef0983c3cfbc7443",
+      "lines": 187,
+      "markdown_sha256": "638c7024ea314bc82e1962eb76a87e94e6d7697f00750e7d00442e659bb5defb",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red7_b71": {
+      "sha": "9dae0c5746a49d5a0eacde8ef679f1736fbaf9a228f3cf6e894625aaccfb38eb",
+      "lines": 188,
+      "markdown_sha256": "58e347510166f2a0e938027f28426653d404edb045e860998ace5a642c4c8825",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red7_b79": {
+      "sha": "87224580b26b8c15f929e50615f881fea25f8a0dee4afcba2167580ea68d09a4",
+      "lines": 184,
+      "markdown_sha256": "578897679f3d0d09aaa87d8d2e903b6346f1db5336cf0a03a0110c43381a63a5",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red7_b84": {
+      "sha": "2d1498c14edfbc82182a04902def23dda897aa6d884e98f36d66a2669dbebb2b",
+      "lines": 180,
+      "markdown_sha256": "071f5731ba38c00bb667004ab058665dfb205f2b14c73cb1db28675bda2a9f5b",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red7_b93": {
+      "sha": "891b8ec0963ee82950cd169e7510c81c53fdbb016ddb89f4685b2920beffdd13",
+      "lines": 177,
+      "markdown_sha256": "355f150bed66566e84e9ea24197e126ea006d7b30d4a45f1b12bb45bb7402e9c",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "h3_b5": {
+      "sha": "49cee3dd01ec3584972a8b4de718c50928354247f1f41a92a06966b1feae3390",
+      "lines": 54,
+      "markdown_sha256": "467d415e4aa7deff7133a53581e69758f2d147c6078697b870aaa10092d88d0a",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red8_a3": {
+      "sha": "39ebacfc3f6ff3f4d84fc0c97d9b7a3c3ecdfe6b01523a133d4504cfcdeee39a",
+      "lines": 42,
+      "markdown_sha256": "b47ceff183f0dbb01ac6be99044af60487017fbb83c57a956181cf9bd883cec1",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "seq_b23": {
+      "sha": "419490f38f90ae6e5030db143e9cdc9e3289c38154d69be9bd0c8c9a511933ce",
+      "lines": 148,
+      "markdown_sha256": "2a7b9a65e9bb78c869c4dcd54319429ce035cb202814562d0f95f9512944d05f",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "seq_b25": {
+      "sha": "4a2dccded52bd190bfd54cc4147aab23bc3847e4b7f5e511925c6ff1362487f3",
+      "lines": 135,
+      "markdown_sha256": "8f56578eda775baf16c41705ab2972fecd060a4cfab2322f33ba45ab466c7df6",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_a14": {
+      "sha": "de19060750fe4b184fd1d3e75677d7aa836486d4f1d7c1fe6e8979e0d23d7226",
+      "lines": 116,
+      "markdown_sha256": "af79a25760ec578c3fe487a6ab3ad043383fec0408295e5fba58c2d62a999db9",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "study_a22": {
+      "sha": "4d362dac44b750662af32e201540f0f44a450a1c219f96938aa20dcdc7ed5db3",
+      "lines": 48,
+      "markdown_sha256": "132668f4de28f501a23a89c5471e546bb346fad2a60a6b21a25cca5a317af2f4",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "annual_b3": {
+      "sha": "e64612497634be87f8c2adb708036938103f8e4d6494eeb8ceec6e5053d5022a",
+      "lines": 75,
+      "markdown_sha256": "806ed52d78ebd3d1af8754f14bac28329ae062490ef2e3c5668a960c0c5c19f1",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red4_a4": {
+      "sha": "105a349c44d79a1b86751d4c6de024c7141c2da3f7c7e24b6c283c678fe6af94",
+      "lines": 316,
+      "markdown_sha256": "9baae6ab4b480313ba439ec2f6ae1c46ee33215241c7ee8c08faa60450e55ec2",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red8_b104": {
+      "sha": "a0186fe4bd12636b012f73171e98daa5a1c79ccc5f140b14a28fea7f5a4d87f0",
+      "lines": 115,
+      "markdown_sha256": "ef6b60c6725377bdba1a9f9bf444a5eafc211f5affd050d07d8f3085728e64d9",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "kpi3_e1": {
+      "sha": "864af723524b8897356317a127dfca0fce080c502d5aef870c8596daf4b51390",
+      "lines": 39,
+      "markdown_sha256": "1f5828b2a1d739658c3713eb1734222289f9cea86a082fd7ef9c996b0b0504c2",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "kpi3_e2": {
+      "sha": "92f09a7491887b1cb647b9fe9e814778559db6f828c5b4abbfb581fe7cc91b1d",
+      "lines": 68,
+      "markdown_sha256": "f70914b585a11ac5e4771d39288ea8831ae8ad77763e634e4d3b82801f23dce5",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "h3_c1": {
+      "sha": "2c15aa20b614cca8256b404db61e413f3cab21a37983b215ea4ef040aae3637b",
+      "lines": 34,
+      "markdown_sha256": "05aa6fae466e21e7c27a90a29dc63e25fec75d706d755930c0ee31d82f63e8ea",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red8_d5": {
+      "sha": "e91b8c21b898bd9f495f97eb21f5f44dee15d821dc6f54537e822616ff15e24b",
+      "lines": 31,
+      "markdown_sha256": "a9024bb936f604503b9c883d7ba59468a8917b97a640a23636e5ad6000050e2b",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "h3_b9": {
+      "sha": "fab9fd3938b903081944b688229d2f60df694e6d896fe87897e7b7ecc9ed4834",
+      "lines": 111,
+      "markdown_sha256": "6b54b7f6ee8d27d32aa8937d0e5191c8463017256e37c6c21e6e739d4ca4c6f8",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "red6_b13": {
+      "sha": "1d490749874f3b6075a99f81ede881ac399e1f343a7aadadd9ed05deaafd8caf",
+      "lines": 64,
+      "markdown_sha256": "c69bb6f1989f5a528faa15729915e3c8310ee4f0c854216e9cd4f2950d4f9cb9",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "seals_e38": {
+      "sha": "6883f141bff5969a7f743b4d2d8b224248b703fa7bb32e5df0f1dc79d55e3273",
+      "lines": 73,
+      "markdown_sha256": "e1e7cb793269343f08f2d18dfb4f58513299cae5b724ff494934d66389da525e",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "seals_e39": {
+      "sha": "73de590d5a093f25971b516e75fc43a880c6d198d750b4e617b50980c248bff8",
+      "lines": 153,
+      "markdown_sha256": "51bd9dc21a91c028676d8cbdba6859058f3dad418741207884b2449fdd0cb042",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "seals_e40": {
+      "sha": "0dffb63e307b96f529cb9fee16b0b967bb6d5114878df5e0f374e2d1f8a02532",
+      "lines": 40,
+      "markdown_sha256": "f53a7ed437e3cc54566566c835e0474374124949eb737f77e0593414d0afde2a",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "seals_a1": {
+      "sha": "51786ac387fe6791ed702aeb3df6bb5811b1a9de8502d0e96a325317ebab2ed1",
+      "lines": 46,
+      "markdown_sha256": "a79b920eb4f2a56d5c4359118810d89481695818491fcd3729ea982e0250bd77",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "seals_a2": {
+      "sha": "403d6ef2ecc68b52ed2ff7ca0c85e3b68ed7e8f6e68a1ce3c73e0399f83f20da",
+      "lines": 50,
+      "markdown_sha256": "f93b1fde8b778b7488643a438d158eecc25ff2a60ef349c50f61882917ef390b",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "seals_b1": {
+      "sha": "464bf69fd603851bd09930f8a7f4c4c9421d029ecaeb185ef8fd0b83a92d1777",
+      "lines": 50,
+      "markdown_sha256": "af3965301e17345d682be5170e22e26572e2aca55783e0d8c29bc7bd7ccdc1e1",
+      "changes": [],
+      "changed_truth": {}
+    },
+    "stamp_c1": {
+      "sha": "98363c7a8b2f302bdeaf4ffa937eba52da948ac8ccab4b22f8f059ced670e03b",
+      "lines": 39,
+      "markdown_sha256": "5ed8cfda8fded0d748f682c51137c3e75ccd4e5080bfea327f1933505d4d306a",
+      "changes": [],
+      "changed_truth": {}
+    }
+  }
+}

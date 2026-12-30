@@ -1,0 +1,428 @@
+{
+  "pages": 144,
+  "books": 16,
+  "raw_pages_checked": 144,
+  "reference_chars": 125643,
+  "modes": {
+    "baseline": {
+      "accuracy_pct": 86.09209830709995,
+      "edit_distance": 17822
+    },
+    "bonus": {
+      "accuracy_pct": 86.0940047338332,
+      "edit_distance": 17819,
+      "isolated_edits": {
+        "base": {
+          "better": 3,
+          "worse": 0,
+          "tied": 0
+        },
+        "vowel": {
+          "better": 0,
+          "worse": 0,
+          "tied": 0
+        },
+        "tone": {
+          "better": 0,
+          "worse": 0,
+          "tied": 0
+        }
+      }
+    },
+    "names": {
+      "accuracy_pct": 86.09332722705814,
+      "edit_distance": 17820,
+      "isolated_edits": {
+        "base": {
+          "better": 2,
+          "worse": 0,
+          "tied": 0
+        },
+        "vowel": {
+          "better": 0,
+          "worse": 0,
+          "tied": 0
+        },
+        "tone": {
+          "better": 0,
+          "worse": 0,
+          "tied": 0
+        }
+      }
+    },
+    "context": {
+      "accuracy_pct": 86.09332722705814,
+      "edit_distance": 17820,
+      "isolated_edits": {
+        "base": {
+          "better": 2,
+          "worse": 0,
+          "tied": 0
+        },
+        "vowel": {
+          "better": 0,
+          "worse": 0,
+          "tied": 0
+        },
+        "tone": {
+          "better": 0,
+          "worse": 0,
+          "tied": 0
+        }
+      }
+    }
+  },
+  "comparisons": {
+    "bonus_vs_baseline": {
+      "delta_pp": 0.0019064267332634484,
+      "ci95_pp": [
+        0.0,
+        0.003938947058466702
+      ],
+      "equal_book_delta_pp": 0.0017835347374438788,
+      "changed_pages": 3,
+      "better": 3,
+      "worse": 0,
+      "same_cer": 141
+    },
+    "context_vs_baseline": {
+      "delta_pp": 0.0012289199581956972,
+      "ci95_pp": [
+        0.0,
+        0.002979586305906393
+      ],
+      "equal_book_delta_pp": 0.0011060279623761275,
+      "changed_pages": 2,
+      "better": 2,
+      "worse": 0,
+      "same_cer": 142
+    },
+    "context_vs_bonus": {
+      "delta_pp": -0.0006775067750677513,
+      "ci95_pp": [
+        -0.0020757654385054505,
+        0.0
+      ],
+      "equal_book_delta_pp": -0.0006775067750677513,
+      "changed_pages": 1,
+      "better": 0,
+      "worse": 1,
+      "same_cer": 143
+    },
+    "names_vs_bonus": {
+      "delta_pp": -0.0006775067750677513,
+      "ci95_pp": [
+        -0.0020757654385054505,
+        0.0
+      ],
+      "equal_book_delta_pp": -0.0006775067750677513,
+      "changed_pages": 1,
+      "better": 0,
+      "worse": 1,
+      "same_cer": 143
+    },
+    "context_vs_names": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 144
+    }
+  },
+  "edits": {
+    "bonus": [
+      {
+        "id": "ws3_69727",
+        "offset": 1031,
+        "from": "ค",
+        "to": "ต"
+      },
+      {
+        "id": "ws3_66286",
+        "offset": 736,
+        "from": "ข",
+        "to": "บ"
+      },
+      {
+        "id": "ws3_66764",
+        "offset": 465,
+        "from": "ด",
+        "to": "ต"
+      }
+    ],
+    "names": [
+      {
+        "id": "ws3_69727",
+        "offset": 1031,
+        "from": "ค",
+        "to": "ต"
+      },
+      {
+        "id": "ws3_66286",
+        "offset": 736,
+        "from": "ข",
+        "to": "บ"
+      }
+    ],
+    "context": [
+      {
+        "id": "ws3_69727",
+        "offset": 1031,
+        "from": "ค",
+        "to": "ต"
+      },
+      {
+        "id": "ws3_66286",
+        "offset": 736,
+        "from": "ข",
+        "to": "บ"
+      }
+    ]
+  },
+  "page_ids_sha256": "2a53386c24b9c18d891c11aadfa1778e6645a1e6fe9c0ab73563873557aa1ae3",
+  "model_sha256": "2139017c3fb936d877c052018ef299a4c7719e2f83676d0f3f9a26d32917396e",
+  "omitted": {
+    "overlapping_book": 10,
+    "single_page_book": 1
+  },
+  "protected_edits": {
+    "bonus": [
+      {
+        "id": "ws3_66764",
+        "line": 23,
+        "label": "name"
+      }
+    ],
+    "names": [],
+    "context": []
+  },
+  "name_filter": {
+    "bonus": {
+      "common": 11,
+      "common_blocked": 7,
+      "name": 3,
+      "uncertain": 1,
+      "uncertain_blocked": 1,
+      "name_blocked": 1
+    },
+    "names": {
+      "common": 11,
+      "common_blocked": 7,
+      "name": 3,
+      "name_blocked": 3,
+      "uncertain": 1,
+      "uncertain_blocked": 1
+    },
+    "context": {
+      "common": 11,
+      "common_blocked": 7,
+      "name": 3,
+      "name_blocked": 3,
+      "uncertain": 1,
+      "uncertain_blocked": 1
+    }
+  },
+  "decisions": {
+    "bonus": {
+      "proposed": 26,
+      "outside_common_words": 11,
+      "protected": 9,
+      "insufficient_margin": 3,
+      "accepted": 3,
+      "without_witness": 3
+    },
+    "names": {
+      "proposed": 26,
+      "outside_common_words": 11,
+      "protected": 11,
+      "insufficient_margin": 2,
+      "accepted": 2,
+      "without_witness": 2
+    },
+    "context": {
+      "proposed": 26,
+      "outside_common_words": 11,
+      "protected": 11,
+      "insufficient_margin": 2,
+      "accepted": 2,
+      "without_witness": 2
+    }
+  },
+  "candidates": [
+    {
+      "id": "ws3_69352",
+      "line": 10,
+      "start": 0,
+      "end": 4,
+      "bonus": true,
+      "names": true,
+      "context": true,
+      "label": "common"
+    },
+    {
+      "id": "ws3_69352",
+      "line": 14,
+      "start": 16,
+      "end": 22,
+      "bonus": true,
+      "names": true,
+      "context": true,
+      "label": "common"
+    },
+    {
+      "id": "ws3_69352",
+      "line": 20,
+      "start": 10,
+      "end": 16,
+      "bonus": true,
+      "names": true,
+      "context": true,
+      "label": "common"
+    },
+    {
+      "id": "ws3_74451",
+      "line": 12,
+      "start": 0,
+      "end": 6,
+      "bonus": false,
+      "names": false,
+      "context": false,
+      "label": "common"
+    },
+    {
+      "id": "ws3_69727",
+      "line": 57,
+      "start": 0,
+      "end": 6,
+      "bonus": false,
+      "names": false,
+      "context": false,
+      "label": "common"
+    },
+    {
+      "id": "ws3_66286",
+      "line": 30,
+      "start": 0,
+      "end": 3,
+      "bonus": false,
+      "names": false,
+      "context": false,
+      "label": "common"
+    },
+    {
+      "id": "ws3_50164",
+      "line": 48,
+      "start": 42,
+      "end": 47,
+      "bonus": false,
+      "names": false,
+      "context": false,
+      "label": "common"
+    },
+    {
+      "id": "ws3_66764",
+      "line": 3,
+      "start": 0,
+      "end": 5,
+      "bonus": false,
+      "names": true,
+      "context": true,
+      "label": "name"
+    },
+    {
+      "id": "ws3_66764",
+      "line": 23,
+      "start": 4,
+      "end": 7,
+      "bonus": false,
+      "names": true,
+      "context": true,
+      "label": "name"
+    },
+    {
+      "id": "ws3_60912",
+      "line": 4,
+      "start": 0,
+      "end": 7,
+      "bonus": true,
+      "names": true,
+      "context": true,
+      "label": "common"
+    },
+    {
+      "id": "ws3_38231",
+      "line": 31,
+      "start": 14,
+      "end": 23,
+      "bonus": true,
+      "names": true,
+      "context": true,
+      "label": "uncertain"
+    },
+    {
+      "id": "ws3_56258",
+      "line": 48,
+      "start": 36,
+      "end": 42,
+      "bonus": true,
+      "names": true,
+      "context": true,
+      "label": "common"
+    },
+    {
+      "id": "ws3_56258",
+      "line": 71,
+      "start": 30,
+      "end": 33,
+      "bonus": true,
+      "names": true,
+      "context": true,
+      "label": "common"
+    },
+    {
+      "id": "ws3_55039",
+      "line": 50,
+      "start": 0,
+      "end": 4,
+      "bonus": true,
+      "names": true,
+      "context": true,
+      "label": "common"
+    },
+    {
+      "id": "ws3_37832",
+      "line": 17,
+      "start": 0,
+      "end": 3,
+      "bonus": true,
+      "names": true,
+      "context": true,
+      "label": "name"
+    }
+  ],
+  "reference_span_checks": {
+    "bonus": {
+      "name": 26,
+      "name_blocked": 25,
+      "common": 26,
+      "common_blocked": 21
+    },
+    "names": {
+      "name": 26,
+      "name_blocked": 26,
+      "common": 26,
+      "common_blocked": 22
+    },
+    "context": {
+      "name": 26,
+      "name_blocked": 26,
+      "common": 26,
+      "common_blocked": 22
+    }
+  }
+}

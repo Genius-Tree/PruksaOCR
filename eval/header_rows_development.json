@@ -1,0 +1,34 @@
+[
+  {
+    "key": "1seqd_16",
+    "headers": 8,
+    "lines": 53,
+    "pairs": 1378,
+    "before": 324,
+    "after": 0
+  },
+  {
+    "key": "1seqd_21",
+    "headers": 19,
+    "lines": 42,
+    "pairs": 861,
+    "before": 180,
+    "after": 0
+  },
+  {
+    "key": "1seqd_46",
+    "headers": 31,
+    "lines": 98,
+    "pairs": 4753,
+    "before": 1029,
+    "after": 0
+  },
+  {
+    "key": "1seqd_49",
+    "headers": 29,
+    "lines": 84,
+    "pairs": 3486,
+    "before": 735,
+    "after": 0
+  }
+]

@@ -1,0 +1,382 @@
+{
+  "pages": 50,
+  "books": 10,
+  "reference_chars": 91540,
+  "modes": {
+    "baseline": {
+      "accuracy_pct": 97.39628804021959,
+      "edit_distance": 2159,
+      "micro_cer_pct": 2.3585317893816913,
+      "distance_without_spaces": 2039
+    },
+    "adaptive_only": {
+      "accuracy_pct": 97.39628804021959,
+      "edit_distance": 2159,
+      "micro_cer_pct": 2.3585317893816913,
+      "distance_without_spaces": 2039
+    },
+    "latest": {
+      "accuracy_pct": 97.39628804021959,
+      "edit_distance": 2159,
+      "micro_cer_pct": 2.3585317893816913,
+      "distance_without_spaces": 2039
+    },
+    "adaptive": {
+      "accuracy_pct": 97.39628804021959,
+      "edit_distance": 2159,
+      "micro_cer_pct": 2.3585317893816913,
+      "distance_without_spaces": 2039
+    }
+  },
+  "comparisons": {
+    "adaptive_only_vs_baseline": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 50,
+      "edits_saved": 0
+    },
+    "latest_vs_baseline": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 50,
+      "edits_saved": 0
+    },
+    "adaptive_vs_baseline": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 50,
+      "edits_saved": 0
+    },
+    "latest_vs_adaptive_only": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 50,
+      "edits_saved": 0
+    },
+    "adaptive_vs_adaptive_only": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 50,
+      "edits_saved": 0
+    },
+    "adaptive_vs_latest": {
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        0.0,
+        0.0
+      ],
+      "equal_book_delta_pp": 0.0,
+      "changed_pages": 0,
+      "better": 0,
+      "worse": 0,
+      "same_cer": 50,
+      "edits_saved": 0
+    }
+  },
+  "page_ids_sha256": "ae83d29b123de6091efeaee5e84558e40ccccffd64a68068a640e2630065c47e",
+  "per_book": [
+    {
+      "book": "Phra Ratcha Banyat 2568-09-06.djvu",
+      "pages": 5,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "Phra Ratcha Banyat 2568-11-06.djvu",
+      "pages": 5,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "Phra Ratcha Kamnot 2564-12-29.djvu",
+      "pages": 5,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "Phra Ratcha Kamnot 2568-04-11.djvu",
+      "pages": 5,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "The Sangra Supreme Council (558.2567-No.19.2567).pdf",
+      "pages": 5,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "คำวินิจฉัยศาล รธน ๒๕๖๓-๓๐ (กลาง).pdf",
+      "pages": 5,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "คำวินิจฉัยศาล รธน ๒๕๖๔-๒๐ (ต้น).pdf",
+      "pages": 5,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "ประกาศดีอี เรื่อง ระงับการทำให้แพร่หลาย และนำข้อมูลคอมพิวเตอร์ออกจากระบบ 2565.pdf",
+      "pages": 5,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรบ มาตรการป้องกันความผิดซ้ำ ๒๕๖๕.pdf",
+      "pages": 5,
+      "delta_pp": 0.0
+    },
+    {
+      "book": "พรบ แก้ ปพพ (๒๕๖๕-๑๑-๐๖).djvu",
+      "pages": 5,
+      "delta_pp": 0.0
+    }
+  ],
+  "planned": 50,
+  "fetched": 50,
+  "omitted": {
+    "single_page_book": 0
+  },
+  "verified_pages": 50,
+  "sample_audit": {
+    "sample_pages": 20,
+    "latest": {
+      "found": 31,
+      "missed": 39,
+      "extra": 2,
+      "actual": 70,
+      "reported": 33,
+      "recall_pct": 44.285714285714285,
+      "precision_pct": 93.93939393939394
+    },
+    "adaptive": {
+      "found": 43,
+      "missed": 27,
+      "extra": 2,
+      "actual": 70,
+      "reported": 45,
+      "recall_pct": 61.42857142857143,
+      "precision_pct": 95.55555555555556
+    },
+    "pages": [
+      {
+        "id": "ws3_88158",
+        "total": 8,
+        "found": 8,
+        "reported": 8,
+        "old": 7,
+        "old_found": 7
+      },
+      {
+        "id": "ws3_88159",
+        "total": 4,
+        "found": 3,
+        "reported": 4,
+        "old": 3,
+        "old_found": 2
+      },
+      {
+        "id": "ws3_87593",
+        "total": 8,
+        "found": 8,
+        "reported": 8,
+        "old": 8,
+        "old_found": 8
+      },
+      {
+        "id": "ws3_87594",
+        "total": 7,
+        "found": 6,
+        "reported": 7,
+        "old": 5,
+        "old_found": 4
+      },
+      {
+        "id": "ws3_73281",
+        "total": 6,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_73363",
+        "total": 3,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_53668",
+        "total": 2,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_53665",
+        "total": 4,
+        "found": 1,
+        "reported": 1,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_87562",
+        "total": 10,
+        "found": 10,
+        "reported": 10,
+        "old": 9,
+        "old_found": 9
+      },
+      {
+        "id": "ws3_87565",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_73086",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_73087",
+        "total": 1,
+        "found": 1,
+        "reported": 1,
+        "old": 1,
+        "old_found": 1
+      },
+      {
+        "id": "ws3_89768",
+        "total": 5,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_89769",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_44669",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_44670",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_59481",
+        "total": 3,
+        "found": 2,
+        "reported": 2,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_59482",
+        "total": 4,
+        "found": 2,
+        "reported": 2,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_58592",
+        "total": 5,
+        "found": 2,
+        "reported": 2,
+        "old": 0,
+        "old_found": 0
+      },
+      {
+        "id": "ws3_58593",
+        "total": 0,
+        "found": 0,
+        "reported": 0,
+        "old": 0,
+        "old_found": 0
+      }
+    ]
+  },
+  "reports_latest": 36,
+  "reports_adaptive": 49,
+  "plan_sha256": "61fda4dcd8da0d20d01f7106487f1d1cf74ce6759d7458471fd038fa5288af5a",
+  "sample_sha256": "7db519a216862fccc0248078bdd2b831b5625f7d4d3dd3d979374d0e6c8e2890",
+  "code_sha256": "d9b777177f458e5279833670b4a982336c063c99173c86867164cfba6c65eb89",
+  "visual_audit": {
+    "latest": {
+      "total": 36,
+      "correct": 34,
+      "wrong": 2,
+      "uncertain": 0,
+      "precision_pct": 94.44444444444444
+    },
+    "adaptive": {
+      "total": 49,
+      "correct": 47,
+      "wrong": 2,
+      "uncertain": 0,
+      "precision_pct": 95.91836734693878
+    },
+    "additional": {
+      "total": 13,
+      "correct": 13,
+      "wrong": 0,
+      "uncertain": 0,
+      "precision_pct": 100.0
+    }
+  },
+  "labels_sha256": "05d6193e47493a2ab1a35e0a3a6466e0d8d8e4b7f279c26d694dfb10862708d9"
+}
