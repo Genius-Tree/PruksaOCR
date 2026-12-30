@@ -175,6 +175,14 @@ do not are `--cell-recovery` → `table_cell_recovery` (`cell_recovery=True` is 
 `--line-flip on|off|auto` → `line_flip=True|False|"auto"` (`auto` is the default: a line is read upside down as well only when its upright reading is unsure).
 A name `load()` does not know raises `TypeError` naming the closest field.
 
+### Thai document review in 1.0.0rc1
+
+The Thai experiments are off by default. Use `pruksaocr report.pdf -f json --thai-chart-tables`
+to add `regions` with references to the existing lines. This option preserves the text and Markdown.
+For a read-only review, leave correction, recovery and reordering options off.
+The experimental cell ordering code in `tools/` requires a source checkout.
+See the [RC test results, limitations and installation steps (Thai)](docs/release-1.0.0rc1.md).
+
 ---
 
 ## Documentation & Engineering Reports
