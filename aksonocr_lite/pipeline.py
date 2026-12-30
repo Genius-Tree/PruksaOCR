@@ -33,7 +33,7 @@ from .layout import LayoutDetector, _row_major_generic, fill_missing_order_dicts
 from .mdtext import heading_block, join_blocks, plain_text, table_rows, text_block
 from .mobile import card_outline, cut_out, detect_glare_occlusion, flatten_illumination_lab, outline_size, rectify_card_or_doc
 from .order import settle_order
-from .orient import LineOrientation, PageOrientation, level, level_quads, rotate, rotate_quads, text_direction, upright
+from .orient import LineOrientation, PageOrientation, _levelling, level, level_quads, rotate, rotate_quads, text_direction, upright
 from .raised import mark_raised
 from .rec import Recognizer
 from .router import decide_layout_order_from_blocks, is_prose
@@ -711,6 +711,7 @@ class Converter:
                 img, b, [lines[i] for i in table_lines[id(b)]],
                 keep_crops=keep_crops, audit_on=audit_on,
                 cell_recovery=effective_cell_recovery,
+                all_lines=lines,
             )
             if extra_lines:
                 base_idx = len(lines)
@@ -753,10 +754,27 @@ class Converter:
                     for b in tables:
                         idxs_t = b.get("_lines", [])
                         if b.get("_cells") and any(lines[i]["text"] != before_texts[i] for i in idxs_t):
-                            x0, y0 = max(0, int(b["bbox"][0])), max(0, int(b["bbox"][1]))
-                            cl = [dict(text=lines[i]["text"], bbox=[lines[i]["bbox"][0] - x0, lines[i]["bbox"][1] - y0,
-                                                                    lines[i]["bbox"][2] - x0, lines[i]["bbox"][3] - y0])
-                                  for i in idxs_t]
+                            m_full = b.get("_table_M")
+                            if m_full is not None:
+                                cl = []
+                                for i in idxs_t:
+                                    l_i = lines[i]
+                                    q = l_i.get("poly")
+                                    if q and len(q) == 4:
+                                        pts = np.asarray(q, dtype=np.float64)
+                                    else:
+                                        bx0, by0, bx1, by1 = l_i["bbox"]
+                                        pts = np.array([[bx0, by0], [bx1, by0], [bx1, by1], [bx0, by1]], dtype=np.float64)
+                                    tpts = pts @ m_full[:, :2].T + m_full[:, 2]
+                                    cl.append(dict(text=l_i["text"], bbox=[
+                                        float(tpts[:, 0].min()), float(tpts[:, 1].min()),
+                                        float(tpts[:, 0].max()), float(tpts[:, 1].max()),
+                                    ]))
+                            else:
+                                x0, y0 = max(0, int(b["bbox"][0])), max(0, int(b["bbox"][1]))
+                                cl = [dict(text=lines[i]["text"], bbox=[lines[i]["bbox"][0] - x0, lines[i]["bbox"][1] - y0,
+                                                                        lines[i]["bbox"][2] - x0, lines[i]["bbox"][3] - y0])
+                                      for i in idxs_t]
                             b["html"] = grid_to_html(b["_cells"], cl, prune_empty_cols=prune)
                 tick("verify")
 
@@ -1391,16 +1409,95 @@ class Converter:
             extra += got
         return [l for i, l in enumerate(lines) if owner.get(i) not in replaced] + extra
 
-    def _rows_as_printed(self, img, block: dict, lines: list[dict]) -> bool:
-        """Whether the grid found for a table block keeps the rows as they are printed (see `rows_as_printed`)."""
+    @staticmethod
+    def _level_table_region(
+        img: np.ndarray,
+        block: dict,
+        tlines: list[dict],
+        all_lines: list[dict],
+    ) -> tuple[np.ndarray, list[dict], np.ndarray | None, np.ndarray | None, int, int]:
+        """Locally deskew a wide tilted table crop so slanted rows align horizontally before grid detection."""
         H, W = img.shape[:2]
         x0, y0, x1, y1 = [max(0, int(v)) for v in block["bbox"]]
         x1, y1 = min(W, x1), min(H, y1)
         if x1 <= x0 or y1 <= y0:
+            return np.empty((0, 0, 3), dtype=img.dtype), [], None, None, x0, y0
+        theta = text_tilt(all_lines)
+        hs = [max(1.0, l["bbox"][3] - l["bbox"][1]) for l in (tlines or all_lines)]
+        med_lh = statistics.median(hs) if hs else 24.0
+        if theta == 0.0 or (x1 - x0) * abs(math.tan(theta)) < 0.85 * med_lh:
+            crop_lines = [
+                dict(text=l["text"], bbox=[l["bbox"][0] - x0, l["bbox"][1] - y0, l["bbox"][2] - x0, l["bbox"][3] - y0])
+                for l in tlines
+            ]
+            return np.ascontiguousarray(img[y0:y1, x0:x1]), crop_lines, None, None, x0, y0
+
+        deg = math.degrees(theta)
+        pad = max(24, int(math.ceil((x1 - x0) * abs(math.tan(theta)) + med_lh)))
+        wx0, wy0 = max(0, x0 - pad), max(0, y0 - pad)
+        wx1, wy1 = min(W, x1 + pad), min(H, y1 + pad)
+        sub = img[wy0:wy1, wx0:wx1]
+        sh, sw = sub.shape[:2]
+        M, lw, lh = _levelling(sw, sh, deg)
+        warped = cv2.warpAffine(sub, M, (lw, lh), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+
+        def _transform(pts_page: np.ndarray) -> np.ndarray:
+            shifted = pts_page - np.array([wx0, wy0], dtype=np.float64)
+            return shifted @ M[:, :2].T + M[:, 2]
+
+        blk_pts = _transform(np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], dtype=np.float64))
+        t_polys: list[np.ndarray] = []
+        for l in tlines:
+            q = l.get("poly")
+            if q and len(q) == 4:
+                pts = np.asarray(q, dtype=np.float64)
+            else:
+                bx0, by0, bx1, by1 = l["bbox"]
+                pts = np.array([[bx0, by0], [bx1, by0], [bx1, by1], [bx0, by1]], dtype=np.float64)
+            t_polys.append(_transform(pts))
+
+        margin = 16
+        all_xs = [float(blk_pts[:, 0].min()), float(blk_pts[:, 0].max())]
+        all_ys = [float(blk_pts[:, 1].min()), float(blk_pts[:, 1].max())]
+        for q in t_polys:
+            all_xs.extend([float(q[:, 0].min()), float(q[:, 0].max())])
+            all_ys.extend([float(q[:, 1].min()), float(q[:, 1].max())])
+        tx0 = max(0, int(math.floor(min(all_xs) - margin)))
+        ty0 = max(0, int(math.floor(min(all_ys) - margin)))
+        tx1 = min(lw, int(math.ceil(max(all_xs) + margin)))
+        ty1 = min(lh, int(math.ceil(max(all_ys) + margin)))
+        if tx1 <= tx0 or ty1 <= ty0:
+            crop_lines = [
+                dict(text=l["text"], bbox=[l["bbox"][0] - x0, l["bbox"][1] - y0, l["bbox"][2] - x0, l["bbox"][3] - y0])
+                for l in tlines
+            ]
+            return np.ascontiguousarray(img[y0:y1, x0:x1]), crop_lines, None, None, x0, y0
+
+        A = np.asarray(M[:, :2], dtype=np.float64)
+        t_vec = np.asarray(M[:, 2], dtype=np.float64) - A @ np.array([wx0, wy0], dtype=np.float64) - np.array([tx0, ty0], dtype=np.float64)
+        M_full = np.hstack([A, t_vec[:, None]]).astype(np.float64)
+        M_inv = cv2.invertAffineTransform(M_full)
+        crop_lines = [
+            dict(
+                text=l["text"],
+                bbox=[
+                    float(q[:, 0].min()) - tx0,
+                    float(q[:, 1].min()) - ty0,
+                    float(q[:, 0].max()) - tx0,
+                    float(q[:, 1].max()) - ty0,
+                ],
+            )
+            for l, q in zip(tlines, t_polys)
+        ]
+        return np.ascontiguousarray(warped[ty0:ty1, tx0:tx1]), crop_lines, M_full, M_inv, x0, y0
+
+    def _rows_as_printed(self, img, block: dict, lines: list[dict]) -> bool:
+        """Whether the grid found for a table block keeps the rows as they are printed (see `rows_as_printed`)."""
+        inside_lines = [l for l in lines if _inside(_center(l["bbox"]), block["bbox"])]
+        table_crop, inside, _, _, _, _ = self._level_table_region(img, block, inside_lines, lines)
+        if table_crop.size == 0:
             return False
-        inside = [dict(text=l["text"], bbox=[l["bbox"][0] - x0, l["bbox"][1] - y0, l["bbox"][2] - x0, l["bbox"][3] - y0])
-                  for l in lines if _inside(_center(l["bbox"]), block["bbox"])]
-        return rows_as_printed(self.tatr(np.ascontiguousarray(img[y0:y1, x0:x1]), inside)[0], inside)
+        return rows_as_printed(self.tatr(table_crop, inside)[0], inside)
 
     def _table_html(
         self,
@@ -1410,15 +1507,13 @@ class Converter:
         keep_crops: bool = False,
         audit_on: bool = False,
         cell_recovery: bool | None = None,
+        all_lines: list[dict] | None = None,
     ):
-        H, W = img.shape[:2]
-        x0, y0, x1, y1 = [max(0, int(v)) for v in block["bbox"]]
-        x1, y1 = min(W, x1), min(H, y1)
-        if x1 <= x0 or y1 <= y0:
+        table_crop, crop_lines, m_full, m_inv, x0, y0 = self._level_table_region(
+            img, block, tlines, all_lines if all_lines is not None else tlines
+        )
+        if table_crop.size == 0:
             return "", [], []
-        table_crop = np.ascontiguousarray(img[y0:y1, x0:x1])
-        crop_lines = [dict(text=l["text"], bbox=[l["bbox"][0] - x0, l["bbox"][1] - y0, l["bbox"][2] - x0, l["bbox"][3] - y0])
-                      for l in tlines]
         cells, _ = self.tatr(table_crop, crop_lines)
 
         extra_lines: list[dict] = []
@@ -1436,8 +1531,14 @@ class Converter:
                 unrec_items: list[tuple[dict, np.ndarray, list[float]]] = []
                 for item, scrop, (text, conf, cconf, raw_audit, rflip) in zip(empty_cands, sub_crops, rec_res):
                     ix0, iy0, ix1, iy1 = item["ink_bbox"]
-                    pbbox = [float(ix0 + x0), float(iy0 + y0), float(ix1 + x0), float(iy1 + y0)]
-                    ppoly = [[pbbox[0], pbbox[1]], [pbbox[2], pbbox[1]], [pbbox[2], pbbox[3]], [pbbox[0], pbbox[3]]]
+                    if m_inv is not None:
+                        cpts = np.array([[ix0, iy0], [ix1, iy0], [ix1, iy1], [ix0, iy1]], dtype=np.float64)
+                        ppts = cpts @ m_inv[:, :2].T + m_inv[:, 2]
+                        ppoly = [[float(px), float(py)] for px, py in ppts]
+                        pbbox = [float(ppts[:, 0].min()), float(ppts[:, 1].min()), float(ppts[:, 0].max()), float(ppts[:, 1].max())]
+                    else:
+                        pbbox = [float(ix0 + x0), float(iy0 + y0), float(ix1 + x0), float(iy1 + y0)]
+                        ppoly = [[pbbox[0], pbbox[1]], [pbbox[2], pbbox[1]], [pbbox[2], pbbox[3]], [pbbox[0], pbbox[3]]]
                     if text and cconf >= 0.65:
                         entry = dict(
                             text=text, confidence=round(conf, 4), char_confidence=round(cconf, 4),
@@ -1491,6 +1592,8 @@ class Converter:
 
         prune = self.cfg.table_prune_empty_cols and self.cfg.table_model != "tatr"
         block["_cells"] = cells
+        block["_table_M"] = m_full
+        block["_table_m_inv"] = m_inv
         return grid_to_html(cells, crop_lines, prune_empty_cols=prune), extra_lines, extra_spans
 
 
@@ -1692,22 +1795,167 @@ def _sort_lines_rows_only(idxs: list[int], lines: list[dict]) -> list[int]:
     return [i for r in _cluster_rows(idxs, lines) for i in r]
 
 
+def _is_colon_kv_subpair(c_label: list[int], c_val: list[int], lines: list[dict]) -> bool:
+    """True when `c_label` is a column of `Label :` lines and `c_val` is its row-aligned `Value` column."""
+    if len(c_label) < 2 or len(c_val) < 2 or abs(len(c_label) - len(c_val)) > 1:
+        return False
+    lt = [(lines[i].get("text") or "").strip() for i in c_label]
+    vt = [(lines[i].get("text") or "").strip() for i in c_val]
+    if sum(t.endswith(":") for t in lt) < 0.65 * len(lt):
+        return False
+    if sum(t.endswith(":") for t in vt) >= 0.35 * len(vt):
+        return False
+    aligned = 0
+    for i in c_label:
+        bi = _rb(lines[i])
+        hi = max(1.0, bi[3] - bi[1])
+        if any(
+            min(bi[3], _rb(lines[j])[3]) - max(bi[1], _rb(lines[j])[1])
+            >= 0.45 * min(hi, max(1.0, _rb(lines[j])[3] - _rb(lines[j])[1]))
+            for j in c_val
+        ):
+            aligned += 1
+    return aligned >= 0.75 * min(len(c_label), len(c_val))
+
+
+def _has_complete_kv_rows(col: list[int], lines: list[dict]) -> bool:
+    """True when `col` already consists of paired (Label : + Value) rows or self-contained `Label : Value` lines."""
+    rows = _cluster_rows(col, lines)
+    if len(rows) < 2:
+        return False
+    complete = 0
+    for r in rows:
+        if len(r) >= 2 and (lines[r[0]].get("text") or "").strip().endswith(":"):
+            complete += 1
+        elif len(r) == 1 and _SELF_KV_RE.match((lines[r[0]].get("text") or "").strip()):
+            complete += 1
+    return complete >= 0.65 * len(rows)
+
+
+def _try_numbered_callout_split(sub: list[int], lines: list[dict], med_h: float) -> list[list[int]] | None:
+    """Split a sequential numbered choice/item list (1., 2., 3., 4...) on the left from 1..3 side callout notes on the right."""
+    if len(sub) < 5:
+        return None
+    callout_gap = max(10.0, 0.75 * med_h)
+    by_x = sorted(sub, key=lambda i: (_rb(lines[i])[0], _rb(lines[i])[2]))
+    cols: list[list[int]] = [[by_x[0]]]
+    cur_x1 = _rb(lines[by_x[0]])[2]
+    for i in by_x[1:]:
+        if _rb(lines[i])[0] - cur_x1 >= callout_gap:
+            cols.append([i])
+            cur_x1 = _rb(lines[i])[2]
+        else:
+            cols[-1].append(i)
+            cur_x1 = max(cur_x1, _rb(lines[i])[2])
+    if len(cols) < 2:
+        return None
+    candidates = [(cols[0], [i for c in cols[1:] for i in c])]
+    if len(cols) >= 3:
+        candidates.append(([i for c in cols[:-1] for i in c], cols[-1]))
+    for left, right in candidates:
+        if len(left) < 4 or not (1 <= len(right) <= min(3, len(left) - 2)):
+            continue
+        if min(_rb(lines[i])[0] for i in right) - max(_rb(lines[i])[2] for i in left) < callout_gap:
+            continue
+        l_ord = _sort_lines_rows_only(left, lines)
+        l_texts = [(lines[i].get("text") or "").strip() for i in l_ord]
+        r_texts = [(lines[i].get("text") or "").strip() for i in right]
+        nums = [int(m.group(1)) for m in map(_ITEM_NUMBER_RE.match, l_texts) if m]
+        if len(nums) < 4 or sum(y == x + 1 for x, y in zip(nums, nums[1:])) < len(nums) - 1:
+            continue
+        if any(_ITEM_NUMBER_RE.match(t) for t in r_texts):
+            continue
+        if any(t.endswith(":") or t.startswith(":") for t in r_texts) or sum(t.endswith(":") for t in l_texts) >= 0.4 * len(l_texts):
+            continue
+        if all(_FIGURE_RE.fullmatch(t) for t in r_texts):
+            continue
+        if sum(
+            len(t) <= 12 or (len(t) <= 22 and bool(_DIGIT_RE.search(t)))
+            for t in r_texts if not _SELF_KV_RE.match(t)
+        ) >= 0.5 * len(r_texts):
+            continue
+        return [left, right]
+    return None
+
+
+def _try_wrapped_row_cells(sub: list[int], lines: list[dict], med_h: float) -> list[int] | None:
+    """For a non-numeric 2-column wrapped table separated by synchronized horizontal row gaps, read left cell then right cell per row."""
+    if len(sub) < 8:
+        return None
+    v_gap = max(8.0, 0.30 * med_h)
+    by_x = sorted(sub, key=lambda i: (_rb(lines[i])[0], _rb(lines[i])[2]))
+    xcols: list[list[int]] = [[by_x[0]]]
+    cx1 = _rb(lines[by_x[0]])[2]
+    for i in by_x[1:]:
+        if _rb(lines[i])[0] - cx1 >= v_gap:
+            xcols.append([i])
+            cx1 = _rb(lines[i])[2]
+        else:
+            xcols[-1].append(i)
+            cx1 = max(cx1, _rb(lines[i])[2])
+    if len(xcols) != 2 or min(len(xcols[0]), len(xcols[1])) < 3:
+        return None
+    r_texts_all = [(lines[i].get("text") or "").strip() for i in xcols[1]]
+    if sum(bool(_FIGURE_RE.fullmatch(t)) or bool(_DIGIT_RE.search(t)) for t in r_texts_all) >= 0.35 * len(r_texts_all):
+        return None
+    by_y = sorted(sub, key=lambda i: (_rb(lines[i])[1], _rb(lines[i])[3]))
+    rbands: list[list[int]] = [[by_y[0]]]
+    cy1 = _rb(lines[by_y[0]])[3]
+    for i in by_y[1:]:
+        bi = _rb(lines[i])
+        if bi[1] - cy1 >= 0.55 * med_h:
+            rbands.append([i])
+            cy1 = bi[3]
+        else:
+            rbands[-1].append(i)
+            cy1 = max(cy1, bi[3])
+    if len(rbands) < 3:
+        return None
+    left_set = set(xcols[0])
+    both_sides = 0
+    multi_wrapped = 0
+    top_aligned = 0
+    for rb in rbands:
+        lc = [i for i in rb if i in left_set]
+        rc = [i for i in rb if i not in left_set]
+        if lc and rc:
+            both_sides += 1
+            if max(len(lc), len(rc)) >= 2:
+                multi_wrapped += 1
+            if abs(min(_rb(lines[i])[1] for i in lc) - min(_rb(lines[i])[1] for i in rc)) <= 0.65 * med_h:
+                top_aligned += 1
+    if both_sides < 0.8 * len(rbands) or multi_wrapped < 2 or top_aligned < 0.8 * both_sides:
+        return None
+    out: list[int] = []
+    for rb in rbands:
+        lc = [i for i in rb if i in left_set]
+        rc = [i for i in rb if i not in left_set]
+        if lc and rc and max(len(lc), len(rc)) >= 2:
+            out.extend(_sort_lines_rows_only(lc, lines))
+            out.extend(_sort_lines_rows_only(rc, lines))
+        else:
+            out.extend(_sort_lines_rows_only(rb, lines))
+    return out if out != _sort_lines_rows_only(sub, lines) else None
+
+
 def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = False) -> list[int]:
     """DPI-adaptive reading order inside a block: cluster lines sharing a visual row (y-overlap >= 0.45
     of shorter height or vertical centre within 0.35 * median height), then sort rows top-to-bottom and
-    segments within each row left-to-right. When `split_columns=True` and a non-table block (>=6 lines)
+    segments within each row left-to-right. When `split_columns=True` and a non-table block (>=5 lines)
     contains genuinely independent multi-column prose/diagrams separated by a clean vertical gutter (and NOT
     a row-paired label/amount table), split columns left-to-right first, partitioning horizontally around
-    wide spanning header/table bands when needed."""
+    wide spanning header/table bands when needed. Also separates paired `Label : | Value` sub-columns,
+    1..3 side callout notes beside sequential numbered choices, and synchronized multi-line wrapped
+    2-column study-table row cells."""
     if len(idxs) <= 1:
         return list(idxs)
-    if split_columns and len(idxs) >= 6:
+    if split_columns and len(idxs) >= 5:
         hs = [max(1.0, _rb(lines[i])[3] - _rb(lines[i])[1]) for i in idxs]
         med_h = statistics.median(hs)
         gap_thr = max(12.0, 1.35 * med_h)
 
         def _try_x_split(sub: list[int]) -> list[list[int]] | None:
-            if len(sub) < 4:
+            if len(sub) < 6:
                 return None
             by_x = sorted(sub, key=lambda i: (_rb(lines[i])[0], _rb(lines[i])[2]))
             cols: list[list[int]] = [[by_x[0]]]
@@ -1722,6 +1970,33 @@ def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = F
             if len(cols) >= 2 and all(len(c) >= 2 for c in cols) and sum(len(c) for c in cols) >= 6:
                 if not any(_is_paired_key_value_cols(cols[k], cols[k + 1], lines) for k in range(len(cols) - 1)):
                     return cols
+            if len(cols) >= 3:
+                mcols: list[list[int]] = []
+                m = 0
+                while m < len(cols):
+                    if m + 1 < len(cols) and _is_colon_kv_subpair(cols[m], cols[m + 1], lines):
+                        mcols.append(cols[m] + cols[m + 1])
+                        m += 2
+                    else:
+                        mcols.append(cols[m])
+                        m += 1
+                if len(mcols) < len(cols):
+                    if len(mcols) >= 3 and _has_complete_kv_rows(mcols[-1], lines):
+                        left_rest = [i for c in mcols[:-1] for i in c]
+                        if (
+                            len(left_rest) >= 2
+                            and min(_rb(lines[i])[0] for i in mcols[-1]) - max(_rb(lines[i])[2] for i in left_rest)
+                            >= max(24.0, 2.0 * med_h)
+                        ):
+                            mcols = [left_rest, mcols[-1]]
+                    if len(mcols) >= 2 and all(len(c) >= 2 for c in mcols) and sum(len(c) for c in mcols) >= 6:
+                        if all(
+                            _has_complete_kv_rows(mcols[k], lines)
+                            or _has_complete_kv_rows(mcols[k + 1], lines)
+                            or not _is_paired_key_value_cols(mcols[k], mcols[k + 1], lines)
+                            for k in range(len(mcols) - 1)
+                        ):
+                            return mcols
             return None
 
         def _rec_cols(sub: list[int]) -> list[int]:
@@ -1731,6 +2006,12 @@ def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = F
                 for c in cols:
                     out.extend(_rec_cols(c))
                 return out
+            co = _try_numbered_callout_split(sub, lines, med_h)
+            if co is not None:
+                return _sort_lines_rows_only(co[0], lines) + _rec_cols(co[1])
+            wr = _try_wrapped_row_cells(sub, lines, med_h)
+            if wr is not None:
+                return wr
             if len(sub) >= 6:
                 sx0 = min(_rb(lines[i])[0] for i in sub)
                 sx1 = max(_rb(lines[i])[2] for i in sub)
@@ -1789,12 +2070,44 @@ def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = F
                             else:
                                 merged.append((wf, list(band)))
                         if len(merged) > 1 and any(
-                            not is_w and _try_x_split(grp) is not None for is_w, grp in merged
+                            not is_w and (
+                                _try_x_split(grp) is not None
+                                or _try_numbered_callout_split(grp, lines, med_h) is not None
+                                or _try_wrapped_row_cells(grp, lines, med_h) is not None
+                            )
+                            for is_w, grp in merged
                         ):
                             out = []
                             for is_w, grp in merged:
                                 out.extend(_sort_lines_rows_only(grp, lines) if is_w else _rec_cols(grp))
                             return out
+                # Strip leading wide/centered title lines (>= 0.55 * sw) and re-check callout/wrapped 2-col below
+                top_wide: list[int] = []
+                tk = 0
+                while tk < len(by_y):
+                    tb = _rb(lines[by_y[tk]])
+                    tlw = tb[2] - tb[0]
+                    tcentered = (
+                        tlw >= 0.25 * sw
+                        and tb[0] >= sx0 + 0.20 * sw
+                        and tb[2] <= sx1 - 0.20 * sw
+                        and (tb[0] < sx0 + 0.5 * sw < tb[2])
+                    )
+                    if (tlw >= 0.55 * sw or tcentered) and (
+                        tk + 1 == len(by_y) or _rb(lines[by_y[tk + 1]])[1] >= tb[3] - 0.2 * med_h
+                    ):
+                        top_wide.append(by_y[tk])
+                        tk += 1
+                    else:
+                        break
+                if top_wide and len(by_y) - tk >= 5:
+                    rest = by_y[tk:]
+                    co2 = _try_numbered_callout_split(rest, lines, med_h)
+                    if co2 is not None:
+                        return top_wide + _sort_lines_rows_only(co2[0], lines) + _rec_cols(co2[1])
+                    wr2 = _try_wrapped_row_cells(rest, lines, med_h)
+                    if wr2 is not None:
+                        return top_wide + wr2
             return _sort_lines_rows_only(sub, lines)
 
         return _rec_cols(list(idxs))
@@ -1920,7 +2233,7 @@ LINE_FALLBACK_MAX_COVERED = 0.5   # share of the text lines the layout regions m
 
 # "152,165,100 บาท", "1,029.50", "๕,๐๐๐", "15 %": a sum of money or a rate, not a year, a page or a list number
 _AMOUNT_RE = re.compile(
-    r"[-–(]?\s*(?:฿|THB)?\s*(?:[0-9๐-๙]{1,3}(?:[,.][0-9๐-๙]{3})+(?:\.[0-9๐-๙]+)?|[0-9๐-๙]+\.[0-9๐-๙]{2}|[0-9๐-๙]+(?=\s*(?:บาท|%|฿)))"
+    r"[-–(]?\s*(?:฿|THB)?\s*(?:[0-9๐-๙]{1,3}(?:[,.][0-9๐-๙]{3})+(?:\.[0-9๐-๙]+)?|[0-9๐-๙]{1,3}(?:,[0-9๐-๙]{3})*,[0-9๐-๙]{5}|[0-9๐-๙]+\.[0-9๐-๙]{2}|[0-9๐-๙]+(?=\s*(?:บาท|%|฿)))"
     rf"(?:{AFTER_PRICE})?" r"\s*(?:ล้านบาท|พันบาท|บาท|%|฿|THB)?\s*\)?")
 _SUMS_HEADING_RE = re.compile(r"(?:จำนวนเงิน|หน่วย)?\s*[::]?\s*\(?\s*(?:ล้าน|พัน)?บาท\s*\)?|จำนวนเงิน")
 
@@ -2108,6 +2421,65 @@ def _beside_in_list(left: dict, right: dict, lines: list[dict]) -> bool:
     return not all(side == sorted(side) for side in ([n for n in s if n] for s in names))
 
 
+_THAI_VERSE_CHAR_RE = re.compile(r"[\u0e00-\u0e7f]")
+
+
+def _is_verse_pair(left: dict, right: dict, lines: list[dict]) -> bool:
+    """Two side-by-side blocks of Thai verse hemistichs (กลอน / กาพย์ / บทเพลง) split down the central caesura."""
+    if len(left["_lines"]) < 6 or len(right["_lines"]) < 6:
+        return False
+    if abs(len(left["_lines"]) - len(right["_lines"])) > 1:
+        return False
+    L_idx = sorted(left["_lines"], key=lambda i: _rb(lines[i])[1])
+    R_idx = sorted(right["_lines"], key=lambda i: _rb(lines[i])[1])
+    L = [_rb(lines[i]) for i in L_idx]
+    R = [_rb(lines[i]) for i in R_idx]
+    h = statistics.median(q[3] - q[1] for q in L + R)
+    if h <= 0:
+        return False
+    single = all(
+        min(p[3], q[3]) - max(p[1], q[1]) < 0.45 * min(p[3] - p[1], q[3] - q[1])
+        for S in (L, R) for m, p in enumerate(S) for q in S[m + 1:]
+    )
+    if not single:
+        return False
+    if statistics.median(q[0] for q in R) <= statistics.median(q[0] for q in L) + 2.0 * h:
+        return False
+    paired_gaps: list[float] = []
+    for p in L:
+        matches = [q for q in R if abs((p[1] + p[3]) - (q[1] + q[3])) <= 0.55 * h]
+        if matches:
+            q = min(matches, key=lambda q: abs((p[1] + p[3]) - (q[1] + q[3])))
+            if p[2] > q[0] + 0.25 * h:
+                return False
+            paired_gaps.append(q[0] - p[2])
+    if len(paired_gaps) < 0.85 * min(len(L), len(R)):
+        return False
+    med_gap = statistics.median(paired_gaps)
+    if not (0.2 * h <= med_gap <= 5.0 * h):
+        return False
+    lt = [(lines[i].get("text") or "").strip() for i in L_idx]
+    rt = [(lines[i].get("text") or "").strip() for i in R_idx]
+    for side in (lt, rt):
+        lens = [len(s) for s in side if s]
+        if not lens or not (9 <= statistics.median(lens) <= 25) or max(lens) > 32:
+            return False
+        joined = "".join("".join(s.split()) for s in side)
+        if not joined:
+            return False
+        if len(_THAI_VERSE_CHAR_RE.findall(joined)) < 0.85 * len(joined):
+            return False
+        if len(_DIGIT_RE.findall(joined)) > 0.04 * len(joined):
+            return False
+        if sum(bool(_ITEM_NUMBER_RE.match(s)) for s in side) >= 0.2 * len(side):
+            return False
+        if sum(":" in s for s in side) >= 0.15 * len(side):
+            return False
+        if sum(s.count(" ") >= 2 for s in side) >= 0.25 * len(side):
+            return False
+    return True
+
+
 def _stands_apart(b: dict, left: dict, right: dict, lines: list[dict]) -> bool:
     """Is block `b` a further column beside these two, or a heading of the right one alone (ผู้ไม่มาประชุม)?"""
     q, p, r = b["bbox"], left["bbox"], right["bbox"]
@@ -2128,7 +2500,7 @@ def join_row_lists(seq: list[dict], lines: list[dict]) -> int:
         if not all(c["label"] in _LIST_LABELS and c.get("_lines") for c in (a, b)):
             continue
         left, right = sorted((a, b), key=lambda t: t["bbox"][0])
-        if not _beside_in_list(left, right, lines) or any(_stands_apart(c, left, right, lines) for c in seq if c is not a and c is not b and c.get("_lines")):
+        if not (_beside_in_list(left, right, lines) or _is_verse_pair(left, right, lines)) or any(_stands_apart(c, left, right, lines) for c in seq if c is not a and c is not b and c.get("_lines")):
             continue
         boxes = [a["bbox"], b["bbox"]]
         a["_lines"] = _sort_lines_rows_only(a["_lines"] + b["_lines"], lines)

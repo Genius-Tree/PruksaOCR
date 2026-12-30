@@ -420,3 +420,262 @@ def test_single_digit_narrow_box_not_rotated_90_in_crop_quad_and_pipeline():
     assert seen_shapes[3][0] > seen_shapes[3][1], f"expected upright digit crop, got {seen_shapes[3]}"
     assert seen_shapes[4][1] > seen_shapes[4][0], f"expected rotated vertical text crop, got {seen_shapes[4]}"
 
+
+def test_level_table_region_levels_wide_tilted_table_and_skips_narrow_receipt():
+    import math
+    from aksonocr_lite.pipeline import Converter
+
+    img = np.full((1600, 3000, 3), 255, dtype=np.uint8)
+    ang = math.radians(2.3)
+    c, s = math.cos(ang), math.sin(ang)
+
+    def _slanted_line(x0, y_row, x1, h, text):
+        pts = np.array([
+            [x0, y_row],
+            [x1, y_row],
+            [x1, y_row + h],
+            [x0, y_row + h],
+        ], dtype=np.float64)
+        rot = np.stack([pts[:, 0] * c - pts[:, 1] * s, pts[:, 0] * s + pts[:, 1] * c], axis=1)
+        return {
+            "text": text,
+            "poly": rot.tolist(),
+            "bbox": [float(rot[:, 0].min()), float(rot[:, 1].min()), float(rot[:, 0].max()), float(rot[:, 1].max())],
+        }
+
+    # Wide tilted table (~2,700 px wide, +2.3 deg -> ~108 px vertical drop across width)
+    wide_lines = [
+        _slanted_line(100, 200, 1200, 50, "รายการยาวบรรทัดแรกของโรงพยาบาล"),
+        _slanted_line(100, 400, 1100, 50, "รายการยาวบรรทัดที่สองของโรงพยาบาล"),
+        _slanted_line(100, 600, 1100, 50, "รายการยาวบรรทัดที่สามของโรงพยาบาล"),
+        _slanted_line(2400, 600, 2800, 50, "940.00"),
+    ]
+    wide_blk = {"bbox": [80.0, 180.0, 2880.0, 900.0]}
+    tcrop, clines, m_full, m_inv, _, _ = Converter._level_table_region(img, wide_blk, wide_lines, wide_lines)
+    assert tcrop.size > 0 and m_full is not None and m_inv is not None
+    # Left item and right amount from the same printed row (y_row=600) must align within 6 px vertically!
+    ly_mid = 0.5 * (clines[2]["bbox"][1] + clines[2]["bbox"][3])
+    ry_mid = 0.5 * (clines[3]["bbox"][1] + clines[3]["bbox"][3])
+    assert abs(ly_mid - ry_mid) < 6.0
+    # Round-trip affine inverse maps back to original page coords within < 1 px
+    orig_pt = np.array(wide_lines[3]["poly"][0], dtype=np.float64)
+    crop_pt = m_full[:, :2] @ orig_pt + m_full[:, 2]
+    back_pt = m_inv[:, :2] @ crop_pt + m_inv[:, 2]
+    assert np.linalg.norm(back_pt - orig_pt) < 1.0
+
+    # Narrow tilted receipt (w=380 px, tilt=+1.8 deg -> ~12 px drop < 0.85 * 30 px) must NOT warp
+    narrow_blk = {"bbox": [100.0, 100.0, 480.0, 800.0]}
+    ang_n = math.radians(1.8)
+    cn, sn = math.cos(ang_n), math.sin(ang_n)
+    narrow_lines = []
+    for k in range(3):
+        pts = np.array([[110, 150 + k * 60], [450, 150 + k * 60], [450, 180 + k * 60], [110, 180 + k * 60]], dtype=np.float64)
+        rot = np.stack([pts[:, 0] * cn - pts[:, 1] * sn, pts[:, 0] * sn + pts[:, 1] * cn], axis=1)
+        narrow_lines.append({
+            "text": f"สินค้า {k}",
+            "poly": rot.tolist(),
+            "bbox": [float(rot[:, 0].min()), float(rot[:, 1].min()), float(rot[:, 0].max()), float(rot[:, 1].max())],
+        })
+    _, _, m_full_n, m_inv_n, _, _ = Converter._level_table_region(img, narrow_blk, narrow_lines, narrow_lines)
+    assert m_full_n is None and m_inv_n is None
+
+
+def test_dropped_decimal_comma_amounts_attach_without_matching_postal_codes():
+    from aksonocr_lite.pipeline import _AMOUNT_RE, attach_row_amounts
+
+    assert _AMOUNT_RE.fullmatch("25,90000")
+    assert _AMOUNT_RE.fullmatch("1,69439")
+    assert _AMOUNT_RE.fullmatch("24,205.61")
+    assert not _AMOUNT_RE.fullmatch("10230")
+
+    lines = [
+        {"bbox": [100, 100, 260, 118], "text": "มูลค่าสินค้า/บริการ"},
+        {"bbox": [100, 125, 260, 143], "text": "ราคาก่อนภาษีมูลค่าเพิ่ม"},
+        {"bbox": [100, 150, 260, 168], "text": "ภาษีมูลค่าเพิ่ม"},
+        {"bbox": [350, 100, 420, 118], "text": "25,90000"},
+        {"bbox": [350, 125, 420, 143], "text": "24,205.61"},
+        {"bbox": [350, 150, 420, 168], "text": "1,69439"},
+    ]
+    labels_blk = {"label": "text", "bbox": [100, 100, 260, 168], "_lines": [0, 1, 2]}
+    sums_blk = {"label": "text", "bbox": [350, 100, 420, 168], "_lines": [3, 4, 5]}
+    moved = attach_row_amounts([labels_blk, sums_blk], lines)
+    assert moved == 1
+    assert sums_blk["_lines"] == []
+    assert sorted(labels_blk["_lines"]) == [0, 1, 2, 3, 4, 5]
+
+
+def test_grouped_colon_kv_subcolumns_sort_independently_in_invoice_headers():
+    from aksonocr_lite.pipeline import sort_block_lines
+
+    # Geometry 1 (ty_D0741A06): [Label:, Value, RightCompanyAddr]
+    lines_a = [
+        {"bbox": [66, 530, 145, 548], "text": "รหัสลูกค้า:"},
+        {"bbox": [190, 530, 310, 548], "text": "190023844719"},
+        {"bbox": [460, 530, 740, 548], "text": "บริษัท ทรู อินเทอร์เน็ต จำกัด"},
+        {"bbox": [66, 554, 158, 572], "text": "เลขที่ใบแจ้งบริการ:"},
+        {"bbox": [190, 554, 310, 572], "text": "6010807601414"},
+        {"bbox": [460, 554, 740, 572], "text": "1 อาคารฟอร์จูนทาวน์ ชั้น 14, 27"},
+        {"bbox": [66, 578, 145, 596], "text": "รอบบิลเดือน:"},
+        {"bbox": [190, 578, 250, 596], "text": "01/59"},
+        {"bbox": [460, 578, 720, 596], "text": "ถนนรัชดาภิเษก แขวงดินแดง"},
+    ]
+    assert sort_block_lines(list(range(len(lines_a))), lines_a, split_columns=True) == [0, 1, 3, 4, 6, 7, 2, 5, 8]
+
+    # Geometry 2 (ty_ACD760E5): [LeftLabel, LeftAddr, RightLabel:, RightValue]
+    lines_b = [
+        {"bbox": [23, 141, 52, 162], "text": "ชื่อ:"},
+        {"bbox": [352, 140, 388, 163], "text": "วันที่ :"},
+        {"bbox": [439, 144, 486, 162], "text": "30/1/2567"},
+        {"bbox": [353, 157, 390, 177], "text": "เลขที่ :"},
+        {"bbox": [440, 161, 556, 176], "text": "19B20112-012567/000037"},
+        {"bbox": [77, 177, 246, 189], "text": "แขวง/ตำบลลาดพร้าว เขต/อำเภอลาดพร้าว"},
+        {"bbox": [353, 174, 395, 193], "text": "อ้างอิง :"},
+        {"bbox": [441, 178, 527, 190], "text": "RC1012567/002081"},
+    ]
+    assert sort_block_lines(list(range(len(lines_b))), lines_b, split_columns=True) == [0, 5, 1, 2, 3, 4, 6, 7]
+
+
+def test_thai_verse_hemistich_blocks_join_row_by_row_but_prose_and_numbered_stay():
+    from aksonocr_lite.pipeline import _is_verse_pair, join_row_lists
+
+    left_txt = [
+        "ต่อไปนี้จะเล่า", "คือส้มตำกินบ่อย", "วิธีทำก็ง่าย", "มันเป็นวิธี",
+        "ไปซื้อมะละกอ", "สับสับเฉาะเฉาะ", "ตำพริกกับกระเทียม", "มะนาวน้ำปลาน้ำตาล",
+    ]
+    right_txt = [
+        "ถึงอาหารอร่อย", "รสชาติแซบจัง", "จะกล่าวได้ดังนี้", "วิเศษเหลือหลาย",
+        "ขนาดพอเหมาะเหมาะ", "ไม่ต้องมากมาย", "ให้ยอดเยี่ยมกลิ่นอาย", "น้ำตาลปี๊บถ้ามี",
+    ]
+    lines = []
+    l_ids, r_ids = [], []
+    for k, (lt, rt) in enumerate(zip(left_txt, right_txt)):
+        y0 = 300 + k * 34
+        l_ids.append(len(lines))
+        lines.append({"bbox": [280, y0, 480, y0 + 28], "text": lt})
+        r_ids.append(len(lines))
+        lines.append({"bbox": [550, y0 + 2, 760, y0 + 30], "text": rt})
+    blks = [
+        {"label": "text", "bbox": [280, 300, 480, 570], "_lines": l_ids},
+        {"label": "text", "bbox": [550, 302, 760, 572], "_lines": r_ids},
+    ]
+    assert _is_verse_pair(blks[0], blks[1], lines) is True
+    assert join_row_lists(blks, lines) == 1
+    assert blks[0]["_lines"] == [i for pair in zip(l_ids, r_ids) for i in pair]
+    assert blks[1]["_lines"] == []
+
+    # Guard 1: Long 2-column prose (len >= 38, multiple spaces) must NOT join
+    prose_lines = []
+    pl_ids, pr_ids = [], []
+    for k in range(8):
+        y0 = 300 + k * 34
+        pl_ids.append(len(prose_lines))
+        prose_lines.append({"bbox": [60, y0, 460, y0 + 28], "text": "ข้อความภาษาไทย คอลัมน์ซ้าย ที่ยาวเกิน สามสิบแปด ตัวอักษร"})
+        pr_ids.append(len(prose_lines))
+        prose_lines.append({"bbox": [520, y0, 920, y0 + 28], "text": "ข้อความภาษาไทย คอลัมน์ขวา ที่ยาวเกิน สามสิบแปด ตัวอักษร"})
+    pb = [
+        {"label": "text", "bbox": [60, 300, 460, 570], "_lines": pl_ids},
+        {"label": "text", "bbox": [520, 300, 920, 570], "_lines": pr_ids},
+    ]
+    assert _is_verse_pair(pb[0], pb[1], prose_lines) is False
+
+    # Guard 2: Numbered 2-column list must NOT join
+    num_lines = []
+    nl_ids, nr_ids = [], []
+    for k in range(8):
+        y0 = 300 + k * 34
+        nl_ids.append(len(num_lines))
+        num_lines.append({"bbox": [60, y0, 260, y0 + 28], "text": f"{k + 1}. รายการฝั่งซ้าย"})
+        nr_ids.append(len(num_lines))
+        num_lines.append({"bbox": [380, y0, 580, y0 + 28], "text": f"{k + 9}. รายการฝั่งขวา"})
+    nb = [
+        {"label": "text", "bbox": [60, 300, 260, 570], "_lines": nl_ids},
+        {"label": "text", "bbox": [380, 300, 580, 570], "_lines": nr_ids},
+    ]
+    assert _is_verse_pair(nb[0], nb[1], num_lines) is False
+
+
+def test_numbered_callout_split_and_wrapped_2col_study_table():
+    from aksonocr_lite.pipeline import sort_block_lines
+
+    # 1. Question prompt + numbered choices 1..5 + 1-line right callout note (B1D44CA8 geometry)
+    mcq = [
+        {"bbox": [191, 190, 1247, 234], "text": "ถ้าครูอิศราต้องการพานักเรียนไปดูโบราณสถานที่เกี่ยวข้องกับศิลปะลพบุรี"},
+        {"bbox": [256, 238, 746, 277], "text": "1. พระราชวังนารายณ์ราชนิเวศน์ จังหวัดลพบุรี"},
+        {"bbox": [253, 282, 782, 323], "text": "2. วัดพระศรีสรรเพชญ จังหวัดพระนครศรีอยุธยา"},
+        {"bbox": [817, 284, 1178, 364], "text": 'ศิลปะลพบุรี → "ขอม"'},
+        {"bbox": [254, 328, 650, 366], "text": "3. วัดพระธาตุหริภุญชัย จังหวัดลำพูน"},
+        {"bbox": [253, 373, 616, 411], "text": "4. พระปฐมเจดีย์ จังหวัดนครปฐม"},
+        {"bbox": [250, 413, 669, 456], "text": "5. ปราสาทเมืองสิงห์ จังหวัดกาญจนบุรี"},
+    ]
+    assert sort_block_lines(list(range(len(mcq))), mcq, split_columns=True) == [0, 1, 2, 4, 5, 6, 3]
+
+    # 2. Horizontal 2-column choice grid + far-right callout note keeps choices 1..5 in row order before note
+    mcq_grid = [
+        {"bbox": [207, 949, 311, 990], "text": "1. ลพบุรี"},
+        {"bbox": [446, 947, 560, 994], "text": "2. ลำปาง"},
+        {"bbox": [676, 945, 1225, 1002], "text": "ภาคเหนือของไทยที่พบร่องรอยทวารวดี"},
+        {"bbox": [205, 990, 326, 1037], "text": "3. ราชบุรี"},
+        {"bbox": [449, 989, 599, 1038], "text": "4. กาฬสินธุ์"},
+        {"bbox": [674, 995, 868, 1064], "text": "มีแค่จังหวัดลำพูนเท่านั้น"},
+        {"bbox": [209, 1038, 364, 1078], "text": "5. เพชรบูรณ์"},
+    ]
+    assert sort_block_lines(list(range(len(mcq_grid))), mcq_grid, split_columns=True) == [0, 1, 3, 4, 6, 2, 5]
+
+    # 3. Synchronized multi-line wrapped 2-column study table (178F2951 geometry)
+    study = [
+        {"bbox": [464, 43, 1052, 162], "text": "สังคม A-level"},
+        {"bbox": [84, 223, 813, 397], "text": "เศรษฐศาสตร์"},
+        {"bbox": [105, 685, 343, 755], "text": "กลไกราคา"},
+        {"bbox": [577, 691, 1346, 752], "text": "ให้เคสโจทย์มาแล้วถามการเปลี่ยนแปลงดุลยภาพ"},
+        {"bbox": [105, 770, 459, 838], "text": "การเปลี่ยนแปลง"},
+        {"bbox": [575, 758, 1236, 813], "text": "บางข้อเราต้องพล็อตกราฟจะได้คำตอบจาก"},
+        {"bbox": [108, 866, 301, 933], "text": "ดุลยภาพ"},
+        {"bbox": [574, 822, 1157, 875], "text": "การ shift-move เส้นอุปสงค์ อุปทาน"},
+        {"bbox": [110, 1202, 485, 1261], "text": "เศรษฐกิจพอเพียง"},
+        {"bbox": [575, 1205, 1125, 1263], "text": "ถามเรื่องแผนพัฒนา ศก ฉบับต่างๆ"},
+        {"bbox": [103, 1275, 293, 1351], "text": "สหกรณ์"},
+        {"bbox": [575, 1265, 1044, 1323], "text": "ประยุกต์ใช้เศรษฐกิจพอเพียง"},
+        {"bbox": [103, 1446, 550, 1520], "text": "นโยบายการเงิน คลัง"},
+        {"bbox": [572, 1454, 1353, 1517], "text": "ถามเรื่องการแก้ไขปัญหาเศรษฐกิจเงินเฟ้อ เงินฝืด"},
+        {"bbox": [107, 1624, 496, 1683], "text": "การค้าต่างประเทศ"},
+        {"bbox": [577, 1653, 1110, 1706], "text": "ถามการแก้ไขปัญหาขาดดุลการค้า"},
+    ]
+    assert sort_block_lines(list(range(len(study))), study, split_columns=True) == [
+        0, 1, 2, 4, 6, 3, 5, 7, 8, 10, 9, 11, 12, 13, 14, 15,
+    ]
+
+
+def test_latin_rescorer_expansions_neighbor_guard_and_thai_context_ai():
+    from aksonocr_lite.lm import CharLM, Rescorer, default_latin_document_words
+
+    chars = [""] + sorted(set("โมเดลกขคABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz "))
+    rescorer = Rescorer(CharLM(), frozenset(), chars, latin_words=default_latin_document_words())
+
+    def _probs(spec: list[dict[str, float]]) -> np.ndarray:
+        p = np.full((len(spec), len(chars)), 1e-5, dtype=np.float32)
+        for t, d in enumerate(spec):
+            for ch, val in d.items():
+                p[t, chars.index(ch)] = val
+            p[t] /= p[t].sum()
+        return p
+
+    def _word_probs(word: str, overrides: dict[int, dict[str, float]] | None = None) -> np.ndarray:
+        spec = []
+        for idx, ch in enumerate(word):
+            if idx > 0:
+                spec.append({"": 0.999})
+            spec.append(overrides[idx] if overrides and idx in overrides else {ch: 0.99})
+        return _probs(spec)
+
+    # 1. Expanded document English words rescue uncertain CTC letters
+    assert rescorer(_word_probs("Insuranxe", {7: {"x": 0.58, "c": 0.38}})) == "Insurance"
+    assert rescorer(_word_probs("Authorizod", {8: {"o": 0.56, "e": 0.40}})) == "Authorized"
+
+    # 2. Balanced neighbor guard: greedy 'Tear' stays 'Tear' even when 'Y' is a runner-up
+    assert rescorer(_word_probs("Tear", {0: {"T": 0.58, "Y": 0.38}})) is None
+
+    # 3. Thai-context 'โมเดล Al' disambiguates to 'โมเดล AI', while English-only 'Al Gore' stays untouched
+    assert rescorer(_word_probs("โมเดล Al", {7: {"l": 0.62, "I": 0.37}})) == "โมเดล AI"
+    assert rescorer(_word_probs("Al Gore", {1: {"l": 0.62, "I": 0.37}})) is None
+
+

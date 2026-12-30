@@ -94,6 +94,12 @@ def default_latin_document_words() -> frozenset[str]:
         # uncertain letter is "repaired" into its neighbour (Thu -> The, Doc -> Dec, Data -> Date, Day -> May).
         "doc", "docs", "data", "day", "days", "form", "mode", "male", "female", "sex", "age",
         "new", "now", "out", "has", "had", "ten", "sec", "min", "max",
+        # Bilingual insurance/legal/form/instruction terms (balanced 1-letter neighbors: tear/wear/near;
+        # intentionally omits "road" so OCR "Read" is never flipped to "Road").
+        "insurance", "assistance", "services", "provided", "claim", "plain", "building",
+        "authorized", "person", "director", "schedule", "coverage", "policy", "travel",
+        "personal", "hospital", "medicine", "faculty", "internet", "international",
+        "general", "tear", "wear", "near",
         # Common English stopwords / connectors that appear on bilingual docs
         "the", "and", "for", "with", "that", "this", "from", "have", "are", "was", "were", "not",
         "but", "can", "all", "any", "per", "via", "inc", "ltd", "corp", "co", "tel", "fax", "ext",
@@ -594,6 +600,22 @@ class Rescorer:
                 i = j
                 continue
             word = "".join(tokens[k][0] for k in range(i, j))
+            if (
+                word == "Al"
+                and not (left_ch and left_ch.isdigit())
+                and not (right_ch and right_ch.isdigit())
+                and _THAI.search(base_text if base_text is not None else greedy_str)
+                and tokens[i + 1][1] < self.latin_gate
+            ):
+                p_i = max(
+                    (pk for ck, pk in tokens[i + 1][2][1:] if ck == "I"),
+                    default=0.0,
+                )
+                if p_i >= max(0.10, self.latin_floor) and math.log(max(tokens[i + 1][1], 1e-9) / p_i) <= self.latin_max_cost:
+                    out_chars[slot[i + 1]] = "I"
+                    changed = True
+                i = j
+                continue
             if len(word) >= 3 and word.lower() not in self.latin_words:
                 open_idxs = [k for k in range(i, j) if len(tokens[k][2]) > 1]
                 if open_idxs:
