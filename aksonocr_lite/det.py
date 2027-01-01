@@ -44,7 +44,7 @@ class TextDetector:
         boxes = self._boxes(pred, pred > self.thresh, w, h, unclip_ratio or self.unclip_ratio)
         quads = sorted_boxes([b.astype(np.float32) for b in boxes])
         if self.drop_marks:
-            quads = drop_mark_fragments(quads, img_bgr=img_bgr)
+            quads = drop_mark_fragments(quads, img_bgr=img_bgr, reader=self.reader)
             quads = absorb_mark_strips(quads, img_bgr, self.reader)
         return quads
 
@@ -166,7 +166,7 @@ def _protruding_ink_height(img_bgr: np.ndarray, x0: float, y0: float, x1: float,
     return float(ys[-1] - ys[0] + 1)
 
 
-def drop_mark_fragments(quads, img_bgr: np.ndarray | None = None):
+def drop_mark_fragments(quads, img_bgr: np.ndarray | None = None, reader=None):
     """Absorb detached Thai vowel/tone-mark boxes (ิ ี ึ ื ั ่ ้ ุ ู ...) back into their parent text line.
 
     DBNet detectors frequently box floating Thai superscript/subscript marks separately from the base consonant
@@ -275,6 +275,9 @@ def drop_mark_fragments(quads, img_bgr: np.ndarray | None = None):
                     best_score, best_parent = sc, j
 
         if best_parent >= 0:
+            if ar > 2.5 and reader is not None and img_bgr is not None:
+                if _is_writing(reader, crop_quad(img_bgr, out_quads[i], allow_rot90=False)):
+                    continue
             dropped.add(i)
             X0, Y0, X1, Y1 = rects[best_parent]
             H = max(Y1 - Y0, 1.0)

@@ -679,3 +679,129 @@ def test_latin_rescorer_expansions_neighbor_guard_and_thai_context_ai():
     assert rescorer(_word_probs("Al Gore", {1: {"l": 0.62, "I": 0.37}})) is None
 
 
+def test_drop_mark_fragments_preserves_wide_real_header_with_reader():
+    from aksonocr_lite.det import drop_mark_fragments
+
+    img = np.full((300, 1000, 3), 255, dtype=np.uint8)
+    parent = np.array([[50, 120], [950, 120], [950, 190], [50, 190]], dtype=np.float32)
+    # Wide real text header above parent (ar = 252 / 21 = 12.0, h = 21 < 0.5 * med_h)
+    wide_hdr = np.array([[649, 100], [901, 100], [901, 121], [649, 121]], dtype=np.float32)
+    norm_a = np.array([[50, 210], [950, 210], [950, 260], [50, 260]], dtype=np.float32)
+    # Narrow floating mark (ar = 24 / 20 = 1.2)
+    mark = np.array([[200, 100], [224, 100], [224, 120], [200, 120]], dtype=np.float32)
+    # Wide noise box that does NOT read as writing
+    noise = np.array([[300, 100], [420, 100], [420, 120], [300, 120]], dtype=np.float32)
+
+    def _mock_reader(crops):
+        h, w = crops[0].shape[:2]
+        if w >= 200:
+            return [("สถาบันทดสอบทางการศึกษาแห่งชาติ", 0.95, 0.97)]
+        return [("44", 0.40, 0.40)]
+
+    kept = drop_mark_fragments([parent, wide_hdr, norm_a, mark, noise], img_bgr=img, reader=_mock_reader)
+    widths = sorted(round(float(q[:, 0].max() - q[:, 0].min())) for q in kept)
+    assert widths == [252, 900, 900]
+
+
+def test_assign_lines_orphan_column_tight_mate_guard():
+    from aksonocr_lite.pipeline import assign_lines
+
+    # Lazada-style header block + two tightly stacked uncovered right-column metadata lines
+    regions = [{"label": "text", "score": 0.95, "bbox": [148, 58, 445, 125], "_lines": []}]
+    lines = [
+        {"bbox": [150, 78, 443, 124], "text": "LAZADA LIMITED"},
+        {"bbox": [356, 150, 476, 168], "text": "เลขที่ / No. IN0018918431"},  # 25px below header
+        {"bbox": [357, 169, 464, 186], "text": "วันที่ / Date 26/01/2023"},  # 1px below line 1
+        {"bbox": [358, 191, 511, 203], "text": "Ref. Order No. 649344100"},
+    ]
+    orphs = assign_lines(lines, [0, 1, 2, 3], regions, create_orphan_blocks=True)
+    assert regions[0]["_lines"] == [0]
+    assert len(orphs) == 1
+    assert sorted(orphs[0]["_lines"]) == [1, 2, 3]
+
+    # Single isolated uncovered line (no tight orphan mate) still snaps into nearby body region
+    regions2 = [{"label": "text", "score": 0.95, "bbox": [100, 50, 400, 120], "_lines": []}]
+    lines2 = [
+        {"bbox": [110, 70, 390, 110], "text": "header line"},
+        {"bbox": [110, 138, 350, 156], "text": "single adjacent orphan"},
+    ]
+    orphs2 = assign_lines(lines2, [0, 1], regions2, create_orphan_blocks=True)
+    assert orphs2 == []
+    assert sorted(regions2[0]["_lines"]) == [0, 1]
+
+
+def test_sort_block_lines_three_column_equal_height_banner():
+    from aksonocr_lite.pipeline import sort_block_lines
+
+    banner = [
+        {"bbox": [60, 127, 194, 175], "text": "ART &"},
+        {"bbox": [301, 115, 545, 169], "text": "OPEN TIME"},
+        {"bbox": [581, 115, 730, 163], "text": "CLOSE"},
+        {"bbox": [60, 169, 203, 218], "text": "CRAFT"},
+        {"bbox": [301, 163, 468, 212], "text": "10 AM-"},
+        {"bbox": [581, 160, 730, 209], "text": "EVERY"},
+        {"bbox": [60, 212, 244, 260], "text": "VILLAGE"},
+        {"bbox": [301, 209, 414, 257], "text": "6PM"},
+        {"bbox": [574, 193, 805, 258], "text": "MONDAY*"},
+    ]
+    assert sort_block_lines(list(range(len(banner))), banner, split_columns=True) == [
+        0, 3, 6, 1, 4, 7, 2, 5, 8,
+    ]
+
+    # Negative test: 3-column numeric table must stay row-by-row
+    num_tbl = [
+        {"bbox": [60, 120, 180, 150], "text": "กาแฟเย็น"},
+        {"bbox": [300, 120, 360, 150], "text": "2"},
+        {"bbox": [520, 120, 620, 150], "text": "120.00"},
+        {"bbox": [60, 152, 180, 182], "text": "ชามะนาว"},
+        {"bbox": [300, 152, 360, 182], "text": "1"},
+        {"bbox": [520, 152, 620, 182], "text": "55.00"},
+        {"bbox": [60, 184, 180, 214], "text": "ขนมปัง"},
+        {"bbox": [300, 184, 360, 214], "text": "3"},
+        {"bbox": [520, 184, 620, 214], "text": "90.00"},
+    ]
+    assert sort_block_lines(list(range(len(num_tbl))), num_tbl, split_columns=True) == list(range(9))
+
+
+def test_wave3_ctc_grounded_rescorer_fixes():
+    from aksonocr_lite.lm import CharLM, Rescorer, default_latin_document_words
+
+    chars = [""] + sorted(set("โมเดลกขคโครงการอื่นๆกรุงเทพฯลICSP0123456789.,:()ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz "))
+    lm = CharLM(n=6)
+    for _ in range(100):
+        lm.train("โครงการฯ")
+        lm.train("ฯลฯ")
+        lm.train("อื่นๆ")
+        lm.train("กรุงเทพฯ")
+    rescorer = Rescorer(lm, frozenset(), chars, latin_words=default_latin_document_words())
+
+    def _word_probs(word: str, overrides: dict[int, dict[str, float]] | None = None) -> np.ndarray:
+        spec = []
+        for idx, ch in enumerate(word):
+            if idx > 0:
+                spec.append({"": 0.999})
+            spec.append(overrides[idx] if overrides and idx in overrides else {ch: 0.999})
+        p = np.full((len(spec), len(chars)), 1e-5, dtype=np.float32)
+        for t, d in enumerate(spec):
+            for ch, val in d.items():
+                p[t, chars.index(ch)] = val
+            p[t] /= p[t].sum()
+        return p
+
+    # 1. Thai-context (Al) with p('I') = 0.064 (>= latin_floor=0.05) -> (AI)
+    assert rescorer(_word_probs("(Al) กขค", {2: {"l": 0.91, "I": 0.064}})) == "(AI) กขค"
+
+    # 2. Double-dot thousands separator with CTC comma runner-up
+    assert rescorer(_word_probs("63.000.00", {2: {".": 0.80, ",": 0.15}})) == "63,000.00"
+    assert rescorer(_word_probs("63.000.00", {2: {".": 0.999, ",": 0.0001}})) is None
+    assert rescorer(_word_probs("ICS : 59.140.30", {8: {".": 0.80, ",": 0.15}})) is None
+
+    # 3. Thai ๆ -> ฯ when directly attached and LM + CTC agree
+    assert rescorer(_word_probs("โครงการๆ", {7: {"ๆ": 0.80, "ฯ": 0.19}})) == "โครงการฯ"
+    assert rescorer(_word_probs("ฯลๆ", {2: {"ๆ": 0.80, "ฯ": 0.19}})) == "ฯลฯ"
+    # Negative tests: 'อื่นๆ' (LM prefers ๆ) and 'กรุงเทพ ๆ' (preceded by space) stay unchanged
+    assert rescorer(_word_probs("อื่นๆ", {4: {"ๆ": 0.80, "ฯ": 0.19}})) is None
+    assert rescorer(_word_probs("กรุงเทพ ๆ", {8: {"ๆ": 0.80, "ฯ": 0.19}})) is None
+
+
+

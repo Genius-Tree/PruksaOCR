@@ -42,6 +42,8 @@ _THAI = re.compile(r"[ก-ฺเ-๎]")
 _THAI_RUN = re.compile(r"[ก-ฺเ-๎]+")
 _ASCII_LETTER = re.compile(r"^[A-Za-z]$")
 _ASCII_RUN = re.compile(r"[A-Za-z]+")
+_DOUBLE_DOT_AMOUNT_RE = re.compile(r"(?<![0-9.])(\d{1,3}(?:\.\d{3})+\.\d{2})(?![0-9.])")
+_CODE_PREFIX_RE = re.compile(r"(?:\b(?:ICS|ISO|TIS|IP|ver|version)\b|มอก\.?)", re.IGNORECASE)
 # One to three Latin letters glued to a Thai one: no word is written that way ("IWศ" is เพศ misread)
 MIXED_SCRIPT = re.compile(r"(?<=[ก-ฺเ-๎])[A-Za-z]{1,3}(?![A-Za-z])|(?<![A-Za-z])[A-Za-z]{1,3}(?=[ก-ฮเ-ไ])")
 # Books printed before about 1940 have เปน for เป็น. Without it in the dictionary the mark was added where none is printed:
@@ -611,7 +613,7 @@ class Rescorer:
                     (pk for ck, pk in tokens[i + 1][2][1:] if ck == "I"),
                     default=0.0,
                 )
-                if p_i >= max(0.10, self.latin_floor) and math.log(max(tokens[i + 1][1], 1e-9) / p_i) <= self.latin_max_cost:
+                if p_i >= self.latin_floor and math.log(max(tokens[i + 1][1], 1e-9) / p_i) <= self.latin_max_cost:
                     out_chars[slot[i + 1]] = "I"
                     changed = True
                 i = j
@@ -656,17 +658,106 @@ class Rescorer:
         res = "".join(out_chars)
         return None if res == greedy_str else res
 
+    def _greedy_runs(self, p: np.ndarray) -> list[tuple[str, int]]:
+        """Extract greedy CTC tokens as (cluster, peak_frame)."""
+        ids, pr = p.argmax(-1), p.max(-1)
+        chars, T, out, prev, t = self.chars, len(ids), [], 0, 0
+        while t < T:
+            c = int(ids[t])
+            if c != 0 and c != prev:
+                t2 = t
+                while t2 + 1 < T and int(ids[t2 + 1]) == c:
+                    t2 += 1
+                tb = t + int(np.argmax(pr[t:t2 + 1]))
+                out.append((chars[c], tb))
+            prev = c
+            t += 1
+        return out
+
+    def _rescore_double_dot_amounts(self, p: np.ndarray, text: str) -> str | None:
+        """CTC-grounded repair for thousands dots misread in amounts like `63.000.00` -> `63,000.00`."""
+        if "." not in text or "." not in self.chars or "," not in self.chars:
+            return None
+        if _CODE_PREFIX_RE.search(text) or not _DOUBLE_DOT_AMOUNT_RE.search(text):
+            return None
+        runs = self._greedy_runs(p)
+        greedy = "".join(c for c, _ in runs)
+        if not greedy or not all(len(c) > 0 for c, _ in runs):
+            return None
+        # Map character offset in greedy decode -> peak frame for single-char tokens.
+        greedy_frames: list[int] = []
+        for ch, tb in runs:
+            greedy_frames.extend([tb] * len(ch))
+        dot_idx = self.chars.index(".")
+        comma_idx = self.chars.index(",")
+        out = list(text)
+        changed = False
+        for m in _DOUBLE_DOT_AMOUNT_RE.finditer(text):
+            tok = m.group(1)
+            g_pos = greedy.find(tok)
+            if g_pos < 0 or greedy.find(tok, g_pos + 1) >= 0:
+                continue
+            # All dot indices inside `tok` except the final decimal `.\d{2}`.
+            dot_offsets = [k for k, ch in enumerate(tok) if ch == "."][:-1]
+            if not dot_offsets:
+                continue
+            if all(
+                float(p[greedy_frames[g_pos + k], dot_idx]) < 0.99
+                and float(p[greedy_frames[g_pos + k], comma_idx]) >= 0.01
+                for k in dot_offsets
+            ):
+                for k in dot_offsets:
+                    out[m.start(1) + k] = ","
+                changed = True
+        return "".join(out) if changed else None
+
+    def _rescore_paiyannoi(self, p: np.ndarray, text: str) -> str | None:
+        """CTC + CharLM disambiguation of Thai `ๆ` -> `ฯ` when directly attached to a Thai character."""
+        if "ๆ" not in text or "ฯ" not in self.chars or "ๆ" not in self.chars:
+            return None
+        runs = self._greedy_runs(p)
+        mai_frames = [tb for ch, tb in runs if ch == "ๆ"]
+        mai_positions = [i for i, ch in enumerate(text) if ch == "ๆ"]
+        if not mai_frames or len(mai_frames) != len(mai_positions):
+            return None
+        mai_idx = self.chars.index("ๆ")
+        pai_idx = self.chars.index("ฯ")
+        out = list(text)
+        changed = False
+        for char_idx, tb in zip(mai_positions, mai_frames):
+            if char_idx == 0 or text[char_idx - 1].isspace() or not _THAI.search(text[char_idx - 1]):
+                continue
+            p_mai = float(p[tb, mai_idx])
+            p_pai = float(p[tb, pai_idx])
+            left_compact = "".join(text[:char_idx].split())
+            hist = (self.lm.start + left_compact)[-(self.lm.n - 1):]
+            diff_lm = math.log(self.lm.p(hist, "ฯ")) - math.log(self.lm.p(hist, "ๆ"))
+            if (left_compact.endswith("ฯล") and p_mai < 0.99 and p_pai >= 0.01) or (
+                diff_lm >= 10.0 and p_mai < 0.95 and p_pai >= 0.03
+            ):
+                out[char_idx] = "ฯ"
+                changed = True
+        return "".join(out) if changed else None
+
     def __call__(self, p: np.ndarray) -> str | None:
         """p: (T, classes) posteriors of one line. -> corrected text, or None when the greedy reading stands."""
         pos, any_open = self.positions(p)
-        thai_res: str | None = None
+        greedy = "".join(c[0][0] for c in pos)
+        res: str | None = None
         if any_open and sum(len(_THAI.findall(c[0][0])) for c in pos) >= self.min_thai:
-            thai_res = self.choose(pos)
-        if thai_res is None:
-            thai_res = self.unmix(p, "".join(c[0][0] for c in pos))
+            res = self.choose(pos)
+        if res is None:
+            res = self.unmix(p, greedy)
         if self.latin_words:
-            return self._rescore_latin(p, base_text=thai_res)
-        return thai_res
+            res = self._rescore_latin(p, base_text=res)
+        cur = res if res is not None else greedy
+        dd = self._rescore_double_dot_amounts(p, cur)
+        if dd is not None:
+            cur = dd
+        pai = self._rescore_paiyannoi(p, cur)
+        if pai is not None:
+            cur = pai
+        return None if cur == greedy else cur
 
 
 def _main(argv: list[str]) -> int:

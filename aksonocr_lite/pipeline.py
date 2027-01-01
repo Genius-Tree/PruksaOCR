@@ -1938,6 +1938,44 @@ def _try_wrapped_row_cells(sub: list[int], lines: list[dict], med_h: float) -> l
     return out if out != _sort_lines_rows_only(sub, lines) else None
 
 
+def _try_multi_banner_cols(sub: list[int], lines: list[dict], med_h: float) -> list[list[int]] | None:
+    """Split 3+ equal-height short side-by-side banner/card columns separated by clean vertical gutters."""
+    if len(sub) < 6:
+        return None
+    gap = max(12.0, 0.50 * med_h)
+    by_x = sorted(sub, key=lambda i: (_rb(lines[i])[0], _rb(lines[i])[2]))
+    cols: list[list[int]] = [[by_x[0]]]
+    cx1 = _rb(lines[by_x[0]])[2]
+    for i in by_x[1:]:
+        if _rb(lines[i])[0] - cx1 >= gap:
+            cols.append([i])
+            cx1 = _rb(lines[i])[2]
+        else:
+            cols[-1].append(i)
+            cx1 = max(cx1, _rb(lines[i])[2])
+    if len(cols) < 3:
+        return None
+    lens = [len(c) for c in cols]
+    if min(lens) < 2 or max(lens) - min(lens) > 1 or sum(l >= 3 for l in lens) < 2:
+        return None
+    for c in cols:
+        txts = [(lines[i].get("text") or "").strip() for i in c]
+        if sum(bool(_FIGURE_RE.fullmatch(t)) for t in txts) >= 0.5 * len(txts):
+            return None
+        if sum(t.endswith(":") or t.startswith(":") for t in txts) >= 0.4 * len(txts):
+            return None
+    tops = [min(_rb(lines[i])[1] for i in c) for c in cols]
+    bots = [max(_rb(lines[i])[3] for i in c) for c in cols]
+    if max(tops) - min(tops) > 0.8 * med_h or max(bots) - min(bots) > 0.8 * med_h:
+        return None
+    for c in cols:
+        cs = sorted(c, key=lambda i: _rb(lines[i])[1])
+        for a, b in zip(cs, cs[1:]):
+            if _rb(lines[b])[1] - _rb(lines[a])[3] > 0.6 * med_h:
+                return None
+    return cols
+
+
 def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = False) -> list[int]:
     """DPI-adaptive reading order inside a block: cluster lines sharing a visual row (y-overlap >= 0.45
     of shorter height or vertical centre within 0.35 * median height), then sort rows top-to-bottom and
@@ -2006,6 +2044,9 @@ def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = F
                 for c in cols:
                     out.extend(_rec_cols(c))
                 return out
+            bc = _try_multi_banner_cols(sub, lines, med_h)
+            if bc is not None:
+                return [i for c in bc for i in _sort_lines_rows_only(c, lines)]
             co = _try_numbered_callout_split(sub, lines, med_h)
             if co is not None:
                 return _sort_lines_rows_only(co[0], lines) + _rec_cols(co[1])
@@ -2126,6 +2167,26 @@ def assign_lines(lines, idxs, regions, create_orphan_blocks: bool = False) -> li
         r.setdefault("_lines", [])
     orphans: list[int] = []
     body_regions = [r for r in regions if r.get("label") not in _NO_ORPHAN_ABSORB_LABELS]
+    if not create_orphan_blocks:
+        for i in idxs:
+            lb = lines[i]["bbox"]
+            c = _center(lb)
+            hits = [r for r in regions if _inside(c, r["bbox"])]
+            if hits:
+                la = max(1.0, _area(lb))
+                best = max(hits, key=lambda r: (_overlap(lb, r["bbox"]) / la, r["label"] not in FIGURE_LABELS, -_area(r["bbox"])))
+                best["_lines"].append(i)
+                continue
+            if regions:
+                def _dist_all(r):
+                    b = r["bbox"]
+                    dx, dy = max(b[0] - c[0], 0.0, c[0] - b[2]), max(b[1] - c[1], 0.0, c[1] - b[3])
+                    return (dx * dx + dy * dy) ** 0.5
+                min(regions, key=_dist_all)["_lines"].append(i)
+        return []
+
+    # Pass 1: assign lines whose center lies inside a region; collect uncovered lines.
+    uncovered: list[int] = []
     for i in idxs:
         lb = lines[i]["bbox"]
         c = _center(lb)
@@ -2134,38 +2195,35 @@ def assign_lines(lines, idxs, regions, create_orphan_blocks: bool = False) -> li
             la = max(1.0, _area(lb))
             best = max(hits, key=lambda r: (_overlap(lb, r["bbox"]) / la, r["label"] not in FIGURE_LABELS, -_area(r["bbox"])))
             best["_lines"].append(i)
-            continue
-        if not create_orphan_blocks:
-            if regions:
-                def _dist_all(r):
-                    b = r["bbox"]
-                    dx, dy = max(b[0] - c[0], 0.0, c[0] - b[2]), max(b[1] - c[1], 0.0, c[1] - b[3])
-                    return (dx * dx + dy * dy) ** 0.5
-                min(regions, key=_dist_all)["_lines"].append(i)
-            continue
+        else:
+            uncovered.append(i)
+
+    def _jumped_over(lb: list[float], lh: float, lw: float, r: dict) -> bool:
+        rb = r["bbox"]
+        for o in regions:
+            if o is r or o.get("label") in FIGURE_LABELS:
+                continue
+            ob = o["bbox"]
+            ow = max(1.0, ob[2] - ob[0])
+            if min(lb[2], ob[2]) - max(lb[0], ob[0]) < 0.25 * min(lw, ow):
+                continue
+            if lb[3] <= ob[1] + 0.35 * lh and ob[3] <= rb[1] + 0.35 * lh:
+                return True
+            if rb[3] <= ob[1] + 0.35 * lh and ob[3] <= lb[1] + 0.35 * lh:
+                return True
+        return False
+
+    cand: dict[int, tuple[dict, float]] = {}
+    for i in uncovered:
+        lb = lines[i]["bbox"]
+        c = _center(lb)
         lh = max(12.0, lb[3] - lb[1])
         max_snap = max(36.0, 2.2 * lh)
         lw = max(1.0, lb[2] - lb[0])
-
-        def _jumped_over(r):
-            rb = r["bbox"]
-            for o in regions:
-                if o is r or o.get("label") in FIGURE_LABELS:
-                    continue
-                ob = o["bbox"]
-                ow = max(1.0, ob[2] - ob[0])
-                if min(lb[2], ob[2]) - max(lb[0], ob[0]) < 0.25 * min(lw, ow):
-                    continue
-                if lb[3] <= ob[1] + 0.35 * lh and ob[3] <= rb[1] + 0.35 * lh:
-                    return True
-                if rb[3] <= ob[1] + 0.35 * lh and ob[3] <= lb[1] + 0.35 * lh:
-                    return True
-            return False
-
         eligible_regions = [
             r for r in body_regions
             if (r.get("label") not in HEADING_LABELS or lb[3] > r["bbox"][1] + 0.25 * lh)
-            and not _jumped_over(r)
+            and not _jumped_over(lb, lh, lw, r)
         ]
         if eligible_regions:
             def _dist(r):
@@ -2173,7 +2231,31 @@ def assign_lines(lines, idxs, regions, create_orphan_blocks: bool = False) -> li
                 dx, dy = max(b[0] - c[0], 0.0, c[0] - b[2]), max(b[1] - c[1], 0.0, c[1] - b[3])
                 return (dx * dx + dy * dy) ** 0.5
             best = min(eligible_regions, key=_dist)
-            if _dist(best) <= max_snap:
+            d_reg = _dist(best)
+            if d_reg <= max_snap:
+                cand[i] = (best, d_reg)
+
+    # Pass 2: decline snapping an uncovered line into a distant region if it is tightly stacked
+    # with another uncovered line (orphan column mate) that does not snap to that same region.
+    for i in uncovered:
+        if i in cand:
+            best, _d_reg = cand[i]
+            lb = lines[i]["bbox"]
+            lh = max(12.0, lb[3] - lb[1])
+            rb = best["bbox"]
+            v_reg = max(rb[1] - lb[3], lb[1] - rb[3], 0.0)
+            has_tight_orphan_mate = False
+            if v_reg >= 0.8 * lh:
+                for j in uncovered:
+                    if j == i or (j in cand and cand[j][0] is best):
+                        continue
+                    jb = lines[j]["bbox"]
+                    if _stacked(lb, jb):
+                        v_mate = max(jb[1] - lb[3], lb[1] - jb[3], 0.0)
+                        if v_mate <= 0.45 * lh and 2.5 * v_mate < v_reg:
+                            has_tight_orphan_mate = True
+                            break
+            if not has_tight_orphan_mate:
                 best["_lines"].append(i)
                 continue
         orphans.append(i)

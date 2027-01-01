@@ -238,6 +238,44 @@ def finish_split_masthead(seq: list[dict], rows, line_h: float) -> int:
     return moved
 
 
+def attach_table_footnotes(seq: list[dict], rows, line_h: float) -> int:
+    """A `vision_footnote` printed directly under a table/chart/figure in the same column stays right after it
+    when the layout model jumps to a horizontally disjoint column in between."""
+    parents = frozenset({"table", "chart", "figure", "image"})
+    moved = 0
+    a = 0
+    while a < len(seq) - 2:
+        parent = seq[a]
+        if parent["label"] not in parents:
+            a += 1
+            continue
+        bp = _box(parent, rows)
+        hit = -1
+        for k in range(a + 2, min(len(seq), a + 4)):
+            fn = seq[k]
+            if fn["label"] != "vision_footnote" or not fn.get("_lines"):
+                continue
+            bf = _box(fn, rows)
+            if not (0.0 <= bf[1] - bp[3] <= 2.5 * line_h and _across(bf, bp) >= 0.70):
+                continue
+            if bf[0] < bp[0] - 1.5 * line_h or bf[2] > bp[2] + 1.5 * line_h:
+                continue
+            between = seq[a + 1:k]
+            if all(
+                _box(m, rows)[0] >= bp[2] + 0.5 * line_h or _box(m, rows)[2] <= bp[0] - 0.5 * line_h
+                for m in between
+            ):
+                hit = k
+                break
+        if hit >= 0:
+            seq.insert(a + 1, seq.pop(hit))
+            moved += 1
+            a += 2
+            continue
+        a += 1
+    return moved
+
+
 def settle_order(seq: list[dict], rows, *, figure_block=None) -> int:
     """All repairs on the blocks `seq` (in reading order, changed in place); `rows(i)` is the box of line `i`."""
     heights = [rows(i)[3] - rows(i)[1] for b in seq for i in b.get("_lines") or []]
@@ -249,5 +287,6 @@ def settle_order(seq: list[dict], rows, *, figure_block=None) -> int:
         + finish_columns(seq, rows, line_h)
         + finish_paired_columns(seq, rows, line_h, figure_block=figure_block)
         + finish_split_masthead(seq, rows, line_h)
+        + attach_table_footnotes(seq, rows, line_h)
         + place_margin_notes(seq, rows, line_h)
     )
