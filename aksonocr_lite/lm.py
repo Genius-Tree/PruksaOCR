@@ -4,9 +4,10 @@ The greedy decode keeps only the best class per frame. On degraded scans the rig
 second or third candidate (ด/ต/ค, ช/ซ, a dropped or doubled tone mark), and a language model can tell which
 candidate makes a word. This module re-reads only the uncertain positions of a line:
 
-* only Thai-for-Thai substitutions and Thai insertions are ever proposed. Digits, Latin letters, punctuation and
-  ฯ/ๆ are never changed and nothing is ever deleted, so amounts, codes and URLs come out exactly as the greedy
-  decode read them;
+* plain Thai rescoring proposes only Thai-for-Thai substitutions and Thai insertions. Separate bounded
+  CTC-grounded passes additionally handle uncertain Latin document words, Thai-context `Al -> AI`,
+  double-dot/dropped-decimal currency punctuation, and directly attached `ๆ -> ฯ`, never deleting text or
+  touching confident readings, codes, or URLs;
 * a change is kept only if it does not add out-of-dictionary characters, and - when it leaves that count
   unchanged (a real word swapped for another real word) - only if the combined score improves by `margin`;
 * a line with fewer than `min_thai` Thai characters is not rescored at all: a two- or three-letter table cell
@@ -42,7 +43,8 @@ _THAI = re.compile(r"[ก-ฺเ-๎]")
 _THAI_RUN = re.compile(r"[ก-ฺเ-๎]+")
 _ASCII_LETTER = re.compile(r"^[A-Za-z]$")
 _ASCII_RUN = re.compile(r"[A-Za-z]+")
-_DOUBLE_DOT_AMOUNT_RE = re.compile(r"(?<![0-9.])(\d{1,3}(?:\.\d{3})+\.\d{2})(?![0-9.])")
+_DOUBLE_DOT_AMOUNT_RE = re.compile(r"(?<![0-9.,])(\d{1,3}(?:[,.]\d{3})+\.\d{2})(?![0-9.,])")
+_DROPPED_DECIMAL_AMOUNT_RE = re.compile(r"(?<![0-9.,])(\d{1,3}(?:,\d{3})*,\d{5})(?![0-9.,])")
 _CODE_PREFIX_RE = re.compile(r"(?:\b(?:ICS|ISO|TIS|IP|ver|version)\b|มอก\.?)", re.IGNORECASE)
 # One to three Latin letters glued to a Thai one: no word is written that way ("IWศ" is เพศ misread)
 MIXED_SCRIPT = re.compile(r"(?<=[ก-ฺเ-๎])[A-Za-z]{1,3}(?![A-Za-z])|(?<![A-Za-z])[A-Za-z]{1,3}(?=[ก-ฮเ-ไ])")
@@ -604,8 +606,7 @@ class Rescorer:
             word = "".join(tokens[k][0] for k in range(i, j))
             if (
                 word == "Al"
-                and not (left_ch and left_ch.isdigit())
-                and not (right_ch and right_ch.isdigit())
+                and right_ch != "-"
                 and _THAI.search(base_text if base_text is not None else greedy_str)
                 and tokens[i + 1][1] < self.latin_gate
             ):
@@ -658,8 +659,8 @@ class Rescorer:
         res = "".join(out_chars)
         return None if res == greedy_str else res
 
-    def _greedy_runs(self, p: np.ndarray) -> list[tuple[str, int]]:
-        """Extract greedy CTC tokens as (cluster, peak_frame)."""
+    def _greedy_spans(self, p: np.ndarray) -> list[tuple[str, int, int, int]]:
+        """Extract greedy CTC tokens as (cluster, first_frame, last_frame, peak_frame)."""
         ids, pr = p.argmax(-1), p.max(-1)
         chars, T, out, prev, t = self.chars, len(ids), [], 0, 0
         while t < T:
@@ -669,54 +670,82 @@ class Rescorer:
                 while t2 + 1 < T and int(ids[t2 + 1]) == c:
                     t2 += 1
                 tb = t + int(np.argmax(pr[t:t2 + 1]))
-                out.append((chars[c], tb))
+                out.append((chars[c], t, t2, tb))
             prev = c
             t += 1
         return out
+
+    def _align_numeric_spans(self, spans: list[tuple[str, int, int, int]], text: str) -> dict[int, tuple[int, int, int]] | None:
+        """Align `[0-9.,]` character positions in `text` 1-to-1 to their greedy CTC (first, last, peak) frames."""
+        num_chars = "0123456789.,"
+        g_nums = [(ch, t1, t2, tb) for ch, t1, t2, tb in spans if len(ch) == 1 and ch in num_chars]
+        t_slots = [i for i, ch in enumerate(text) if ch in num_chars]
+        if len(t_slots) != len(g_nums) or any(text[i] != g[0] for i, g in zip(t_slots, g_nums)):
+            return None
+        return {i: (g[1], g[2], g[3]) for i, g in zip(t_slots, g_nums)}
 
     def _rescore_double_dot_amounts(self, p: np.ndarray, text: str) -> str | None:
         """CTC-grounded repair for thousands dots misread in amounts like `63.000.00` -> `63,000.00`."""
         if "." not in text or "." not in self.chars or "," not in self.chars:
             return None
-        if _CODE_PREFIX_RE.search(text) or not _DOUBLE_DOT_AMOUNT_RE.search(text):
+        if not _DOUBLE_DOT_AMOUNT_RE.search(text):
             return None
-        runs = self._greedy_runs(p)
-        greedy = "".join(c for c, _ in runs)
-        if not greedy or not all(len(c) > 0 for c, _ in runs):
+        spans = self._greedy_spans(p)
+        slot_span = self._align_numeric_spans(spans, text)
+        if slot_span is None:
             return None
-        # Map character offset in greedy decode -> peak frame for single-char tokens.
-        greedy_frames: list[int] = []
-        for ch, tb in runs:
-            greedy_frames.extend([tb] * len(ch))
         dot_idx = self.chars.index(".")
         comma_idx = self.chars.index(",")
         out = list(text)
         changed = False
         for m in _DOUBLE_DOT_AMOUNT_RE.finditer(text):
-            tok = m.group(1)
-            g_pos = greedy.find(tok)
-            if g_pos < 0 or greedy.find(tok, g_pos + 1) >= 0:
+            prefix = text[max(0, m.start(1) - 16):m.start(1)]
+            if _CODE_PREFIX_RE.search(prefix):
                 continue
-            # All dot indices inside `tok` except the final decimal `.\d{2}`.
-            dot_offsets = [k for k, ch in enumerate(tok) if ch == "."][:-1]
-            if not dot_offsets:
+            tok = m.group(1)
+            dot_positions = [m.start(1) + k for k, ch in enumerate(tok) if ch == "."][:-1]
+            if not dot_positions:
                 continue
             if all(
-                float(p[greedy_frames[g_pos + k], dot_idx]) < 0.99
-                and float(p[greedy_frames[g_pos + k], comma_idx]) >= 0.01
-                for k in dot_offsets
+                float(p[slot_span[pos][2], dot_idx]) < 0.99
+                and float(p[slot_span[pos][2], comma_idx]) >= 0.01
+                for pos in dot_positions
             ):
-                for k in dot_offsets:
-                    out[m.start(1) + k] = ","
+                for pos in dot_positions:
+                    out[pos] = ","
                 changed = True
         return "".join(out) if changed else None
+
+    def _rescore_dropped_decimal_amounts(self, p: np.ndarray, text: str) -> str | None:
+        """CTC blank-frame repair for dropped decimal points like `25,90000` -> `25,900.00`."""
+        if "," not in text or "." not in self.chars or not _DROPPED_DECIMAL_AMOUNT_RE.search(text):
+            return None
+        spans = self._greedy_spans(p)
+        slot_span = self._align_numeric_spans(spans, text)
+        if slot_span is None:
+            return None
+        dot_idx = self.chars.index(".")
+        inserts: list[int] = []
+        for m in _DROPPED_DECIMAL_AMOUNT_RE.finditer(text):
+            pos_d3 = m.end(1) - 3
+            pos_d4 = m.end(1) - 2
+            gap_start = slot_span[pos_d3][1] + 1
+            gap_end = slot_span[pos_d4][0]
+            if gap_start < gap_end and float(p[gap_start:gap_end, dot_idx].max()) >= 0.01:
+                inserts.append(pos_d4)
+        if not inserts:
+            return None
+        out = list(text)
+        for pos in reversed(inserts):
+            out.insert(pos, ".")
+        return "".join(out)
 
     def _rescore_paiyannoi(self, p: np.ndarray, text: str) -> str | None:
         """CTC + CharLM disambiguation of Thai `ๆ` -> `ฯ` when directly attached to a Thai character."""
         if "ๆ" not in text or "ฯ" not in self.chars or "ๆ" not in self.chars:
             return None
-        runs = self._greedy_runs(p)
-        mai_frames = [tb for ch, tb in runs if ch == "ๆ"]
+        spans = self._greedy_spans(p)
+        mai_frames = [tb for ch, _t1, _t2, tb in spans if ch == "ๆ"]
         mai_positions = [i for i, ch in enumerate(text) if ch == "ๆ"]
         if not mai_frames or len(mai_frames) != len(mai_positions):
             return None
@@ -729,7 +758,7 @@ class Rescorer:
                 continue
             p_mai = float(p[tb, mai_idx])
             p_pai = float(p[tb, pai_idx])
-            left_compact = "".join(text[:char_idx].split())
+            left_compact = "".join("".join(out[:char_idx]).split())
             hist = (self.lm.start + left_compact)[-(self.lm.n - 1):]
             diff_lm = math.log(self.lm.p(hist, "ฯ")) - math.log(self.lm.p(hist, "ๆ"))
             if (left_compact.endswith("ฯล") and p_mai < 0.99 and p_pai >= 0.01) or (
@@ -754,6 +783,9 @@ class Rescorer:
         dd = self._rescore_double_dot_amounts(p, cur)
         if dd is not None:
             cur = dd
+        dec = self._rescore_dropped_decimal_amounts(p, cur)
+        if dec is not None:
+            cur = dec
         pai = self._rescore_paiyannoi(p, cur)
         if pai is not None:
             cur = pai

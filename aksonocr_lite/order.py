@@ -256,6 +256,9 @@ def attach_table_footnotes(seq: list[dict], rows, line_h: float) -> int:
             if fn["label"] != "vision_footnote" or not fn.get("_lines"):
                 continue
             bf = _box(fn, rows)
+            if not parent.get("_lines") and fn.get("bbox") is not None:
+                if max(abs(bf[c] - fn["bbox"][c]) for c in range(4)) > 1.5 * line_h:
+                    continue
             if not (0.0 <= bf[1] - bp[3] <= 2.5 * line_h and _across(bf, bp) >= 0.70):
                 continue
             if bf[0] < bp[0] - 1.5 * line_h or bf[2] > bp[2] + 1.5 * line_h:
@@ -285,8 +288,8 @@ def settle_order(seq: list[dict], rows, *, figure_block=None) -> int:
     return (
         read_down(seq, rows, line_h)
         + finish_columns(seq, rows, line_h)
+        + attach_table_footnotes(seq, rows, line_h)
         + finish_paired_columns(seq, rows, line_h, figure_block=figure_block)
         + finish_split_masthead(seq, rows, line_h)
-        + attach_table_footnotes(seq, rows, line_h)
         + place_margin_notes(seq, rows, line_h)
     )

@@ -1593,7 +1593,6 @@ class Converter:
         prune = self.cfg.table_prune_empty_cols and self.cfg.table_model != "tatr"
         block["_cells"] = cells
         block["_table_M"] = m_full
-        block["_table_m_inv"] = m_inv
         return grid_to_html(cells, crop_lines, prune_empty_cols=prune), extra_lines, extra_spans
 
 
@@ -1956,14 +1955,19 @@ def _try_multi_banner_cols(sub: list[int], lines: list[dict], med_h: float) -> l
     if len(cols) < 3:
         return None
     lens = [len(c) for c in cols]
-    if min(lens) < 2 or max(lens) - min(lens) > 1 or sum(l >= 3 for l in lens) < 2:
+    if min(lens) < 2 or max(lens) > 4 or max(lens) - min(lens) > 1 or sum(l >= 3 for l in lens) < 2:
         return None
+    digit_cols = 0
     for c in cols:
         txts = [(lines[i].get("text") or "").strip() for i in c]
         if sum(bool(_FIGURE_RE.fullmatch(t)) for t in txts) >= 0.5 * len(txts):
             return None
         if sum(t.endswith(":") or t.startswith(":") for t in txts) >= 0.4 * len(txts):
             return None
+        if sum(bool(_DIGIT_RE.search(t)) for t in txts) >= 0.65 * len(txts):
+            digit_cols += 1
+    if digit_cols >= 2:
+        return None
     tops = [min(_rb(lines[i])[1] for i in c) for c in cols]
     bots = [max(_rb(lines[i])[3] for i in c) for c in cols]
     if max(tops) - min(tops) > 0.8 * med_h or max(bots) - min(bots) > 0.8 * med_h:
@@ -2113,6 +2117,7 @@ def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = F
                         if len(merged) > 1 and any(
                             not is_w and (
                                 _try_x_split(grp) is not None
+                                or _try_multi_banner_cols(grp, lines, med_h) is not None
                                 or _try_numbered_callout_split(grp, lines, med_h) is not None
                                 or _try_wrapped_row_cells(grp, lines, med_h) is not None
                             )
@@ -2143,6 +2148,9 @@ def sort_block_lines(idxs: list[int], lines: list[dict], split_columns: bool = F
                         break
                 if top_wide and len(by_y) - tk >= 5:
                     rest = by_y[tk:]
+                    bc2 = _try_multi_banner_cols(rest, lines, med_h)
+                    if bc2 is not None:
+                        return top_wide + [i for c in bc2 for i in _sort_lines_rows_only(c, lines)]
                     co2 = _try_numbered_callout_split(rest, lines, med_h)
                     if co2 is not None:
                         return top_wide + _sort_lines_rows_only(co2[0], lines) + _rec_cols(co2[1])
@@ -2235,30 +2243,34 @@ def assign_lines(lines, idxs, regions, create_orphan_blocks: bool = False) -> li
             if d_reg <= max_snap:
                 cand[i] = (best, d_reg)
 
-    # Pass 2: decline snapping an uncovered line into a distant region if it is tightly stacked
-    # with another uncovered line (orphan column mate) that does not snap to that same region.
-    for i in uncovered:
-        if i in cand:
+    # Pass 2: fixed-point pruning so a multi-line uncovered orphan column never tears in half when
+    # multiple lines fall inside `max_snap` of a nearby region.
+    changed = True
+    while changed:
+        changed = False
+        for i in list(cand):
             best, _d_reg = cand[i]
             lb = lines[i]["bbox"]
             lh = max(12.0, lb[3] - lb[1])
             rb = best["bbox"]
             v_reg = max(rb[1] - lb[3], lb[1] - rb[3], 0.0)
-            has_tight_orphan_mate = False
-            if v_reg >= 0.8 * lh:
-                for j in uncovered:
-                    if j == i or (j in cand and cand[j][0] is best):
-                        continue
-                    jb = lines[j]["bbox"]
-                    if _stacked(lb, jb):
-                        v_mate = max(jb[1] - lb[3], lb[1] - jb[3], 0.0)
-                        if v_mate <= 0.45 * lh and 2.5 * v_mate < v_reg:
-                            has_tight_orphan_mate = True
-                            break
-            if not has_tight_orphan_mate:
-                best["_lines"].append(i)
+            if v_reg < 0.8 * lh:
                 continue
-        orphans.append(i)
+            for j in uncovered:
+                if j == i or (j in cand and cand[j][0] is best):
+                    continue
+                jb = lines[j]["bbox"]
+                if _stacked(lb, jb):
+                    v_mate = max(jb[1] - lb[3], lb[1] - jb[3], 0.0)
+                    if v_mate <= 0.45 * lh and 2.5 * v_mate < v_reg:
+                        del cand[i]
+                        changed = True
+                        break
+    for i in uncovered:
+        if i in cand:
+            cand[i][0]["_lines"].append(i)
+        else:
+            orphans.append(i)
 
     if not orphans:
         return []

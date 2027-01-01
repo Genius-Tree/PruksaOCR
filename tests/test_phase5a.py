@@ -701,6 +701,9 @@ def test_drop_mark_fragments_preserves_wide_real_header_with_reader():
     kept = drop_mark_fragments([parent, wide_hdr, norm_a, mark, noise], img_bgr=img, reader=_mock_reader)
     widths = sorted(round(float(q[:, 0].max() - q[:, 0].min())) for q in kept)
     assert widths == [252, 900, 900]
+    # Parent MUST NOT expand upward over the rescued `wide_hdr` box (Carbon review)
+    parent_kept = next(q for q in kept if abs(float(q[:, 1].max() - q[:, 1].min()) - 70.0) < 2.0)
+    assert float(parent_kept[:, 1].min()) >= 120.0
 
 
 def test_assign_lines_orphan_column_tight_mate_guard():
@@ -728,6 +731,19 @@ def test_assign_lines_orphan_column_tight_mate_guard():
     orphs2 = assign_lines(lines2, [0, 1], regions2, create_orphan_blocks=True)
     assert orphs2 == []
     assert sorted(regions2[0]["_lines"]) == [0, 1]
+
+    # Low-DPI 3-line cascading orphan column (Carbon review): fixed-point pruning keeps ALL 3 lines together
+    regions3 = [{"label": "text", "score": 0.95, "bbox": [148, 58, 445, 100], "_lines": []}]
+    lines3 = [
+        {"bbox": [150, 62, 440, 96], "text": "LAZADA LIMITED"},
+        {"bbox": [356, 112, 476, 123], "text": "เลขที่ / No. IN001"},
+        {"bbox": [357, 125, 464, 136], "text": "วันที่ / Date 26/01"},
+        {"bbox": [358, 138, 511, 149], "text": "Ref. Order No. 649"},
+    ]
+    orphs3 = assign_lines(lines3, [0, 1, 2, 3], regions3, create_orphan_blocks=True)
+    assert regions3[0]["_lines"] == [0]
+    assert len(orphs3) == 1
+    assert sorted(orphs3[0]["_lines"]) == [1, 2, 3]
 
 
 def test_sort_block_lines_three_column_equal_height_banner():
@@ -762,11 +778,17 @@ def test_sort_block_lines_three_column_equal_height_banner():
     ]
     assert sort_block_lines(list(range(len(num_tbl))), num_tbl, split_columns=True) == list(range(9))
 
+    # Banner placed directly under a wide spanning title line still splits 3 columns cleanly (Carbon review)
+    banner_titled = [{"bbox": [60, 50, 805, 95], "text": "WELCOME TO BAAN KANG WAT VILLAGE"}] + banner
+    assert sort_block_lines(list(range(len(banner_titled))), banner_titled, split_columns=True) == [
+        0, 1, 4, 7, 2, 5, 8, 3, 6, 9,
+    ]
+
 
 def test_wave3_ctc_grounded_rescorer_fixes():
     from aksonocr_lite.lm import CharLM, Rescorer, default_latin_document_words
 
-    chars = [""] + sorted(set("โมเดลกขคโครงการอื่นๆกรุงเทพฯลICSP0123456789.,:()ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz "))
+    chars = [""] + sorted(set("โมเดลกขคโครงการอื่นๆกรุงเทพฯลค่าธรรมเนียมข่าวICSP0123456789.,:-()ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz "))
     lm = CharLM(n=6)
     for _ in range(100):
         lm.train("โครงการฯ")
@@ -775,11 +797,11 @@ def test_wave3_ctc_grounded_rescorer_fixes():
         lm.train("กรุงเทพฯ")
     rescorer = Rescorer(lm, frozenset(), chars, latin_words=default_latin_document_words())
 
-    def _word_probs(word: str, overrides: dict[int, dict[str, float]] | None = None) -> np.ndarray:
+    def _word_probs(word: str, overrides: dict[int, dict[str, float]] | None = None, gap_overrides: dict[int, dict[str, float]] | None = None) -> np.ndarray:
         spec = []
         for idx, ch in enumerate(word):
             if idx > 0:
-                spec.append({"": 0.999})
+                spec.append(gap_overrides[idx - 1] if gap_overrides and (idx - 1) in gap_overrides else {"": 0.999})
             spec.append(overrides[idx] if overrides and idx in overrides else {ch: 0.999})
         p = np.full((len(spec), len(chars)), 1e-5, dtype=np.float32)
         for t, d in enumerate(spec):
@@ -788,15 +810,23 @@ def test_wave3_ctc_grounded_rescorer_fixes():
             p[t] /= p[t].sum()
         return p
 
-    # 1. Thai-context (Al) with p('I') = 0.064 (>= latin_floor=0.05) -> (AI)
+    # 1. Thai-context (Al) with p('I') = 0.064 (>= latin_floor=0.05) -> (AI); hyphenated stays untouched
     assert rescorer(_word_probs("(Al) กขค", {2: {"l": 0.91, "I": 0.064}})) == "(AI) กขค"
+    assert rescorer(_word_probs("Al-Jazeera ข่าว", {1: {"l": 0.91, "I": 0.064}})) is None
 
-    # 2. Double-dot thousands separator with CTC comma runner-up
+    # 2. Double-dot thousands separator with CTC comma runner-up (including duplicates & local prefix)
     assert rescorer(_word_probs("63.000.00", {2: {".": 0.80, ",": 0.15}})) == "63,000.00"
+    assert rescorer(_word_probs("1  1.000.00  1.000.00", {4: {".": 0.80, ",": 0.15}, 14: {".": 0.80, ",": 0.15}})) == "1  1,000.00  1,000.00"
+    assert rescorer(_word_probs("ISO 9001 ค่าธรรมเนียม 10.000.00", {24: {".": 0.80, ",": 0.15}})) == "ISO 9001 ค่าธรรมเนียม 10,000.00"
     assert rescorer(_word_probs("63.000.00", {2: {".": 0.999, ",": 0.0001}})) is None
     assert rescorer(_word_probs("ICS : 59.140.30", {8: {".": 0.80, ",": 0.15}})) is None
+    assert rescorer(_word_probs("1,2.345.67", {3: {".": 0.80, ",": 0.15}})) is None
 
-    # 3. Thai ๆ -> ฯ when directly attached and LM + CTC agree
+    # 3. CTC blank-frame dropped-decimal repair (25,90000 -> 25,900.00)
+    assert rescorer(_word_probs("25,90000", gap_overrides={5: {"": 0.92, ".": 0.05}})) == "25,900.00"
+    assert rescorer(_word_probs("25,90000")) is None
+
+    # 4. Thai ๆ -> ฯ when directly attached and LM + CTC agree
     assert rescorer(_word_probs("โครงการๆ", {7: {"ๆ": 0.80, "ฯ": 0.19}})) == "โครงการฯ"
     assert rescorer(_word_probs("ฯลๆ", {2: {"ๆ": 0.80, "ฯ": 0.19}})) == "ฯลฯ"
     # Negative tests: 'อื่นๆ' (LM prefers ๆ) and 'กรุงเทพ ๆ' (preceded by space) stay unchanged

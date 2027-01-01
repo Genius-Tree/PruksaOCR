@@ -223,6 +223,19 @@ def test_attach_table_footnotes_reattaches_source_under_left_table():
     assert settle_order(seq3, lambda i: lines3[i]) == 0
     assert names(seq3) == ["C1", "C2", "FN"]
 
+    # Idempotency regression (Carbon review): attach_table_footnotes runs before finish_paired_columns
+    idemp = [
+        ("T", "table", [(40, 100, 300, 280)]),
+        ("R1", "text", [(360, 295, 620, 325)]),
+        ("F1", "vision_footnote", [(45, 295, 280, 325)]),
+        ("L2", "text", [(45, 340, 280, 380)]),
+        ("R2", "text", [(360, 340, 620, 380)]),
+    ]
+    seq4, lines4 = page(*idemp)
+    assert settle_order(seq4, lambda i: lines4[i]) > 0
+    assert names(seq4) == ["T", "F1", "L2", "R1", "R2"]
+    assert settle_order(seq4, lambda i: lines4[i]) == 0
+
 
 # ---------------------------------------------------------------- in general
 def test_no_block_is_lost_and_a_second_pass_changes_nothing():

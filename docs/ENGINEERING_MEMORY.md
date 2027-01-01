@@ -52,7 +52,29 @@
 
 **ไฟล์แคชรอบที่ 3 (ห้าม commit `.cache/`)**
 
-- `.cache/wave3_eval/{rc1_132_wave3.json,otb_wave3.jsonl,otb_wave3b.jsonl,otb_compare_wave3b.json,otb_compare_wave3b_vs_main.json,wave3_unseen_and_timing.json,wave3_unseen_pages.jsonl,run_unseen_timing.py}`
+- `.cache/wave3_eval/{rc1_132_wave3.json,rc1_132_wave3c.json,otb_wave3.jsonl,otb_wave3b.jsonl,otb_wave3d.jsonl,otb_compare_wave3b.json,otb_compare_wave3b_vs_main.json,otb_compare_wave3d.json,wave3_unseen_and_timing.json,wave3_unseen_pages.jsonl,wave3d_unseen_and_timing.json,wave3d_unseen_pages.jsonl,run_unseen_timing.py}`
+
+#### รอบเสริมหลังรีวิวโดย Carbon (High) — Hardening + กู้จุดทศนิยมหายจาก CTC blank frame (`Wave 3d`) · 1 มกราคม 2027
+
+**ผลตรวจรีวิวเชิงลึกจาก Carbon (High)** บน diff `a8d3992..0f6eba2` พบจุดเสี่ยง 4 กลุ่ม แก้ครบทั้งหมดพร้อมเพิ่มตัวกู้จุดทศนิยมหายและ regression tests (ยืนยันบน `feat/wave3-det-orphan-footnote-and-ctc-fixes`):
+
+1. **`aksonocr_lite/order.py`**: ย้าย `attach_table_footnotes` มาทำงาน **ก่อน** `finish_paired_columns` และ `finish_split_masthead` เพื่อคืนคุณสมบัติ idempotent รอบที่ 2 (`settle_order(...) == 0`) และกัน coordinate mismatch ระหว่างหน้าเอียง (`_rbox`) กับ `parent["bbox"]` ที่ไม่มี `_lines`
+2. **`aksonocr_lite/pipeline.py`**: เปลี่ยน Pass 2 ของ `assign_lines` เป็น fixed-point pruning loop (กันคอลัมน์ orphan 3+ บรรทัดที่ low-DPI ขาดครึ่ง), เพิ่ม `_try_multi_banner_cols` เข้า `ybands`/`top_wide` พร้อมตัวกัน `max(lens) <= 4` และ `digit_cols < 2` (กันไม่ให้แยกใบเสร็จจำลอง 3 คอลัมน์ 8 แถว `tests/test_tilted_rows.py`), และลบ dead state `block["_table_m_inv"]`
+3. **`aksonocr_lite/det.py`**: ใช้ `max(ar, q_w / max(q_h, 1.0)) > 2.5` (tilt-invariant จาก `_line_axes`) สำหรับตัวกัน `_is_writing`, และ clamp `expand_top`/`expand_bot` เฉพาะกับกล่องที่ `_is_writing` กู้คืนไว้จริง (`rescued`) เพื่อกัน `parent` กลืน `wide_hdr` ที่กู้คืน โดยยังคงขยายครอบสระ/วรรณยุกต์ไทยลอยเหนือบรรทัดได้เหมือนเดิม (**บทเรียน**: การ clamp กับกล่องข้างเคียงทุกกล่องที่รอดชีวิตทำให้ `ws3_56976 −0.688 pp` และ `ty_58E654DA −0.062 pp` จึงจำกัดเฉพาะ `rescued` เท่านั้น)
+4. **`aksonocr_lite/lm.py`**: ปรับ module docstring ให้ตรงความจริง, กัน `right_ch != "-"` ใน `Al → AI` (กัน `Al-Jazeera → AI-Jazeera`), เพิ่ม `,` ใน negative lookbehind ของ `_DOUBLE_DOT_AMOUNT_RE`, จำกัด `_CODE_PREFIX_RE` เฉพาะ 16 ตัวอักษรหน้ายอดเงิน, จับคู่ตำแหน่ง `[0-9.,]` แบบ 1-to-1 รองรับยอดซ้ำบนบรรทัดเดียวกัน (`1  1.000.00  1.000.00`), แก้ `out[:char_idx]` ใน `_rescore_paiyannoi`, และเพิ่ม **`_rescore_dropped_decimal_amounts`** ตรวจเฟรม blank ของ CTC ระหว่างหลักที่ 3–4 ในยอดรูปแบบ `\d{1,3}(?:,\d{3})*,\d{5}` (`p('.') >= 0.01`)
+
+**ผลยืนยัน `Wave 3d` (เทียบ `0f6eba2` / `a8d3992` / `RC1`)**
+
+- **RC1 132 หน้า**: เทียบ `0f6eba2` **`B/W/T = 1 / 0 / 131`** (`ty_26F9D02C` `84.044% → 84.153%`, **`+0.109 pp`**, กู้ทั้ง `25,90000 → 25,900.00` และ `1,69439 → 1,694.39` ครบ; `ws3_56976`, `ty_58E654DA`, `ws3_40639`, `ws3_55364`, `ws3_53449`, `d35_47` ตรงกับ `0f6eba2` แบบ bit-exact!) → `modern_v1 = 90.377%`, `receipts = 89.670%`, `business = 80.586%`, `table = 87.173%`, `all_132 = 89.601%` (vs RC1 **`+0.922 pp`**)
+- **`OpenThaiOCR-Bench-v1` (415 หน้า, `ocrbench_score.py` ทางการ)**: **`mean CER = 0.096952` (`90.305%`)**, `missing=0`, เทียบ `wave3b` **`+0.0000 [+0.0000, +0.0000]`** (`W=0`, เปลี่ยน 1 หน้า `ws4_61743` `+0.000 pp`), เทียบ `main` **`−0.002130` (`[−0.003913, −0.000729]`)**, เทียบ `wave2` **`−0.000830` (`[−0.001820, −0.000147]`)**
+- **Sealed Unseen 142 หน้า (ปิดผนึก, ไม่เปิดดูรายหน้า)**: ตรงกับ `0f6eba2` (`pooled CER = 0.075860`, CI95 คร่อมศูนย์; vs RC1 `+0.0017 pp` pooled / `+0.0079 pp` page-mean; `regions 142/142`, spot-check `4/4` bit-exact)
+- **32-pair Interleaved CPU Timing (`AKSONOCR_THREADS=2`, vs `a8d3992`)**: `3,978.01 → 4,002.11 ms` (**`+0.606%`**, `med pair diff = +2.04 ms`, `p95: 6,499.09 → 6,485.79 ms`, `deterministic 16/16`, `regions 64/64`, `mean_json_byte_diff = 0.0 B`)
+- **Tests (3 รุ่น Python)**: Python `3.12`: **`1,428 passed`** (44.75 s); Python `3.10.19`: **`1,405 passed, 10 skipped, 4 deselected`** (18.60 s); Python `3.13.14`: **`1,405 passed, 10 skipped, 4 deselected`** (17.57 s)
+
+**รายการ Do-Not-Chase เพิ่มเติม (ยืนยันจากเฉลยอ้างอิงแล้ว)**
+
+- **`budget`**: `notice2566_p0136`, `parliament_spec_year_68_00001937_p0310/p0272/p0349`, `parliament_year_66_00001800_p0306` มีคำเฉลยเป็น raw PDF y-stream ที่สลับซ้าย-ขวาปนกัน ขณะที่ตัวอ่านของเราอ่านคอลัมน์ซ้ายจบแล้วต่อคอลัมน์ขวาถูกต้อง 100%
+- **`royal_gazette`**: หน้าที่เหลือส่วนใหญ่ (`CER ~7.5–10.9%`, `ogap = 0.00 pp`) มาจากท้ายกระดาษที่มองไม่เห็น `Powered by TCPDF (www.tcpdf.org)` 33 ตัวอักษรใน PDF text layer
 
 ### รอบที่ 2: ปรับแนวตารางเอียง จัดกลุ่มคอลัมน์ใบกำกับ กลอนไทย ตารางสรุป/ข้อสอบ และขยายคำศัพท์อังกฤษ · 30 ธันวาคม 2026
 
