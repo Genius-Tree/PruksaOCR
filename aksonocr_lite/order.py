@@ -279,6 +279,71 @@ def attach_table_footnotes(seq: list[dict], rows, line_h: float) -> int:
     return moved
 
 
+def promote_top_title(seq: list[dict], rows, line_h: float) -> int:
+    """A `doc_title` sitting at the very top of the page (level with an earlier top-band block) goes beside
+    that top-band group when the layout model jumps down past figures/lower text before reading it."""
+    non_text = frozenset({"image", "chart", "figure", "seal", "header_image"})
+    moved = 0
+    k = 2
+    while k < len(seq):
+        blk = seq[k]
+        if blk["label"] != "doc_title" or not blk.get("_lines"):
+            k += 1
+            continue
+        bt = _box(blk, rows)
+        if k + 1 < len(seq) and seq[k + 1].get("_lines") and seq[k + 1]["label"] not in non_text:
+            bn = _box(seq[k + 1], rows)
+            if _across(bt, bn) >= 0.5 and -0.35 * line_h <= bn[1] - bt[3] <= 4.0 * line_h:
+                k += 1
+                continue
+        earlier_text = [(a, _box(seq[a], rows)) for a in range(k) if seq[a].get("_lines") and seq[a]["label"] not in non_text]
+        if not earlier_text or min(b[1] for _, b in earlier_text) < bt[1] - 2.0 * line_h:
+            k += 1
+            continue
+        top_band = []
+        for a, b in earlier_text:
+            if (
+                seq[a]["label"] != "table"
+                and abs(b[1] - bt[1]) <= 2.0 * line_h
+                and b[1] < bt[3] and bt[1] < b[3]
+                and (b[2] <= bt[0] - 0.5 * line_h or b[0] >= bt[2] + 0.5 * line_h)
+            ):
+                top_band.append((a, b))
+            else:
+                break
+        if not top_band:
+            k += 1
+            continue
+        anchor = top_band[-1][0]
+        if anchor > k - 2:
+            k += 1
+            continue
+        deep = False
+        ok = True
+        for m in range(anchor + 1, k):
+            bm = seq[m]
+            if not bm.get("_lines") or bm["label"] in non_text:
+                continue
+            bx = _box(bm, rows)
+            if bx[1] < bt[3] + 1.0 * line_h:
+                ok = False
+                break
+            if bx[1] >= bt[3] + 4.0 * line_h:
+                deep = True
+        if not (ok and deep):
+            k += 1
+            continue
+        ins = anchor + 1
+        for a, b in top_band:
+            if bt[0] < b[0]:
+                ins = a
+                break
+        seq.insert(ins, seq.pop(k))
+        moved += 1
+        k += 1
+    return moved
+
+
 def settle_order(seq: list[dict], rows, *, figure_block=None) -> int:
     """All repairs on the blocks `seq` (in reading order, changed in place); `rows(i)` is the box of line `i`."""
     heights = [rows(i)[3] - rows(i)[1] for b in seq for i in b.get("_lines") or []]
@@ -288,6 +353,7 @@ def settle_order(seq: list[dict], rows, *, figure_block=None) -> int:
     return (
         read_down(seq, rows, line_h)
         + finish_columns(seq, rows, line_h)
+        + promote_top_title(seq, rows, line_h)
         + attach_table_footnotes(seq, rows, line_h)
         + finish_paired_columns(seq, rows, line_h, figure_block=figure_block)
         + finish_split_masthead(seq, rows, line_h)

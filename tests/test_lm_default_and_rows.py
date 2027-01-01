@@ -274,6 +274,59 @@ def test_latin_fix_lands_on_the_uncertain_word_after_thai_rescoring_changed_the_
     assert _latin_rescorer(chars)(_post(chars, frames)) == "ทั้งสิ้น Nane Name"
 
 
+def test_non_thai_suffix_does_not_penalize_real_thai_word_in_beam_decode():
+    # Frequent Thai word ending `ขนาด` followed by unseen ASCII digits `20X15` must NOT suffer
+    # Witten-Bell backoff against OOV typo `ขนาค` (regression from ocr104/31).
+    model = lm_mod.CharLM(6)
+    model.train("ก่อห้องขนาดใหญ่ " * 500)
+    chars = ["", "-", "ก่", "อ", "ห้", "ง", "ข", "น", "า", "ด", "ค", " ", "2", "0", "X", "1", "5"]
+    rescorer = lm_mod.Rescorer(model, frozenset({"ก่อ", "ห้อง", "ขนาด", "นาค"}), chars)
+    frames = [
+        {"-": 0.99}, {"ก่": 0.99}, {"อ": 0.99}, {"ห้": 0.99}, {"อ": 0.99}, {"ง": 0.99},
+        {"ข": 0.99}, {"น": 0.99}, {"า": 0.99}, {"ค": 0.71, "ด": 0.23},
+        {" ": 0.99}, {"2": 0.99}, {"0": 0.99}, {"X": 0.99}, {"1": 0.99}, {"5": 0.99},
+    ]
+    assert rescorer(_post(chars, frames)) == "-ก่อห้องขนาด 20X15"
+
+
+def test_seen_non_thai_transition_keeps_full_lm_contrast_when_oov_is_zero():
+    # When both candidates are in-dictionary (greedy_oov == 0), raw lm.logp must keep seen
+    # Thai -> digit transitions such as `เลขที่ 5` vs `เลขที 5`.
+    model = lm_mod.CharLM(6)
+    model.train("เลขที่ 5 " * 200 + "เลขที ทดสอบ " * 20)
+    chars = ["", "เ", "ล", "ข", "ที", "ที่", " ", "5"]
+    rescorer = lm_mod.Rescorer(model, frozenset({"เลขที่", "เลขที"}), chars)
+    frames = [{"เ": 0.99}, {"ล": 0.99}, {"ข": 0.99}, {"ที": 0.55, "ที่": 0.44}, {" ": 0.99}, {"5": 0.99}]
+    assert rescorer(_post(chars, frames)) == "เลขที่ 5"
+
+
+def test_abbreviation_period_and_competing_oov_word_guards():
+    # 1. Single abbreviation period attached to Thai (`ผอ.`) must NOT be clamped up to unigram
+    #    (would otherwise erase lexical `.` signal and flip `ผอ.` -> `ขอ.`).
+    model_abbr = lm_mod.CharLM(6)
+    model_abbr.train("ผอ. สมชาย " * 200 + "ขออนุญาต " * 500)
+    chars_abbr = ["", "ผ", "ข", "อ", ".", " ", "ส", "ม", "ช", "า", "ย"]
+    r_abbr = lm_mod.Rescorer(model_abbr, frozenset({"ขอ", "สมชาย"}), chars_abbr)
+    frames_abbr = [
+        {"ผ": 0.72, "ข": 0.22}, {"อ": 0.99}, {".": 0.99}, {" ": 0.99},
+        {"ส": 0.99}, {"ม": 0.99}, {"ช": 0.99}, {"า": 0.99}, {"ย": 0.99},
+    ]
+    assert r_abbr(_post(chars_abbr, frames_abbr)) is None
+
+    # 2. Competing dictionary words at the same slot with non-Thai suffix must use the backoff guard
+    #    in the single loop (no Pass-1 short-circuit picking rarer `ขนาน` over higher-prob `ขนาด`).
+    model_comp = lm_mod.CharLM(6)
+    model_comp.train("ก่อห้องขนาดใหญ่ " * 500 + "ก่อห้องขนาน " * 10)
+    chars_comp = ["", "-", "ก่", "อ", "ห้", "ง", "ข", "น", "า", "ด", "ค", " ", "2", "0", "X", "1", "5"]
+    r_comp = lm_mod.Rescorer(model_comp, frozenset({"ก่อ", "ห้อง", "ขนาด", "ขนาน"}), chars_comp)
+    frames_comp = [
+        {"-": 0.99}, {"ก่": 0.99}, {"อ": 0.99}, {"ห้": 0.99}, {"อ": 0.99}, {"ง": 0.99},
+        {"ข": 0.99}, {"น": 0.99}, {"า": 0.99}, {"ค": 0.36, "ด": 0.35, "น": 0.29},
+        {" ": 0.99}, {"2": 0.99}, {"0": 0.99}, {"X": 0.99}, {"1": 0.99}, {"5": 0.99},
+    ]
+    assert r_comp(_post(chars_comp, frames_comp)) == "-ก่อห้องขนาด 20X15"
+
+
 def test_weekday_and_everyday_words_are_not_repaired_into_a_neighbour():
     chars = ["", " ", "T", "h", "u", "e", "D", "o", "c"]
     r = _latin_rescorer(chars)

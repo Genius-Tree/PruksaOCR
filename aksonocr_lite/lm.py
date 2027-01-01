@@ -346,6 +346,31 @@ def load_words(path: str | None = None) -> frozenset[str]:
     return _load_words(*_file_key(path)) if path else _load_words(None)
 
 
+def _non_thai_backoff_penalty(lm: CharLM, text: str) -> float:
+    """Extra Witten-Bell backoff penalty incurred on non-Thai characters where `lm.p(hist, ch) < lm.p('', ch)`.
+
+    Single abbreviation periods attached directly after a Thai character (e.g. `ผอ.`, `รศ.`, `ผศ.`)
+    are lexical punctuation and are excluded so dictionary words (`ขอ.`, `รส.`, `ผล.`) cannot win."""
+    h, pen, n = lm.start, 0.0, len(text)
+    for i, ch in enumerate(text):
+        if ch == " ":
+            continue
+        if not _THAI.match(ch):
+            is_abbr_dot = (
+                ch == "."
+                and i > 0
+                and bool(_THAI.match(text[i - 1]))
+                and not (i + 1 < n and text[i + 1] == ".")
+            )
+            if not is_abbr_dot:
+                p = lm.p(h, ch)
+                u = lm.p("", ch)
+                if p < u:
+                    pen += math.log(u) - math.log(p)
+        h = (h + ch)[-(lm.n - 1):]
+    return pen
+
+
 class Rescorer:
     def __init__(self, lm: CharLM, words: frozenset[str], chars: list[str], alpha: float = 0.2, gate: float = 0.98,
                  margin: float = 2.0, topk: int = 6, blank_alt: float = 0.03, floor: float = 1e-4, beam: int = 8,
@@ -455,6 +480,8 @@ class Rescorer:
         greedy, gs = self._decode(pos, gate=-1.0)
         beams = self._decode_beams(pos, gate=self.gate)
         greedy_oov = self.oov(greedy.replace(" ", ""))
+        use_backoff_guard = greedy_oov > 0 and any(ch != " " and not _THAI.match(ch) for ch in greedy)
+        g_pen = self.alpha * _non_thai_backoff_penalty(self.lm, greedy) if use_backoff_guard else 0.0
         best_txt, best_obj = greedy, gs
         for sc, _, txt in beams:
             if txt == greedy:
@@ -468,8 +495,10 @@ class Rescorer:
             else:
                 # Eliminating OOV Thai characters (e.g. ปากเกร็ต -> ปากเกร็ด) grants a bounded bonus
                 # so acoustic runner-ups that turn a non-word into real dictionary words are rescued.
+                # Compensate Witten-Bell backoff below unigram on non-Thai chars (e.g. ขนาด 20X15).
                 bonus = min(3.0, self.oov_bonus * (-d))
-                obj = sc + bonus
+                adj = (self.alpha * _non_thai_backoff_penalty(self.lm, txt) - g_pen) if use_backoff_guard else 0.0
+                obj = sc + adj + bonus
                 if obj > best_obj:
                     best_txt, best_obj = txt, obj
         return None if best_txt == greedy else best_txt
