@@ -21,6 +21,7 @@ _LEADING_RE = re.compile(r"^(?:\s*[.…·][.…·\s]+|[.…·\s]+(?!\d))")      
 _WORD_RE = re.compile(r"[^\W_]")
 _DOT_JUNK = frozenset("-–—_~=*^`'\"")      # what else a row of dots is read as
 _HYPHEN_RE = re.compile(r"[A-Za-z0-9๐-๙][-–](?![-–—_~=*^`'\"])")      # not a row of dots read as dashes
+_SLASH_SEP_RE = re.compile(r"[A-Za-z0-9๐-๙]/")
 _POINT_RE = re.compile(r"\.\d{1,2}(?![\d,])")      # .50, but not the last dot of a blank before 1,250 or 2567
 _TINT = 30             # so many dots in a square of one line height are a tint
 _MOST_SPECKS = 20000   # dot-like specks in a picture: with more it is grain, not print
@@ -367,16 +368,40 @@ def put_dots(text: str, pieces: list[str], counts: list[int]) -> str | None:
     for n, part, piece in zip(counts, parts, pieces):
         k += len(part)
         end, go_on = before(k), after(k)
-        if end < start or not all(c in _DOT_JUNK for c in a[end:go_on]):
+        if (
+            end > start
+            and end == go_on < len(a) - 1
+            and a[end] == "/"
+            and a[end + 1] == "/"
+            and _SLASH_SEP_RE.match(text, at[end - 1])
+            and _DOTS_RE.search(text[at[end] + 1:at[end + 1]])
+        ):
+            go_on = end + 1
+        attached_slash = (
+            end > start
+            and end < go_on
+            and a[end] == "/"
+            and all(c in _DOT_JUNK for c in a[end + 1:go_on])
+            and bool(_SLASH_SEP_RE.match(text, at[end - 1]))
+        )
+        if end < start or (not attached_slash and not all(c in _DOT_JUNK for c in a[end:go_on])):
             return None
-        gap = text[at[end - 1] + 1 if end else 0:at[go_on] if go_on < len(a) else None]
+        gap_from = at[end] + 1 if attached_slash else (at[end - 1] + 1 if end else 0)
+        gap = text[gap_from:at[go_on] if go_on < len(a) else None]
         if gap.count(".") > 1.25 * sum(m for m, e in zip(counts, ends) if e == end) + 2:
             return None                                                # only a part of the row was found: what was read is nearer
         words = text[head(start, piece):at[end - 1] + 1] if end > start else ""
         if words and piece.endswith(".") and text[at[end - 1] + 1:at[end - 1] + 2] == ".":
             words += "."                                               # the full stop of an abbreviation: พ.ศ. ........
-        elif words and _HYPHEN_RE.match(text, at[end - 1]):
-            words += text[at[end - 1] + 1]                             # the hyphen of a number to be filled in: 02-........
-        out += words + " " + "." * n + " "
+        elif words and (_HYPHEN_RE.match(text, at[end - 1]) or attached_slash):
+            words += text[at[end - 1] + 1]                             # the hyphen/slash of a number to be filled in: 02-........, ๐๖๑๕/.........
+        sep = (
+            ""
+            if len(words) >= 2
+            and words[-1] == "/"
+            and (words[-2].isalnum() or "\u0e31" <= words[-2] <= "\u0e3a" or "\u0e47" <= words[-2] <= "\u0e4e")
+            else " "
+        )
+        out += words + sep + "." * n + " "
         start = go_on
     return (out + (text[head(start, pieces[-1]):] if start < len(a) else "")).strip()

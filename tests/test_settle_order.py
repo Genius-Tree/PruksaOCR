@@ -237,6 +237,105 @@ def test_attach_table_footnotes_reattaches_source_under_left_table():
     assert settle_order(seq4, lambda i: lines4[i]) == 0
 
 
+def test_promote_top_title_moves_late_top_band_doc_title_beside_top_block():
+    blocks = [
+        ("TopL", "vision_footnote", [(60, 115, 800, 260)]),
+        ("Img1", "image", [(55, 290, 800, 1120)]),
+        ("Mid1", "vision_footnote", [(260, 1160, 580, 1430)]),
+        ("Img2", "image", [(840, 100, 1770, 845)]),
+        ("Mid2", "paragraph_title", [(40, 1475, 775, 1655)]),
+        ("Title", "doc_title", [(1800, 85, 2600, 250)]),
+        ("Body", "text", [(35, 1705, 1585, 1940)]),
+    ]
+    seq, lines = page(*blocks)
+    assert settle_order(seq, lambda i: lines[i]) == 1
+    assert names(seq) == ["TopL", "Title", "Img1", "Mid1", "Img2", "Mid2", "Body"]
+    assert settle_order(seq, lambda i: lines[i]) == 0
+
+    # Negative: Title to the left of TopL places before TopL
+    left_blocks = [
+        ("TopR", "vision_footnote", [(1800, 115, 2600, 260)]),
+        ("Img1", "image", [(55, 290, 800, 1120)]),
+        ("Mid1", "text", [(260, 1160, 580, 1430)]),
+        ("Title", "doc_title", [(60, 85, 800, 250)]),
+    ]
+    seq_l, lines_l = page(*left_blocks)
+    assert settle_order(seq_l, lambda i: lines_l[i]) == 1
+    assert names(seq_l) == ["Title", "TopR", "Img1", "Mid1"]
+    assert settle_order(seq_l, lambda i: lines_l[i]) == 0
+
+    # Negative: mid-page doc_title (not at top) stays
+    mid_page = [
+        ("Head", "header", [(60, 20, 800, 70)]),
+        ("TopL", "text", [(60, 500, 800, 620)]),
+        ("Mid1", "text", [(60, 1200, 800, 1320)]),
+        ("Title", "doc_title", [(1800, 500, 2600, 620)]),
+    ]
+    seq2, lines2 = page(*mid_page)
+    assert settle_order(seq2, lambda i: lines2[i]) == 0
+    assert names(seq2) == ["Head", "TopL", "Mid1", "Title"]
+
+    # Negative: no deep jump in between -> stays
+    no_jump = [
+        ("TopL", "vision_footnote", [(60, 115, 800, 260)]),
+        ("Img1", "image", [(840, 100, 1770, 845)]),
+        ("Title", "doc_title", [(1800, 85, 2600, 250)]),
+    ]
+    seq3, lines3 = page(*no_jump)
+    assert settle_order(seq3, lambda i: lines3[i]) == 0
+    assert names(seq3) == ["TopL", "Img1", "Title"]
+
+    # Negative: regular text block (not doc_title) stays
+    not_title = [(n, "text" if n == "Title" else lbl, bx) for n, lbl, bx in blocks]
+    seq4, lines4 = page(*not_title)
+    assert settle_order(seq4, lambda i: lines4[i]) == 0
+    assert names(seq4) == [b[0] for b in not_title]
+
+    # Negative: right-column doc_title with text directly underneath stays with its column
+    two_col_r = [
+        ("L_title", "text", [(60, 100, 400, 140)]),
+        ("L_p1", "text", [(60, 200, 400, 320)]),
+        ("L_p2", "text", [(60, 350, 400, 500)]),
+        ("R_title", "doc_title", [(460, 100, 800, 140)]),
+        ("R_p1", "text", [(460, 160, 800, 320)]),
+    ]
+    seq5, lines5 = page(*two_col_r)
+    assert settle_order(seq5, lambda i: lines5[i]) == 0
+    assert names(seq5) == [b[0] for b in two_col_r]
+
+    # Idempotency regression (Carbon review): table + footnote + far-right top doc_title
+    tbl_fn = [
+        ("T", "table", [(40, 100, 500, 500)]),
+        ("F", "vision_footnote", [(45, 515, 480, 555)]),
+        ("Title", "doc_title", [(900, 100, 1600, 200)]),
+    ]
+    seq6, lines6 = page(*tbl_fn)
+    assert settle_order(seq6, lambda i: lines6[i]) == 0
+    assert names(seq6) == ["T", "F", "Title"]
+
+    # Idempotency regression (Carbon review): paired columns with R1 doc_title
+    paired_dt = [
+        ("L1", "text", [(40, 100, 300, 182)]),
+        ("R1", "doc_title", [(420, 100, 700, 138)]),
+        ("L2", "text", [(40, 310, 300, 350)]),
+        ("R2", "text", [(420, 275, 700, 315)]),
+    ]
+    seq7, lines7 = page(*paired_dt)
+    assert settle_order(seq7, lambda i: lines7[i]) >= 1
+    assert settle_order(seq7, lambda i: lines7[i]) == 0
+
+    # Idempotency regression (Carbon review): UnderTitle + TopR + Deep + Title
+    under_t = [
+        ("UnderTitle", "text", [(60, 150, 300, 190)]),
+        ("TopR", "header", [(600, 100, 900, 140)]),
+        ("Deep", "text", [(60, 400, 300, 440)]),
+        ("Title", "doc_title", [(60, 100, 300, 140)]),
+    ]
+    seq8, lines8 = page(*under_t)
+    settle_order(seq8, lambda i: lines8[i])
+    assert settle_order(seq8, lambda i: lines8[i]) == 0
+
+
 # ---------------------------------------------------------------- in general
 def test_no_block_is_lost_and_a_second_pass_changes_nothing():
     for blocks in (two_columns(), margin_page(), two_columns(gap=60)):
