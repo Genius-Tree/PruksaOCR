@@ -4,6 +4,128 @@
 
 ## สถานะส่งต่องาน
 
+### รอบที่ 3: กัน `drop_mark_fragments` ลบบรรทัดจริง ป้องกัน orphan-column, table footnote, 3-column banner และแก้ตัวอักษรแบบ CTC-grounded · 30 ธันวาคม 2026
+
+**สาขา `feat/wave3-det-orphan-footnote-and-ctc-fixes`** (แตกจากรอบที่ 2 `379374e` บน `feat/table-tilt-and-column-semantics`) แก้เฉพาะ `aksonocr_lite/det.py`, `aksonocr_lite/pipeline.py`, `aksonocr_lite/order.py`, `aksonocr_lite/lm.py`, `tests/test_phase5a.py`, `tests/test_settle_order.py` และบันทึกนี้ โดย **ไม่พบหน้าถดถอยจริงบน RC1 132 หน้า (`0` deleted printed chars)** และได้ผลต่างมีนัยสำคัญทางสถิติบน **`OpenThaiOCR-Bench-v1` 415 หน้า** (ทั้งเทียบ Wave 2 และเทียบ `main`):
+
+1. **กัน `drop_mark_fragments` Case 1 ไม่ให้ลบบรรทัดจริงที่กว้าง (`aksonocr_lite/det.py`)**: ส่ง `reader=self.reader` จาก `TextDetector.__call__` เข้า `drop_mark_fragments(quads, img_bgr=img_bgr, reader=self.reader)` และเมื่อ `ar > 2.5` (`w / h > 2.5`) ให้ตรวจ `_is_writing(reader, crop_quad(..., allow_rot90=False))` ก่อนทิ้ง กู้คืนบรรทัดหัวกระดาษ/ข้อความจริงที่เดิมถูกลบ เช่น `thaiocrbench/D7A122A5` (`+6.228 pp`), `thaiocrbench/9BBB9DB3` (`+0.937 pp`), `ty_1246E9A0` (`'ไม่เกิน 2,000.- บาท'`, `+0.830 pp`), `ty_26F9D02C` (`'กรุงเทพมหานคร'`, `+1.421 pp`), `ty_AD0FD66E` (`'Emall GHBHOUSEODHIPAYA.CO.TH'`), `ty_CDC4DB78` (`'Program of Nursing Specialty in Oncology'`, `'เฉพาะทาง'`, `'Nursing'`), `ty_9E3893EA` (`'TRAVEL INTERNATIONAL'`)
+2. **กัน `assign_lines` ไม่ให้ดึงบรรทัดในคอลัมน์ orphan ขึ้นไปรวมกับบล็อกใกล้เคียง (`aksonocr_lite/pipeline.py`)**: แยกเป็น 2 pass เมื่อ `create_orphan_blocks=True` หากบรรทัด orphan อยู่ห่างขอบบน/ล่างของบล็อกที่ใกล้ที่สุด `>= 0.8 * lh` และมีบรรทัด orphan อีกเส้นที่ซ้อนแนวตั้งแนบชิดกว่า (`v_mate <= 0.45 * lh`, `2.5 * v_mate < v_reg`) ที่ไม่ได้ snap เข้าบล็อกเดียวกัน ให้เก็บไว้รวมในบล็อก orphan แทน (แก้ `ty_80D11A41` `+4.697 pp`, `ty_A336836F` `+4.252 pp`, `ty_6E30E0ED` `+3.627 pp`, `ty_ACD760E5` `+1.989 pp`, `ty_30BAA813` `+0.847 pp`)
+3. **แยกคอลัมน์แบนเนอร์สั้นความสูงเท่ากัน 3+ คอลัมน์ (`_try_multi_banner_cols` ใน `sort_block_lines`, `aksonocr_lite/pipeline.py`)**: แยกคอลัมน์ตามช่องว่างแนวนอน `max(12.0, 0.50 * med_h)` เมื่อมี `>= 3` คอลัมน์ที่จำนวนบรรทัดใกล้กัน (`max - min <= 1`), หัว/ท้ายใกล้ระดับ (`<= 0.8 * med_h`), เว้นบรรทัดในคอลัมน์แน่น (`<= 0.6 * med_h`), และไม่ใช่ตารางตัวเลขหรือคู่ `:` KV (แก้ `thaiocrbench/EBDA8D6A` `+2.176 pp`)
+4. **ดึง `vision_footnote` ใต้ตาราง/กราฟกลับติดกับบล็อกแม่ (`attach_table_footnotes` ใน `aksonocr_lite/order.py`)**: เมื่อโมเดลลำดับวางบล็อกคอลัมน์อื่น (ที่ไม่ทับแนวนอนกับบล็อกแม่) มาคั่นระหว่าง `table/chart/figure/image` กับ `vision_footnote` ที่อยู่ใต้บล็อกแม่ `0..2.5 * line_h` โดยบังคับให้ `fn` **ต้องอยู่ภายในกรอบคอลัมน์แนวนอนของบล็อกแม่** (`bf[0] >= bp[0] - 1.5 * line_h and bf[2] <= bp[2] + 1.5 * line_h`) เพื่อกันไม่ให้ดึงหมายเหตุกว้างที่ครอบคลุมทั้ง 2 กราฟขึ้นมาแทรกกลาง (แก้ `ty_63E36967` `+7.773 pp`, และคง `C065E1E9`/`0B0966A3` ตรงกับ Wave 2 แบบ bit-exact)
+5. **ปรับเกณฑ์ CTC สำหรับ `Al → AI` และแก้จำนวนเงินจุดคู่ (`aksonocr_lite/lm.py`)**:
+   - ลด floor ของ `Al → AI` ในบริบทไทยจาก `max(0.10, latin_floor)` เป็น `latin_floor` (แก้ `ocr104/50` `(Al) และอุปกรณ์ → (AI) และอุปกรณ์`, CER `6.67% → 0.00%`, `+6.667 pp`)
+   - เพิ่ม `_rescore_double_dot_amounts` แก้จุดหลักพันที่อ่านพลาดในจำนวนเงินรูปแบบ `\d{1,3}(?:\.\d{3})+\.\d{2}` เมื่อ CTC มี `,` รอง (`p(',') >= 0.01`, `p('.') < 0.99`) โดยเว้นรหัสมาตรฐาน (`ICS`, `ISO`, `TIS`, `IP`, `ver`, `version`, `มอก.`) (แก้ `ocr104/68` `63.000.00 → 63,000.00`, CER `11.11% → 0.00%`, `+11.111 pp`; `ty_38274EF4` `1.000.00 → 1,000.00`; `ty_D0741A06` `1.065.48 → 1,065.48`; `ty_C584460B` `1.140.67 → 1,140.67`)
+6. **แก้ `ๆ → ฯ` เมื่อติดอักษรไทยโดยมีหลักฐาน CTC + CharLM (`_rescore_paiyannoi` ใน `aksonocr_lite/lm.py`)**: แก้เฉพาะ `ๆ` ที่**ไม่เว้นวรรค**ตามหลังอักษรไทย (ปกป้องหนังสือเก่าก่อน พ.ศ. 2483 เช่น `กรุงเทพ ๆ`, `เหี่ยว ๆ`) เมื่อเป็น `ฯลๆ` (`p_mai < 0.99, p_pai >= 0.01`) หรือ `logp(ฯ) - logp(ๆ) >= 10.0` และ `p_mai < 0.95, p_pai >= 0.03` (แก้ `gazette_2026-06-30-00115208_p0000` CER `0.15% → 0.00%`, `thaiocrbench/ED25450C`, `ty_41C6B25C`, `n33_83`, `n8_11`, `ty_CDC4DB78`, `ty_AD0FD66E`)
+
+**ผลทดสอบที่ยืนยันแล้ว (เทียบ `RC1`, `main` @ `a8d3992`, และ `Wave 2` @ `379374e`)**
+
+| ชุดทดสอบ | RC1 เดิม | `main` (`a8d3992`) | รอบที่ 2 (`379374e`) | **รอบที่ 3 (`wave3b`)** | ผลต่าง vs `379374e` | ผลต่าง vs `a8d3992` | B/W/T vs `379374e` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| RC1 `modern_v1` (n=100) | 89.162% | 89.932% | 90.148% | **90.376%** | **+0.228 pp** (CI95 `[+0.028, +0.474]`) | **+0.444 pp** | **12 / 2* / 86** |
+| RC1 `receipts` (n=15) | 84.784% | 87.895% | 88.874% | **89.663%** | **+0.789 pp** (CI95 `[+0.133, +1.572]`) | **+1.768 pp** | **5 / 0 / 10** |
+| RC1 `business` (n=20) | 79.137% | 79.792% | 80.139% | **80.586%** | **+0.447 pp** (CI95 `[−0.317, +1.426]`) | **+0.794 pp** | **4 / 1* / 15** |
+| RC1 `table` (n=32) | 87.171% | 87.171% | 87.171% | **87.173%** | **+0.002 pp** (CI95 `[+0.000, +0.005]`) | **+0.002 pp** | **1 / 0 / 31** |
+| RC1 `all_132` (n=132) | 88.679% | 89.262% | 89.426% | **89.600%** | **+0.173 pp** (vs RC1 **+0.921 pp**) | **+0.338 pp** | **13 / 2* / 117** |
+| `OpenThaiOCR-Bench-v1` (5-set macro CER, ทางการ) | 0.099181 | 0.099082 | 0.097782 | **0.096952** (**90.305%**) | **−0.000830** (CI95 `[−0.001820, −0.000147]`) | **−0.002130** (CI95 `[−0.003913, −0.000729]`) | **15 / 1 / 399** (415 หน้า) |
+| ↳ `ocr104` (n=58) | 0.013967 | 0.013967 | 0.011812 | **0.008747** (**99.125%**) | **−0.003065** | **−0.005220** | — |
+| ↳ `thaiocrbench` (n=195) | 0.041881 | 0.041390 | 0.037046 | **0.035990** (**96.401%**) | **−0.001056** | **−0.005400** | — |
+| ↳ `royal_gazette` (n=47) | 0.046085 | 0.046085 | 0.046085 | **0.046054** (**95.395%**) | **−0.000031** | **−0.000031** | — |
+| ↳ `budget` (n=54) / `old_books` (n=61) | 0.233543 / 0.160426 | เดิม | เดิม | เดิม | 0.000000 | 0.000000 | — |
+| Sealed Unseen 142 หน้า (pooled CER, ปิดผนึก) | 0.075877 | 0.075788 | 0.075788 | 0.075860 | +0.000072 (CI95 `[−0.000011, +0.000194]`, คร่อมศูนย์) | vs RC1 **+0.0017 pp** pooled / **+0.0079 pp** page-mean | 1 / 2 / 139 (vs RC1 2/2/138) |
+
+*\*หมายเหตุ RC1 2 หน้าที่คะแนนตัวเลขลดลงเทียบ Wave 2 (`ty_CDC4DB78 −1.454 pp`, `ty_9E3893EA −3.216 pp`) ตรวจสอบแล้วเป็น**ข้อความพิมพ์จริงที่กู้คืนได้**แต่ผู้ทำเฉลยละไว้: `ty_CDC4DB78` กู้ `'Program of Nursing Specialty in Oncology'` (`cconf=0.9825`), `'เฉพาะทาง'`, `'Nursing'` และแก้ `'โครงการๆ → โครงการฯ'` (ตรงเฉลย); `ty_9E3893EA` กู้ `'TRAVEL INTERNATIONAL'` (`cconf=0.9851`) และจัดแถว `'ฮ่องกง 5,915 บาท'` ถูกต้อง · ค่าเฉลี่ยไม่ถ่วงน้ำหนัก 415 หน้าของ `OpenThaiOCR-Bench-v1`: `0.078247 → 0.077319` (`−0.000928`, CI95 `[−0.001747, −0.000305]`, `B/W/T = 15/1/399`; เทียบ `main` `0.080589 → 0.077319`, `19/1/395`; เทียบ `RC1` `0.080820 → 0.077319`, `20/1/394`; เฉพาะหน้า `thaiocrbench/77009AF9` `−0.050 pp` จากการย้ายบรรทัดเดียวในไดอะแกรม)*
+
+- **หมายเหตุชุด RC1 หลังแก้ `attach_table_footnotes` 2 บรรทัด**: ทวน `ty_63E36967` สดแล้วยังคงได้ `+7.773 pp` (`32.37% → 24.59%`) และไม่พบหน้า RC1 อื่นที่ `attach_table_footnotes` ทำงาน · `C065E1E9` และ `0B0966A3` บน OTB กลับมาตรงกับ Wave 2 แบบ bit-exact (`11.02%`, `6.75%`)
+- **ชุดเอกสารปิดผนึก 142 หน้า (ไม่เคยเปิดดูรายหน้าระหว่างพัฒนา)**: spot-check `4/4` bit-exact กับ `a8d3992`, `regions` ครบ `142/142`; `charts` (12), `old_books` (54), `tables` (5) ไม่เปลี่ยน (`0.0000 pp`), เปลี่ยนเฉพาะ `general` (71) `3` หน้า (`1/2/68`) ต่างรวมไม่เกิน ~13 อักขระจาก `180,609` ตัว (CI95 คร่อมศูนย์)
+- **วัดเวลา CPU แบบสลับคู่ (16 หน้า RC1 × 2 รอบกลับลำดับ = 32 คู่ / 64 ครั้ง, `AKSONOCR_THREADS=2`, เทียบ `a8d3992`)**: `base mean=4,189.30 ms` (`med=3,675.21`, `p95=6,847.43`) vs `new mean=4,218.28 ms` (`med=3,811.31`, `p95=6,924.09`), ผลต่างรวม **`+0.692%`** (**มัธยฐานรายคู่ `−23.32 ms`**, ต่ำกว่าเกณฑ์ `<= +1.5%`), deterministic `16/16` หน้า, `regions` ครบ `64/64` ครั้ง
+- **Unit tests (ผ่านครบ 3 รุ่น Python)**:
+  - Python `3.12`: **`1,428 passed`** (45.81 s, ชุดเต็มรวม E2E + Space)
+  - Python `3.10.19`: **`1,405 passed, 10 skipped, 4 deselected`** (28.88 s)
+  - Python `3.13.14`: **`1,405 passed, 10 skipped, 4 deselected`** (25.60 s)
+
+**บทเรียนเชิงลบรอบที่ 3 (ห้ามทำซ้ำ)**
+
+1. **การรวมแถว TATR ภายในช่องเส้นแนวนอน (`fit_rows_to_rules`) แบบไม่ตรวจเส้นแนวตั้ง** ทำให้ตาราง RC1 ถดถอยถึง 26 หน้า (เช่น `ty_79ADE1F2 −7.29 pp`, `ty_1F7EC6DA −5.48 pp`, `ty_2039254F −2.10 pp`) ห้ามรวมแถว TATR ตามเส้นแนวนอนอย่างเดียว
+2. **`attach_table_footnotes` ต้องตรวจว่า `fn` อยู่ในขอบเขตแนวนอนของ `parent`** (`bf[0] >= bp[0] - 1.5 * line_h and bf[2] <= bp[2] + 1.5 * line_h`) มิฉะนั้นหมายเหตุกว้างที่คล่อมกราฟคู่ (`C065E1E9 −21.49 pp`, `0B0966A3 −2.57 pp`) จะถูกดึงขึ้นมาแทรกกลาง
+3. **ตัวเลขจุดคู่แบบ `ICS : 59.140.30`** (`gazette_2026-04-27-00113465_p0001`) คือรหัสมาตรฐาน ไม่ใช่จำนวนเงิน ต้องคงตัวกัน ASCII-only + code prefix + หลักฐาน `,` จาก CTC เสมอ
+4. **หนังสือเก่าก่อน พ.ศ. 2483** (`ws4_50503`, `ws3_43385`) พิมพ์ `ๆ` หลังเว้นวรรค (`กรุงเทพ ๆ`, `เหี่ยว ๆ`) ห้ามแปลง `ๆ` ที่มีช่องว่างนำหน้าเป็น `ฯ`
+
+**ไฟล์แคชรอบที่ 3 (ห้าม commit `.cache/`)**
+
+- `.cache/wave3_eval/{rc1_132_wave3.json,rc1_132_wave3c.json,otb_wave3.jsonl,otb_wave3b.jsonl,otb_wave3d.jsonl,otb_compare_wave3b.json,otb_compare_wave3b_vs_main.json,otb_compare_wave3d.json,wave3_unseen_and_timing.json,wave3_unseen_pages.jsonl,wave3d_unseen_and_timing.json,wave3d_unseen_pages.jsonl,run_unseen_timing.py}`
+
+#### รอบเสริมหลังรีวิวโดย Carbon (High) — Hardening + กู้จุดทศนิยมหายจาก CTC blank frame (`Wave 3d`) · 1 มกราคม 2027
+
+**ผลตรวจรีวิวเชิงลึกจาก Carbon (High)** บน diff `a8d3992..0f6eba2` พบจุดเสี่ยง 4 กลุ่ม แก้ครบทั้งหมดพร้อมเพิ่มตัวกู้จุดทศนิยมหายและ regression tests (ยืนยันบน `feat/wave3-det-orphan-footnote-and-ctc-fixes`):
+
+1. **`aksonocr_lite/order.py`**: ย้าย `attach_table_footnotes` มาทำงาน **ก่อน** `finish_paired_columns` และ `finish_split_masthead` เพื่อคืนคุณสมบัติ idempotent รอบที่ 2 (`settle_order(...) == 0`) และกัน coordinate mismatch ระหว่างหน้าเอียง (`_rbox`) กับ `parent["bbox"]` ที่ไม่มี `_lines`
+2. **`aksonocr_lite/pipeline.py`**: เปลี่ยน Pass 2 ของ `assign_lines` เป็น fixed-point pruning loop (กันคอลัมน์ orphan 3+ บรรทัดที่ low-DPI ขาดครึ่ง), เพิ่ม `_try_multi_banner_cols` เข้า `ybands`/`top_wide` พร้อมตัวกัน `max(lens) <= 4` และ `digit_cols < 2` (กันไม่ให้แยกใบเสร็จจำลอง 3 คอลัมน์ 8 แถว `tests/test_tilted_rows.py`), และลบ dead state `block["_table_m_inv"]`
+3. **`aksonocr_lite/det.py`**: ใช้ `max(ar, q_w / max(q_h, 1.0)) > 2.5` (tilt-invariant จาก `_line_axes`) สำหรับตัวกัน `_is_writing`, และ clamp `expand_top`/`expand_bot` เฉพาะกับกล่องที่ `_is_writing` กู้คืนไว้จริง (`rescued`) เพื่อกัน `parent` กลืน `wide_hdr` ที่กู้คืน โดยยังคงขยายครอบสระ/วรรณยุกต์ไทยลอยเหนือบรรทัดได้เหมือนเดิม (**บทเรียน**: การ clamp กับกล่องข้างเคียงทุกกล่องที่รอดชีวิตทำให้ `ws3_56976 −0.688 pp` และ `ty_58E654DA −0.062 pp` จึงจำกัดเฉพาะ `rescued` เท่านั้น)
+4. **`aksonocr_lite/lm.py`**: ปรับ module docstring ให้ตรงความจริง, กัน `right_ch != "-"` ใน `Al → AI` (กัน `Al-Jazeera → AI-Jazeera`), เพิ่ม `,` ใน negative lookbehind ของ `_DOUBLE_DOT_AMOUNT_RE`, จำกัด `_CODE_PREFIX_RE` เฉพาะ 16 ตัวอักษรหน้ายอดเงิน, จับคู่ตำแหน่ง `[0-9.,]` แบบ 1-to-1 รองรับยอดซ้ำบนบรรทัดเดียวกัน (`1  1.000.00  1.000.00`), แก้ `out[:char_idx]` ใน `_rescore_paiyannoi`, และเพิ่ม **`_rescore_dropped_decimal_amounts`** ตรวจเฟรม blank ของ CTC ระหว่างหลักที่ 3–4 ในยอดรูปแบบ `\d{1,3}(?:,\d{3})*,\d{5}` (`p('.') >= 0.01`)
+
+**ผลยืนยัน `Wave 3d` (เทียบ `0f6eba2` / `a8d3992` / `RC1`)**
+
+- **RC1 132 หน้า**: เทียบ `0f6eba2` **`B/W/T = 1 / 0 / 131`** (`ty_26F9D02C` `84.044% → 84.153%`, **`+0.109 pp`**, กู้ทั้ง `25,90000 → 25,900.00` และ `1,69439 → 1,694.39` ครบ; `ws3_56976`, `ty_58E654DA`, `ws3_40639`, `ws3_55364`, `ws3_53449`, `d35_47` ตรงกับ `0f6eba2` แบบ bit-exact!) → `modern_v1 = 90.377%`, `receipts = 89.670%`, `business = 80.586%`, `table = 87.173%`, `all_132 = 89.601%` (vs RC1 **`+0.922 pp`**)
+- **`OpenThaiOCR-Bench-v1` (415 หน้า, `ocrbench_score.py` ทางการ)**: **`mean CER = 0.096952` (`90.305%`)**, `missing=0`, เทียบ `wave3b` **`+0.0000 [+0.0000, +0.0000]`** (`W=0`, เปลี่ยน 1 หน้า `ws4_61743` `+0.000 pp`), เทียบ `main` **`−0.002130` (`[−0.003913, −0.000729]`)**, เทียบ `wave2` **`−0.000830` (`[−0.001820, −0.000147]`)**
+- **Sealed Unseen 142 หน้า (ปิดผนึก, ไม่เปิดดูรายหน้า)**: ตรงกับ `0f6eba2` (`pooled CER = 0.075860`, CI95 คร่อมศูนย์; vs RC1 `+0.0017 pp` pooled / `+0.0079 pp` page-mean; `regions 142/142`, spot-check `4/4` bit-exact)
+- **32-pair Interleaved CPU Timing (`AKSONOCR_THREADS=2`, vs `a8d3992`)**: `3,978.01 → 4,002.11 ms` (**`+0.606%`**, `med pair diff = +2.04 ms`, `p95: 6,499.09 → 6,485.79 ms`, `deterministic 16/16`, `regions 64/64`, `mean_json_byte_diff = 0.0 B`)
+- **Tests (3 รุ่น Python)**: Python `3.12`: **`1,428 passed`** (44.75 s); Python `3.10.19`: **`1,405 passed, 10 skipped, 4 deselected`** (18.60 s); Python `3.13.14`: **`1,405 passed, 10 skipped, 4 deselected`** (17.57 s)
+
+**รายการ Do-Not-Chase เพิ่มเติม (ยืนยันจากเฉลยอ้างอิงแล้ว)**
+
+- **`budget`**: `notice2566_p0136`, `parliament_spec_year_68_00001937_p0310/p0272/p0349`, `parliament_year_66_00001800_p0306` มีคำเฉลยเป็น raw PDF y-stream ที่สลับซ้าย-ขวาปนกัน ขณะที่ตัวอ่านของเราอ่านคอลัมน์ซ้ายจบแล้วต่อคอลัมน์ขวาถูกต้อง 100%
+- **`royal_gazette`**: หน้าที่เหลือส่วนใหญ่ (`CER ~7.5–10.9%`, `ogap = 0.00 pp`) มาจากท้ายกระดาษที่มองไม่เห็น `Powered by TCPDF (www.tcpdf.org)` 33 ตัวอักษรใน PDF text layer
+
+### รอบที่ 2: ปรับแนวตารางเอียง จัดกลุ่มคอลัมน์ใบกำกับ กลอนไทย ตารางสรุป/ข้อสอบ และขยายคำศัพท์อังกฤษ · 30 ธันวาคม 2026
+
+**สาขา `feat/table-tilt-and-column-semantics`** (แตกจาก `main` ที่ `a8d3992` หลังรวม [PR #27](https://github.com/Genius-Tree/PruksaOCR/pull/27) ซึ่งมีผลวิจัย PySR และรอบที่ 1 `feat/layout-column-and-orphan-fixes` แล้ว) แก้เฉพาะ `aksonocr_lite/pipeline.py`, `aksonocr_lite/lm.py`, `tests/test_phase5a.py` และบันทึกนี้ โดย **ไม่พบหน้าถดถอยแม้แต่หน้าเดียวใน 689 หน้าที่วัด (`0` worse บน RC1 132 + OTB 415 + Unseen 142)** และไม่มีการลบตัวอักษรที่พิมพ์จริง:
+
+1. **ปรับแนวตารางกว้างที่เอียงเฉพาะส่วน (`Converter._level_table_region`, `_rows_as_printed`, `_table_html` ใน `aksonocr_lite/pipeline.py`)**: ภาพถ่ายโทรศัพท์ที่เอียง 1.5°–5.0° (ต่ำกว่า `level_min_deg=5.0°`) มี `set_row_boxes` แก้ระดับให้บล็อกข้อความแล้ว แต่ `_table_html` / `_rows_as_printed` เดิมตัดภาพตรงตามแกน จึงทำให้ตารางกว้าง (เช่น `ty_41C6B25C` กว้าง 2,864 px เอียง `+2.33°`) ตกขวาเกิน 2 แถว เมื่อ `(x1 - x0) * abs(tan(theta)) >= 0.85 * med_lh` ให้หมุนเฉพาะหน้าต่างรอบตารางด้วย `_levelling` + `cv2.INTER_CUBIC` และแปลงพิกัด `extra_lines` / `extra_spans` และ `numeric_rescue` กลับด้วย `M_inv` / `M_full` ส่วนใบเสร็จแคบ (เช่น `ty_2D4E64D8`) จะไม่ถูกหมุน
+2. **รองรับยอดเงินที่มีจุลภาคแต่จุดทศนิยมหาย (`_AMOUNT_RE` ใน `aksonocr_lite/pipeline.py`)**: เพิ่ม `|[0-9๐-๙]{1,3}(?:,[0-9๐-๙]{3})*,[0-9๐-๙]{5}` เพื่อจับยอดอย่าง `25,90000` และ `1,69439` โดยไม่แตะรหัสไปรษณีย์ 5 หลักอย่าง `10230`
+3. **รวมวรรคกลอน/กาพย์/บทเพลงไทยที่ถูกแยกเป็น 2 บล็อก (`_is_verse_pair` ใน `join_row_lists`, `aksonocr_lite/pipeline.py`)**: จับคู่บรรทัดซ้าย-ขวาทีละแถวเมื่อทั้งสองฝั่งมี `>= 6` แถว หนึ่งบรรทัดต่อแถว ความยาวมัธยฐาน 9–25 ตัวอักษร (สูงสุด `<= 32`) เป็นอักษรไทย `>= 85%` ตัวเลข `<= 4%` ไม่ใช่รายการเลขข้อ ไม่มี `:` และไม่เกิน 1 ช่องว่างต่อบรรทัดส่วนใหญ่
+4. **จัดกลุ่มคอลัมน์ย่อยและโครงสร้างข้อสอบ/ตารางสรุปใน `sort_block_lines` (`aksonocr_lite/pipeline.py`)**:
+   - **รวมคอลัมน์คู่ `Label : | Value` ในหัวใบเสร็จ/ใบแจ้งหนี้ (`_is_colon_kv_subpair`, `_has_complete_kv_rows`)**: รวมคอลัมน์ป้ายที่ลงท้าย `:` กับคอลัมน์ค่าข้างเคียงก่อนแยกฝั่งซ้าย-ขวาของบล็อก (แก้ `ty_D0741A06` และ `ty_ACD760E5`)
+   - **แยกตัวเลือกเลขข้อเรียงลำดับ `1..5` ออกจากโน้ต/callout ข้างขวา (`_try_numbered_callout_split`)**: รองรับทั้งรายการตัวเลือกแนวตั้งและตารางตัวเลือก 2 คอลัมน์แนวนอน โดยมีโน้ตไม่เกิน 3 บรรทัดทางขวา (แก้ `thaiocrbench/B1D44CA8`)
+   - **อ่านตารางสรุป 2 คอลัมน์ที่ห่อหลายบรรทัดทีละเซลล์ตามแถว (`_try_wrapped_row_cells`)**: สำหรับตารางไม่มีตัวเลขที่แยกแถวด้วยช่องว่างแนวนอน `>= 0.55 * med_h` และห่อข้อความหลายบรรทัดทั้งสองฝั่ง พร้อมตัดบรรทัดหัวเรื่องกว้าง/กึ่งกลางด้านบน (`>= 0.55 * sw`) ออกก่อน (แก้ `thaiocrbench/178F2951`)
+5. **ขยายคำศัพท์อังกฤษเอกสาร 2 ภาษาและแก้ `Al → AI` เมื่อมีบริบทไทย (`aksonocr_lite/lm.py`)**: เพิ่มศัพท์เอกสารที่พบบ่อย (`insurance`, `assistance`, `services`, `provided`, `claim`, `plain`, `building`, `authorized`, `person`, `director`, `schedule`, `coverage`, `policy`, `travel`, `personal`, `hospital`, `medicine`, `faculty`, `internet`, `international`, `general`, `tear`, `wear`, `near` — **จงใจไม่ใส่ `road` เพื่อกัน `Read → Road`**) และใน `_rescore_latin` แก้คำว่า `Al` เป็น `AI` เฉพาะบรรทัดที่มีอักษรไทย ไม่ติดตัวเลข `p('l') < latin_gate` และมี `I` เป็นตัวเลือก CTC (`p_I >= max(0.10, latin_floor)`)
+
+**ผลทดสอบที่ยืนยันแล้ว (เทียบทั้ง `main` @ `a8d3992` และ `RC1`)**
+
+| ชุดทดสอบ | RC1 เดิม | `main` (`a8d3992`) | รอบที่ 2 (`wave2`) | ผลต่าง vs `a8d3992` | B/W/T vs `a8d3992` |
+|---|---:|---:|---:|---:|---:|
+| RC1 `modern_v1` (n=100) | 89.162% | 89.932% | **90.148%** | **+0.216 pp** (CI95 `[+0.036, +0.457]`) | **7 / 0 / 93** |
+| RC1 `receipts` (n=15) | 84.784% | 87.895% | **88.874%** | **+0.979 pp** (CI95 `[+0.000, +2.181]`) | **3 / 0 / 12** |
+| RC1 `business` (n=20) | 79.137% | 79.792% | **80.139%** | **+0.347 pp** (CI95 `[+0.003, +1.018]`) | **4 / 0 / 16** |
+| RC1 `table` (n=32) | 87.171% | 87.171% | 87.171% | +0.000 pp | 0 / 0 / 32 |
+| RC1 `all_132` (n=132) | 88.679% | 89.262% | **89.426%** | **+0.164 pp** (CI95 `[+0.027, +0.344]`) | **7 / 0 / 125** |
+| `OpenThaiOCR-Bench-v1` (n=415, mean CER) | 0.099181 | 0.099082 | **0.097782** | **−0.001300** (CI95 `[−0.002826, −0.000165]`) | **4 / 0 / 411** |
+| ↳ `thaiocrbench` (n=195) | 0.041881 | 0.041390 | **0.037046** | **−0.004345** | — |
+| ↳ `ocr104` (n=58) | 0.013967 | 0.013967 | **0.011812** | **−0.002155** | — |
+| ↳ `royal_gazette` / `budget` / `old_books` | 0.0461 / 0.2335 / 0.1604 | เดิม | เดิม | 0.0000 | — |
+| Sealed Unseen 142 หน้า (pooled CER) | 0.075877 | 0.075788 | 0.075788 | 0.0000 (vs RC1 `+0.0089 pp`) | 0 / 0 / 142 (vs RC1 **1/0/141**) |
+| Sealed Unseen 142 หน้า (page-mean) | 89.490% | 89.508% | 89.508% | +0.000 pp (vs RC1 `+0.019 pp`) | 0 / 0 / 142 |
+
+- **หน้าที่ดีขึ้นเทียบ `a8d3992` — RC1 (7/132 หน้า, `0` deleted printed chars)**: `ty_ACD760E5` (+7.182 pp), `ty_D0741A06` (+6.650 pp, `Year → Tear`), `ty_26F9D02C` (+4.153 pp), `ty_41C6B25C` (+3.348 pp), `ty_2039254F` (+0.164 pp, `Insuranxe → Insurance`, `Authorizod → Authorized`), `ty_1F7EC6DA` (+0.072 pp, `Direetor → Director`, `Poliey → Policy`), `ty_A336836F` (+0.050 pp, `Assistamce → Assistance`, `Clain → Claim`) · สะสมเทียบ RC1 = **+0.747 pp** (`13/0/119`, `+58` อักขระกู้คืนจากรอบที่ 1 บน `ty_B272389D`)
+- **หน้าที่ดีขึ้นเทียบ `a8d3992` — `OpenThaiOCR-Bench-v1` (4/415 หน้า, `missing=0`, นัยสำคัญทางสถิติ CI95 ไม่คร่อมศูนย์)**: `thaiocrbench/B2DEDBA0` (`60.40% → 11.79%`, **+48.609 pp**), `thaiocrbench/178F2951` (`21.27% → 1.27%`, **+20.000 pp**), `thaiocrbench/B1D44CA8` (`24.70% → 8.59%`, **+16.109 pp**), `ocr104/48` (`12.50% → 0.00%`, **+12.500 pp**)
+- **วัดเวลา CPU แบบสลับคู่ (16 หน้า RC1 × 2 รอบกลับลำดับ = 32 คู่ / 64 ครั้ง, `AKSONOCR_THREADS=2`, เทียบ `a8d3992`)**: `base mean=3,993.80 ms` (`med=3,927.11`, `p95=6,223.82`) vs `new mean=3,978.38 ms` (`med=3,880.09`, `p95=6,235.41`), ผลต่างรวม **`−0.386%`** (`mean pair diff = −15.42 ms`, `median pair diff = +22.95 ms`, `mean_json_byte_diff = +0.4 B`), deterministic `16/16` หน้า, `regions` ครบ `64/64` ครั้ง (และ `142/142` หน้าบนชุดปิดผนึก; baseline spot-check ตรง `4/4` แบบ bit-exact กับ `a8d3992`)
+- **Unit tests**: Python 3.10.19 `1,400 passed, 10 skipped, 4 deselected` (24.26 s); Python 3.13.14 `1,400 passed, 10 skipped, 4 deselected` (41.37 s); Python 3.12 ชุดเต็มผ่าน `1,422/1,423` (แก้ fixture `mcq_grid` ใน `tests/test_phase5a.py` 1 บรรทัดให้สัดส่วนความยาวหมายเหตุสอดคล้องกับ `< 0.50` แล้ว `tests/test_phase5a.py` ผ่าน `14/14` ใน 0.25 s)
+
+**สิ่งตกค้างจากคำเฉลยอ้างอิงที่ค้นพบเพิ่ม (ห้ามแก้ตัวอ่านให้ตามเฉลยที่เสีย)**
+
+- **`old_books` (`wikisource_l4`)**:
+  - `ws4_59307` (`CER=1.000`): ภาพพิมพ์เป็น**ภาษาอังกฤษ** (*Aladdin, and the Wonderful Lamp...*) แต่คำเฉลย Wikisource เป็น**ฉบับแปลภาษาไทย**
+  - `ws4_78001` (`CER=1.000`, `len 97 → 763`): คำเฉลย Wikisource ถอดเฉพาะหัวกระดาษ 97 ตัวอักษรและละสารบัญทั้งหน้าด้านล่าง
+  - `ws4_53961` (`CER=0.686`), `ws4_65395`, `ws4_65399`, `ws4_35705` (`CER ~0.15`): คำเฉลยมีโค้ด MediaWiki ดิบที่ตัวให้คะแนนไม่ได้ล้าง (`|-style="vertical-align:top;"`, `ส4 `, `ส5 `) และละเลขหน้าพิมพ์จริง (`๑๐๑`–`๑๐๓`)
+  - `ws4_45570` และ `ws4_77475`: ผู้เรียบเรียง Wikisource ย้ายบล็อกผู้ลงนามรับสนองขึ้นไปไว้บนสุดแทนตำแหน่งจริงท้ายหน้า
+- **`royal_gazette`**: `gazette_2026-04-27-00113465_p0002` มีความต่างระหว่างเลขไทยที่พิมพ์จริงกับเลขอารบิกใน PDF text layer รวมถึงท้ายกระดาษ `Powered by TCPDF (www.tcpdf.org)` 33 ตัวอักษร
+- **RC1 `table` (32 หน้า)**: `n6_56`, `n46_4`, `n33_83` (และชุดเดียวกัน `n6_*`, `n33_*`, `n46_4`, `d35_54`) มีคำเฉลยเป็นลำดับ PDF y-stream ดิบ ขณะที่ตัวอ่านส่งออก HTML table ถูกต้องตามแถว/คอลัมน์จริง
+
+**สถานะสาขาและไฟล์แคช (ห้าม commit `.cache/`)**
+
+- `main` / `origin/main`: อยู่ที่ `a8d3992` (รวม [PR #27](https://github.com/Genius-Tree/PruksaOCR/pull/27) และ CI ผ่าน 3/3 แล้ว)
+- สาขาปัจจุบัน: `feat/table-tilt-and-column-semantics` (ยังไม่ push หรือเปิด PR)
+- แคชฐาน `a8d3992` และผลรอบที่ 2: `.cache/wave2_eval/{rc1_132_a8d3992.json,rc1_132_wave2.json,otb_a8d3992.jsonl,otb_wave2.jsonl,otb_compare_wave2.json,wave2_unseen_and_timing.json,wave2_unseen_pages.jsonl}`
+
 ### ปรับลำดับคอลัมน์ หัวกระดาษ และกู้แถบข้อความความละเอียดต่ำ · 30 ธันวาคม 2026
 
 **สาขา `feat/layout-column-and-orphan-fixes`** (แตกจาก `e9d707a` ที่ปิดผลวิจัย `thai-pysr`; รายงานเต็ม: [layout-column-and-orphan-fixes.md](layout-column-and-orphan-fixes.md) · [JSON](../eval/layout_fixes_results.json) · [ผลรายหน้าปิดผนึก](../eval/layout_fixes_unseen_pages.jsonl) · [สคริปต์](../eval/bench_layout_fixes.py)) รวมการปรับรอบที่ 1 (`45d795b`) และรอบที่ 2 (`baecd54`) โดยไม่มีการลบตัวอักษร (`0` deleted chars ทั้ง 132 หน้า RC1; เพิ่มเฉพาะ `+58` ตัวที่กู้คืนได้จริงบน `ty_B272389D`):

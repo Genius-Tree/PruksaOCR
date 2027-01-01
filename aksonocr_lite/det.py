@@ -44,7 +44,7 @@ class TextDetector:
         boxes = self._boxes(pred, pred > self.thresh, w, h, unclip_ratio or self.unclip_ratio)
         quads = sorted_boxes([b.astype(np.float32) for b in boxes])
         if self.drop_marks:
-            quads = drop_mark_fragments(quads, img_bgr=img_bgr)
+            quads = drop_mark_fragments(quads, img_bgr=img_bgr, reader=self.reader)
             quads = absorb_mark_strips(quads, img_bgr, self.reader)
         return quads
 
@@ -166,7 +166,7 @@ def _protruding_ink_height(img_bgr: np.ndarray, x0: float, y0: float, x1: float,
     return float(ys[-1] - ys[0] + 1)
 
 
-def drop_mark_fragments(quads, img_bgr: np.ndarray | None = None):
+def drop_mark_fragments(quads, img_bgr: np.ndarray | None = None, reader=None):
     """Absorb detached Thai vowel/tone-mark boxes (ิ ี ึ ื ั ่ ้ ุ ู ...) back into their parent text line.
 
     DBNet detectors frequently box floating Thai superscript/subscript marks separately from the base consonant
@@ -191,6 +191,7 @@ def drop_mark_fragments(quads, img_bgr: np.ndarray | None = None):
     expand_top: dict[int, float] = {}
     expand_bot: dict[int, float] = {}
     dropped: set[int] = set()
+    rescued: set[int] = set()
 
     for i, (x0, y0, x1, y1) in enumerate(rects):
         w, h = max(x1 - x0, 1.0), max(y1 - y0, 1.0)
@@ -275,6 +276,11 @@ def drop_mark_fragments(quads, img_bgr: np.ndarray | None = None):
                     best_score, best_parent = sc, j
 
         if best_parent >= 0:
+            if reader is not None and img_bgr is not None:
+                _, _, _, q_w, q_h = _line_axes(out_quads[i])
+                if max(ar, q_w / max(q_h, 1.0)) > 2.5 and _is_writing(reader, crop_quad(img_bgr, out_quads[i], allow_rot90=False)):
+                    rescued.add(i)
+                    continue
             dropped.add(i)
             X0, Y0, X1, Y1 = rects[best_parent]
             H = max(Y1 - Y0, 1.0)
@@ -285,9 +291,20 @@ def drop_mark_fragments(quads, img_bgr: np.ndarray | None = None):
                 cap_bot = Y1 + min(y1 - Y1, 0.42 * H)
                 expand_bot[best_parent] = max(expand_bot.get(best_parent, Y1), cap_bot)
 
+    # Clamp expansion only against `_is_writing`-rescued wide headers/lines so a parent box
+    # never swallows a rescued sibling while still reaching floating Thai diacritics near neighbors.
+    kept_rects = [(k, rects[k]) for k in rescued if k not in dropped]
     for j, new_y0 in expand_top.items():
         if j in dropped:
             continue
+        x0j, y0j, x1j, _y1j = rects[j]
+        wj = max(x1j - x0j, 1.0)
+        for k, (x0k, _y0k, x1k, y1k) in kept_rects:
+            if k == j or y1k > y0j + 2.0:
+                continue
+            wk = max(x1k - x0k, 1.0)
+            if min(x1j, x1k) - max(x0j, x0k) >= 0.25 * min(wj, wk):
+                new_y0 = max(new_y0, y1k)
         q = out_quads[j]
         dy = float(min(q[0, 1], q[1, 1]) - new_y0)
         if dy > 0:
@@ -296,6 +313,14 @@ def drop_mark_fragments(quads, img_bgr: np.ndarray | None = None):
     for j, new_y1 in expand_bot.items():
         if j in dropped:
             continue
+        x0j, _y0j, x1j, y1j = rects[j]
+        wj = max(x1j - x0j, 1.0)
+        for k, (x0k, y0k, x1k, _y1k) in kept_rects:
+            if k == j or y0k < y1j - 2.0:
+                continue
+            wk = max(x1k - x0k, 1.0)
+            if min(x1j, x1k) - max(x0j, x0k) >= 0.25 * min(wj, wk):
+                new_y1 = min(new_y1, y0k)
         q = out_quads[j]
         dy = float(new_y1 - max(q[2, 1], q[3, 1]))
         if dy > 0:

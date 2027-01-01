@@ -192,6 +192,51 @@ def test_split_masthead_rejoins_left_header_and_vision_footnote_before_far_right
     assert names(seq2) == ["L1", "R1", "Below"]
 
 
+def test_attach_table_footnotes_reattaches_source_under_left_table():
+    blocks = [
+        ("T", "table", [(107, 430, 481, 560)]),
+        ("R", "paragraph_title", [(652, 47, 1067, 81)]),
+        ("F", "vision_footnote", [(114, 565, 267, 582)]),
+    ]
+    seq, lines = page(*blocks)
+    assert settle_order(seq, lambda i: lines[i]) == 1
+    assert names(seq) == ["T", "F", "R"]
+    assert settle_order(seq, lambda i: lines[i]) == 0
+
+    # Negative test: intervening block overlapping horizontally with T must stay between T and F
+    overlapping = [
+        ("T", "table", [(107, 430, 481, 560)]),
+        ("Mid", "paragraph_title", [(200, 561, 600, 575)]),
+        ("F", "vision_footnote", [(114, 580, 267, 597)]),
+    ]
+    seq2, lines2 = page(*overlapping)
+    assert settle_order(seq2, lambda i: lines2[i]) == 0
+    assert names(seq2) == ["T", "Mid", "F"]
+
+    # Negative test: full-width shared footnote spanning two side-by-side charts must NOT move between them
+    shared_fn = [
+        ("C1", "chart", [(26, 120, 356, 369)]),
+        ("C2", "chart", [(381, 118, 726, 371)]),
+        ("FN", "vision_footnote", [(24, 385, 766, 458)]),
+    ]
+    seq3, lines3 = page(*shared_fn)
+    assert settle_order(seq3, lambda i: lines3[i]) == 0
+    assert names(seq3) == ["C1", "C2", "FN"]
+
+    # Idempotency regression (Carbon review): attach_table_footnotes runs before finish_paired_columns
+    idemp = [
+        ("T", "table", [(40, 100, 300, 280)]),
+        ("R1", "text", [(360, 295, 620, 325)]),
+        ("F1", "vision_footnote", [(45, 295, 280, 325)]),
+        ("L2", "text", [(45, 340, 280, 380)]),
+        ("R2", "text", [(360, 340, 620, 380)]),
+    ]
+    seq4, lines4 = page(*idemp)
+    assert settle_order(seq4, lambda i: lines4[i]) > 0
+    assert names(seq4) == ["T", "F1", "L2", "R1", "R2"]
+    assert settle_order(seq4, lambda i: lines4[i]) == 0
+
+
 # ---------------------------------------------------------------- in general
 def test_no_block_is_lost_and_a_second_pass_changes_nothing():
     for blocks in (two_columns(), margin_page(), two_columns(gap=60)):
