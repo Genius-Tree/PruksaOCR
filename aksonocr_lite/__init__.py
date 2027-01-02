@@ -20,7 +20,7 @@ from .router import (
 from .schema import AuditSpan, Block, Line, LineAudit, Page
 from .vlm import VLMConfig, VLMConverter
 
-__version__ = "1.0.0rc1"
+__version__ = "1.0.0"
 __all__ = [
     "load",
     "Converter",

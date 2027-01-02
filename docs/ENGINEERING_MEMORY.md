@@ -1,8 +1,23 @@
 # PruksaOCR Engineering Memory
 
-อัปเดต 30 ธันวาคม 2026 · บันทึกการตัดสินใจและผลทดสอบสำหรับทีม OCR ทีมประเมินผล และทีมที่นำตัวอ่านไปใช้
+อัปเดต 2 มกราคม 2027 · บันทึกการตัดสินใจและผลทดสอบสำหรับทีม OCR ทีมประเมินผล และทีมที่นำตัวอ่านไปใช้
 
 ## สถานะส่งต่องาน
+
+### Release 1.0.0 (GA) · 2 มกราคม 2027
+
+**สาขา `release/1.0.0`** (แตกจาก `main` ที่ `ad74ef8` หลังรวม PR #26–#30) ปรับเลขรุ่นจาก `1.0.0rc1` เป็น **`1.0.0`** ทั้งใน `pyproject.toml` และ `aksonocr_lite/__init__.py`, เพิ่มรายงาน [docs/release-1.0.0.md](release-1.0.0.md), และลิงก์ใน `README.md` โดยไม่เปลี่ยนตรรกะของตัวอ่านจาก `ad74ef8`
+
+- **แก้บั๊กการแยก `sys.path` ของ worker ใน `eval/bench_layout_fixes.py`**: เพิ่ม `_WORKER_BOOTSTRAP` (กัน `sys.path[0] == ""` / `ROOT_DIR` ทั้งบน Python 3.10–3.13 เนื่องจาก `PYTHONSAFEPATH=1` ไม่มีผลบน Python 3.10), `_worker_env` (ตั้ง `PYTHONSAFEPATH=1` และ `AKSONOCR_EXPECTED_PKG_DIR`), ใช้ `os.pathsep`, และย้าย `import ocrbench_score` เป็น lazy import `_official()` เพื่อให้นำเข้าใน CI ที่ไม่มี `.cache/` ได้ พร้อมชุดทดสอบ `tests/test_eval_bench_layout_fixes.py` (4 ข้อ: ตรวจเลขรุ่นตรง `pyproject.toml`, ลำดับโหลด `fake_base` เหนือ `ROOT_DIR`, fail-fast เมื่อ `base_src` ไม่มีแพ็กเกจ, และโหลด `ROOT_DIR` สำหรับ worker ใหม่)
+- **ผลทดสอบ (macOS ARM64, sequential)**:
+  - Python `3.10.19`: **`1,425 passed, 10 skipped, 4 deselected`** (21.99 s)
+  - Python `3.13.14`: **`1,425 passed, 10 skipped, 4 deselected`** (21.53 s)
+  - Python `3.12.15`: **`1,429 passed, 10 skipped`** (41.47 s)
+- **แพ็กเกจ (`twine check --strict` PASSED, smoke-install venv ใหม่ผ่านทั้ง `pruksaocr --help`, `aksonocr --help`, `uv pip check`)**:
+  - `pruksaocr-1.0.0-py3-none-any.whl` (3.6 MB, 54 ไฟล์ / `aksonocr_lite/` 48 ไฟล์): SHA-256 `7ee446e3b5d6aacaabeda98fad0a8463bba6b11642b05cd6358ec1432ea3903b`
+  - `pruksaocr-1.0.0.tar.gz` (3.8 MB): SHA-256 `922424015f6ea944a4e1bdb938766cc5847f2037fd96ca66a52cdd74cd86f4c7`
+  - หมายเหตุ: GitHub repo ยังไม่มี environment `pypi` ดังนั้น workflow `release.yml` จะติดเฉพาะขั้น publish PyPI จนกว่าจะตั้งค่า Trusted Publishing; ไฟล์ wheel และ sdist ถูกแนบโดยตรงบน GitHub Release `v1.0.0`
+- **รีวิวโดย Carbon (`Gemini Carbon (High)`)**: ไม่พบ `HIGH` — แก้ `MEDIUM` 2 ข้อ (`docs/release-1.0.0.md` อ้าง commit PR #26 จาก `7343e9f` เป็น `b536bac`, และลบ `uv.lock` ที่ไม่ต้องการติดตาม) และ `LOW` 1 ข้อ (guard `__file__ is None`, `_pp_real` dedup และ relative `root_path` ใน `eval/bench_layout_fixes.py`) โดยไม่เปลี่ยนไฟล์ใน wheel/sdist จึงคง SHA-256 เดิมทั้งคู่
 
 ### รอบที่ 5: แก้ beam-pruning collapse, เพิ่ม word-consolidation tie-breaker และคงสัญญาณเลขไทย + hardening โดย Carbon (High) · 2 มกราคม 2027
 
