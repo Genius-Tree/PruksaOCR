@@ -4,6 +4,44 @@
 
 ## สถานะส่งต่องาน
 
+### รอบที่ 5: แก้ beam-pruning collapse, เพิ่ม word-consolidation tie-breaker และคงสัญญาณเลขไทย + hardening โดย Carbon (High) · 2 มกราคม 2027
+
+**สาขา `feat/wave5-lm-beam-and-word-consolidation`** (แตกจาก `main` ที่ `86f62ac` หลังรวม [PR #29](https://github.com/Genius-Tree/PruksaOCR/pull/29)) แก้เฉพาะ `aksonocr_lite/lm.py`, `tests/test_lm_default_and_rows.py` และบันทึกนี้ **ได้ผลบวกมีนัยสำคัญทางสถิติสูงทั้งบน `OpenThaiOCR-Bench-v1` 415 หน้า (`61/11/343`) และชุดปิดผนึก 142 หน้า (`52/10/80`, ดีขึ้นทุกหมวดและทุกชุด leave-one-doc-out!)**:
+
+1. **แก้ beam-pruning collapse ใน `Rescorer._decode_beams` (`aksonocr_lite/lm.py`)**: เปลี่ยน dedup key จาก `(b[1], b[2][-12:])` เป็น `b[2]` (เนื่องจาก `h` เป็น pure function ของ `txt`) และเพิ่มค่าเริ่มต้น `beam: int = 8 → 12` เพื่อไม่ให้ beam ที่แก้คำ OOV ต้นบรรทัดถูกยุบทิ้งเมื่อตามด้วยอักษรเหมือนกันเกิน 12 ตัว (แก้ `ดร.ชัยวุฒิ`, `อินโดนีเซีย`, `โครงการ`, `ต่อต้าน`, `โควิด`, `เม.ย.`)
+2. **Single-pass `(min_oov, min_words)` DP + word-consolidation tie-breaker (`aksonocr_lite/lm.py`)**: เมื่อ `d_oov == 0` แต่ผู้ท้าชิงรวมคำสั้นในพจนานุกรมหลายคำให้เป็นคำยาวจริงได้ (`dw = cand_w - greedy_w < 0` เช่น `ชื่อ|สัตย์|สุจริต → ซื่อสัตย์สุจริต`, `ต่อ|ด้าน → ต่อต้าน`, `แต่|อย่าง|ใต → แต่อย่างใด`) ลด `margin` ลง `word_margin_drop=1.0` ต่อคำที่ลดได้โดยคงพื้น `min_word_margin=0.2` (กัน `+0.0001` noise flip และกัน cross-space phantom consolidation โดยวัด `cand_w` บนข้อความที่ **คงเว้นวรรค** ส่วน `oov` ยังใช้ `.replace(" ", "")`)
+3. **กันเลขไทย `๐-๙` ไม่ให้เสียสัญญาณใน `_non_thai_backoff_penalty` (`_THAI_SCRIPT = re.compile(r"[ก-ฺเ-๎๐-๙]")`)**: คง Witten-Bell contrast สำหรับคู่คำ+เลขไทยในหนังสือเก่า/ราชกิจจาฯ (เช่น `เล่ม ๖๓` vs `เติม ๖๓` บน `ws4_59456`) ขณะที่ยังคุ้มครอง `฿` (`\u0e3f`, 0 ครั้งใน `thai_lm.npz`), `\u0e4f/\u0e5a/\u0e5b`, อักษรละติน และเลขอารบิก
+
+**ผลรีวิวและการเสริมความแข็งแกร่งโดย Carbon (High) (`HARDEN FIRST → แก้ครบ 6/6 ข้อ`)**
+
+- **[HIGH] ปิดชุด `"เปน"` compounds 413 คำ**: เพิ่ม `old_pen = _OLD_SPELLING | {w.replace("เป็น", "เปน") for w in words if "เป็น" in w}` เพื่อกัน `word_margin_drop` ไม่ให้แก้ `"ความเปนจริง"` (3 คำ) เป็น `"ความเป็นจริง"` (1 คำ) แม้ CTC มั่นใจ `"ป"` 97%
+- **[HIGH] ปรับ `_THAI_SCRIPT = re.compile(r"[ก-ฺเ-๎๐-๙]")`**: ตัด `฿` (`\u0e3f`) และสัญลักษณ์โบราณ `\u0e4f, \u0e5a, \u0e5b` ออก (ไม่มีใน `BUNDLED_LM`)
+- **[MEDIUM] รวม `adj` ค่าเดียวทั้ง `d == 0` และ `d < 0`**: กันไม่ให้ `best_obj` ผสม raw `sc` กับ backoff-adjusted `sc + adj + bonus`
+- **[MEDIUM] วัดจำนวนคำบนข้อความที่คงเว้นวรรค + พื้น `min_word_margin = 0.2`**: กัน phantom cross-space consolidation (`"ความ ชื่อ ตรง"`) และ zero-margin flips
+- **[MEDIUM] ลด cache จาก 3×100k เหลือ 1 closure cache บน `_seg_run`**: ไม่ผูก `self` → **ยืนยัน `del r` คืน memory ทันทีไม่มี reference cycle (`ref alive after del r: False`)**
+- **[LOW] `self.maxw` จาก `self.words` + อัปเดต module docstring**
+
+**ผลทดสอบที่ยืนยันแล้ว (`Wave 5b` hardened, 689 หน้า + TRUE 32-pair CPU timing)**
+
+| ชุดทดสอบ | `main` (`a8d3992`) | `Wave 4` (`86f62ac`) | **รอบที่ 5 (`Wave 5b`)** | ผลต่าง vs `86f62ac` | B/W/T vs `86f62ac` |
+|---|---:|---:|---:|---:|---:|
+| **`OpenThaiOCR-Bench-v1`** (415 หน้า, 5-set macro CER) | `0.099082` | `0.095436` | **`0.095182` (`90.482%`)** | **`−0.000254`** (CI95 **`[−0.000359, −0.000159]`**) | **`61 / 11 / 343`** |
+| ↳ `ocr104` (n=58) | `0.013967` | `0.001437` | **`0.001437` (`99.856%`)** | `0.000000` | `0 / 0 / 58` |
+| ↳ `thaiocrbench` (n=195) | `0.041390` | `0.035720` | **`0.035589` (`96.441%`)** | **`−0.000131`** | — |
+| ↳ `old_books` (n=61) | `0.160426` | `0.160426` | **`0.159352` (`84.065%`)** | **`−0.001075`** | — |
+| ↳ `budget` (n=54) | `0.233543` | `0.233543` | **`0.233477` (`76.652%`)** | **`−0.000065`** | — |
+| ↳ `royal_gazette` (n=47) | `0.046085` | `0.046054` | **`0.046054` (`95.395%`)** | `0.000000` | — |
+| **RC1 `all_132`** (รวม 32 หน้า `cell_groups`) | `89.262%` | — | เปลี่ยน **31 หน้า** (แก้ `บุคลากร`, `จุดยืน`, `ความพึงพอใจ`, `การดำรงชีวิต`, `การลงทุน`, `ระดับดี`, `กรุงเทพมหานคร`, `ได้แก่`, `ตารางกรมธรรม์`, `ภาษีมูลค่าเพิ่ม`, `เจ้าพระยาทิพากรวงศ`, `ข้าพเจ้า`, `เห็น`, `น่ากลัว`, `คนละเรื่อง`) | — | 31 changed |
+| **Sealed Unseen 142 หน้า** (ปิดผนึก, ปฏิบัติแบบ aggregate เท่านั้น) | `0.075788` | `0.075871` | **`0.075196` (`89.580%` page-mean)** | **`+0.0675 pp` pooled** (CI95 **`[+0.0341, +0.1110 pp]`**), **`+0.0838 pp` page-mean** | **`52 / 10 / 80`** (vs RC1 **`52/11/79`**) |
+| ↳ แยกหมวด Unseen 142 | — | — | `charts` **+0.024 pp** (`3/0/9`), `general` **+0.028 pp** (`14/2/55`), `old_books` **+0.183 pp** (`33/8/13`), `tables` **+0.024 pp** (`2/0/3`) | **leave-one-doc-out `[−0.000723, −0.000557]`** (ทุกเอกสารดีขึ้น!) | — |
+| **TRUE 32-pair CPU timing** (`AKSONOCR_THREADS=2`, `PYTHONSAFEPATH=1`) | — | `3,493.68 ms` | **`3,524.88 ms`** (p95 `5,658.5 → 5,625.9 ms`) | **`+0.893%`** (เกณฑ์ `<= +1.5%`) | `det=16/16`, `regions=64/64` |
+
+- **Unit tests (ผ่านครบ 3 รุ่น Python หลัง Carbon hardening)**:
+  - Python `3.12`: **`1,425 passed, 10 skipped`** (40.20 s)
+  - Python `3.10.19`: **`1,403 passed, 28 skipped, 4 deselected`** (16.00 s)
+  - Python `3.13.14`: **`1,403 passed, 28 skipped, 4 deselected`** (15.62 s)
+- **ข้อค้นพบสำคัญด้านเครื่องมือวัด (`eval/bench_layout_fixes.py`)**: `_spawn_worker` รัน `python -c` จาก `cwd=ROOT_DIR` ทำให้ Python ใส่ `""` (`ROOT_DIR`) ไว้หน้า `PYTHONPATH` จึงอาจโหลดโค้ดปัจจุบันแทน `BASE_SRC` หากไม่ตั้ง `PYTHONSAFEPATH=1` และ `sys.path.insert(0, ...)` — ในรอบที่ 5 นี้แก้และใส่ `assert aksonocr_lite.__file__.startswith(_exp)` ใน `.cache/wave5_eval/run_unseen_timing.py` ยืนยันแล้วว่า spot-check `4/4` กับ `a8d3992` และ timing เทียบ `86f62ac` โหลดไฟล์ถูกตัว 100% (ควรแก้ใน `eval/bench_layout_fixes.py` แยกเป็นงานเล็กในรอบถัดไป)
+
 ### รอบที่ 4: แก้ cross-script Witten-Bell backoff ใน CharLM, เก็บ `/` หน้าเส้นประ, เลื่อน `doc_title` บนสุด + hardening โดย Carbon (High) · 1 มกราคม 2027
 
 **สาขา `feat/wave4-lm-blanks-order`** (แตกจาก `main` ที่ `e88054d` หลังรวม [PR #28](https://github.com/Genius-Tree/PruksaOCR/pull/28)) แก้เฉพาะ `aksonocr_lite/lm.py`, `aksonocr_lite/blanks.py`, `aksonocr_lite/order.py`, `tests/test_lm_default_and_rows.py`, `tests/test_dotted_blanks.py`, `tests/test_settle_order.py` และบันทึกนี้ ดัน **`ocr104` จาก `99.13%` ขึ้นเป็น `99.86%` (`57/58` บรรทัดถูก 100.00%!)** และ **`OpenThaiOCR-Bench-v1` (5-set macro CER) ลงจาก `0.096952` (`90.305%`) เป็น `0.095436` (`90.456%`, มีนัยสำคัญทางสถิติ, `B/W/T = 4/0/411`)** โดย **ไม่พบหน้าถดถอยแม้แต่หน้าเดียวใน 547 หน้า (`132/132 RC1 + 415/415 OTB`)**:

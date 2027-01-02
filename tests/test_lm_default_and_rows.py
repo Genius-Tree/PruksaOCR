@@ -360,6 +360,86 @@ def test_numeric_audit_is_the_same_on_a_line_the_language_model_re_read():
 
 
 # ---------------------------------------------------------------- CLI
+def test_long_line_full_text_beam_key_preserves_early_oov_fix():
+    # Regression from Wave 5: dedup key `(hist, txt[-12:])` dropped an early OOV fix
+    # once >12 identical characters followed and a second uncertain slot appeared at the end.
+    model = lm_mod.CharLM(6)
+    model.train("โควิดกำลังแพร่ระบาดอย่างต่อเนื่องในทุกจังหวัดทั่วประเทศ " * 200)
+    chars = ["", "โ", "ค", "วิ", "ต", "ด", "ก", "ำ", "ลั", "ง", "แ", "พ", "ร่", "ร", "ะ", "บ", "า", "ใ", "น", "ทุ", "จั", "ห", "วั", "ด่"]
+    r = lm_mod.Rescorer(model, frozenset({"โควิด", "กำลังแพร่ระบาด", "ในทุกจังหวัด"}), chars, beam=12)
+    frames = [
+        {"โ": 0.99}, {"ค": 0.99}, {"วิ": 0.99}, {"ต": 0.65, "ด": 0.34},
+        {"ก": 0.99}, {"ำ": 0.99}, {"ลั": 0.99}, {"ง": 0.99}, {"แ": 0.99}, {"พ": 0.99}, {"ร่": 0.99},
+        {"ร": 0.99}, {"ะ": 0.99}, {"บ": 0.99}, {"า": 0.99}, {"ด": 0.99},
+        {"ใ": 0.99}, {"น": 0.99}, {"ทุ": 0.99}, {"ก": 0.99}, {"จั": 0.99}, {"ง": 0.99}, {"ห": 0.99}, {"วั": 0.99},
+        {"ด": 0.52, "ต": 0.45},
+    ]
+    assert r(_post(chars, frames)) == "โควิดกำลังแพร่ระบาดในทุกจังหวัด"
+
+
+def test_word_consolidation_breaks_ties_when_oov_is_unchanged():
+    # `ชื่อ|สัตย์|สุจริต` (3 words, oov=0) vs `ซื่อสัตย์สุจริต` (1 word, oov=0, dw=-2).
+    # With word_margin_drop=1.0, required margin drops from 2.0 -> 0.0, so a modest positive
+    # score gain (0 < sc - gs < 2.0) consolidates, while a negative score gain still refuses.
+    model = lm_mod.CharLM(6)
+    model.train("ความซื่อสัตย์สุจริต " * 100 + "ความชื่อสัตย์สุจริต " * 60)
+    chars = ["", "ค", "ว", "า", "ม", "ชื่", "ซื่", "อ", "สั", "ต", "ย์", "สุ", "จ", "ริ"]
+    r = lm_mod.Rescorer(model, frozenset({"ความ", "ชื่อ", "ซื่อ", "สัตย์", "สุจริต", "ซื่อสัตย์สุจริต"}), chars)
+    # Modest positive gain -> consolidates to single compound word
+    frames_pos = [
+        {"ค": 0.99}, {"ว": 0.99}, {"า": 0.99}, {"ม": 0.99},
+        {"ชื่": 0.48, "ซื่": 0.47}, {"อ": 0.99}, {"สั": 0.99}, {"ต": 0.99}, {"ย์": 0.99},
+        {"สุ": 0.99}, {"จ": 0.99}, {"ริ": 0.99}, {"ต": 0.99},
+    ]
+    assert r(_post(chars, frames_pos)) == "ความซื่อสัตย์สุจริต"
+    # Strong acoustic preference for greedy (sc - gs < 0) -> refuses even with dw=-2
+    frames_neg = list(frames_pos)
+    frames_neg[4] = {"ชื่": 0.90, "ซื่": 0.09}
+    assert r(_post(chars, frames_neg)) is None
+
+
+def test_native_thai_digit_keeps_full_lm_contrast_in_oov_rescue():
+    # Regression from ws4_59456: Thai digits ๐-๙ are native script (\u0e50-\u0e59), so
+    # `_non_thai_backoff_penalty` must NOT erase `เล่ม ๖๓` vs `เติม ๖๓` contrast.
+    model = lm_mod.CharLM(6)
+    model.train("ตอนที่ ๓๐ เล่ม ๖๓ " * 300 + "เติมน้ำ " * 300)
+    chars = ["", "ต", "อ", "น", "ที่", " ", "๓", "๐", "เ", "ต่", "ล่", "ติ", "ม", "๖"]
+    r = lm_mod.Rescorer(model, frozenset({"ตอน", "ที่", "เล่ม", "เติม"}), chars)
+    frames = [
+        {"ต": 0.99}, {"อ": 0.99}, {"น": 0.99}, {"ที่": 0.99}, {" ": 0.99}, {"๓": 0.99}, {"๐": 0.99}, {" ": 0.99},
+        {"เ": 0.99}, {"ต่": 0.50, "ล่": 0.20, "ติ": 0.28}, {"ม": 0.99}, {" ": 0.99}, {"๖": 0.99}, {"๓": 0.99},
+    ]
+    assert r(_post(chars, frames)) == "ตอนที่ ๓๐ เล่ม ๖๓"
+
+
+def test_old_book_pen_compounds_and_baht_symbol_and_space_consolidation_guards():
+    # 1. Pre-1940 `เปน` compounds (`ความเปนจริง`) must NOT be consolidated into `ความเป็นจริง`
+    #    even when word_margin_drop is active and `ความเป็นจริง` is a single compound entry.
+    model_pen = lm_mod.CharLM(6)
+    model_pen.train("ความเป็นจริง " * 400)
+    chars_pen = ["", "ค", "ว", "า", "ม", "เ", "ป", "ป็", "น", "จ", "ริ", "ง"]
+    r_pen = lm_mod.Rescorer(model_pen, frozenset({"ความ", "เป็น", "จริง", "ความเป็นจริง"}), chars_pen)
+    assert "ความเปนจริง" in r_pen.words
+    frames_pen = [
+        {"ค": 0.99}, {"ว": 0.99}, {"า": 0.99}, {"ม": 0.99},
+        {"เ": 0.99}, {"ป": 0.97, "ป็": 0.01}, {"น": 0.99},
+        {"จ": 0.99}, {"ริ": 0.99}, {"ง": 0.99},
+    ]
+    assert r_pen(_post(chars_pen, frames_pen)) is None
+
+    # 2. `฿` (\u0e3f) is NOT in `_THAI_SCRIPT`, so unseen `฿` still triggers backoff guard.
+    assert lm_mod._THAI_SCRIPT.match("฿") is None
+    assert lm_mod._THAI_SCRIPT.match("๕") is not None
+
+    # 3. `self.maxw` comes from `self.words` (so empty `words` still matches `_OLD_SPELLING`).
+    r_empty = lm_mod.Rescorer(model_pen, frozenset(), chars_pen)
+    assert r_empty.maxw == 3 and r_empty.seg("เปน") == (0, 1)
+
+    # 4. Phantom cross-space consolidation: `"ความ ชื่อ ตรง"` must NOT count as consolidating
+    #    to 1 word across spaces (`cand_w == greedy_w`).
+    assert r_pen.seg("ความ ชื่อ ตรง")[1] == r_pen.seg("ความ ซื่อ ตรง")[1]
+
+
 def test_cli_rejects_a_model_path_together_with_no_lm(capsys):
     import pytest
 
