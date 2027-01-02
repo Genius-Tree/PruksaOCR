@@ -9,7 +9,8 @@ candidate makes a word. This module re-reads only the uncertain positions of a l
   double-dot/dropped-decimal currency punctuation, and directly attached `ๆ -> ฯ`, never deleting text or
   touching confident readings, codes, or URLs;
 * a change is kept only if it does not add out-of-dictionary characters, and - when it leaves that count
-  unchanged (a real word swapped for another real word) - only if the combined score improves by `margin`;
+  unchanged (a real word swapped for another real word) - only if the combined score improves by `margin`
+  (reduced when consolidating multiple short dictionary words into fewer words, down to `min_word_margin`);
 * a line with fewer than `min_thai` Thai characters is not rescored at all: a two- or three-letter table cell
   or abbreviation gives the model no context, so it would only swap in whichever short string is more frequent.
 
@@ -40,6 +41,7 @@ BUNDLED_LM = _DATA / "thai_lm.npz"                # CharLM of Thai legislation t
 BUNDLED_WORDS = _DATA / "thai_words.txt.gz"       # PyThaiNLP `thai_words()` (CC0-1.0), one word per line
 
 _THAI = re.compile(r"[ก-ฺเ-๎]")
+_THAI_SCRIPT = re.compile(r"[ก-ฺเ-๎๐-๙]")
 _THAI_RUN = re.compile(r"[ก-ฺเ-๎]+")
 _ASCII_LETTER = re.compile(r"^[A-Za-z]$")
 _ASCII_RUN = re.compile(r"[A-Za-z]+")
@@ -355,7 +357,7 @@ def _non_thai_backoff_penalty(lm: CharLM, text: str) -> float:
     for i, ch in enumerate(text):
         if ch == " ":
             continue
-        if not _THAI.match(ch):
+        if not _THAI_SCRIPT.match(ch):
             is_abbr_dot = (
                 ch == "."
                 and i > 0
@@ -373,37 +375,60 @@ def _non_thai_backoff_penalty(lm: CharLM, text: str) -> float:
 
 class Rescorer:
     def __init__(self, lm: CharLM, words: frozenset[str], chars: list[str], alpha: float = 0.2, gate: float = 0.98,
-                 margin: float = 2.0, topk: int = 6, blank_alt: float = 0.03, floor: float = 1e-4, beam: int = 8,
-                 min_thai: int = 4, oov_bonus: float = 0.7,
+                 margin: float = 2.0, topk: int = 6, blank_alt: float = 0.03, floor: float = 1e-4, beam: int = 12,
+                 min_thai: int = 4, oov_bonus: float = 0.7, word_margin_drop: float = 1.0,
+                 min_word_margin: float = 0.2,
                  latin_words: frozenset[str] | None = None, latin_gate: float = 0.95,
                  latin_floor: float = 0.05, latin_max_cost: float = 3.2):
-        self.lm, self.words, self.chars = lm, words | _OLD_SPELLING, chars
+        old_pen = _OLD_SPELLING | {w.replace("เป็น", "เปน") for w in words if "เป็น" in w}
+        self.lm, self.words, self.chars = lm, words | old_pen, chars
         self.alpha, self.gate, self.margin, self.min_thai = alpha, gate, margin, min_thai
         self.topk, self.blank_alt, self.floor, self.beam = topk, blank_alt, floor, beam
         self.oov_bonus = float(oov_bonus)
+        self.word_margin_drop = float(word_margin_drop)
+        self.min_word_margin = float(min_word_margin)
         self.latin_words = latin_words
         self.latin_gate = float(latin_gate)
         self.latin_floor = float(latin_floor)
         self.latin_max_cost = float(latin_max_cost)
-        self.maxw = max((len(w) for w in words), default=0)
+        self.maxw = max((len(w) for w in self.words), default=0)
         self.thai = np.array([_is_thai(c) for c in chars])
         self.ascii_alpha = np.array([bool(_ASCII_LETTER.match(c)) for c in chars])
-        self.oov = lru_cache(maxsize=100_000)(self._oov)
+        # Single closure-based cache over (self.words, self.maxw): avoids redundant caches and `self` cycles.
+        dict_words, max_len = self.words, self.maxw
+
+        @lru_cache(maxsize=100_000)
+        def _seg_run_cached(s: str) -> tuple[int, int]:
+            n = len(s)
+            dp_o = [0] * (n + 1)
+            dp_w = [0] * (n + 1)
+            for i in range(1, n + 1):
+                bo, bw = dp_o[i - 1] + 1, dp_w[i - 1] + 1
+                for L in range(2, min(max_len, i) + 1):
+                    if s[i - L:i] in dict_words:
+                        co, cw = dp_o[i - L], dp_w[i - L] + 1
+                        if co < bo or (co == bo and cw < bw):
+                            bo, bw = co, cw
+                dp_o[i], dp_w[i] = bo, bw
+            return dp_o[n], dp_w[n]
+
+        self._seg_run = _seg_run_cached
 
     # ------------------------------------------------------------ dictionary coverage
-    def _oov_run(self, s: str) -> int:
-        best = [0] * (len(s) + 1)
-        for i in range(1, len(s) + 1):
-            b = best[i - 1] + 1
-            for L in range(2, min(self.maxw, i) + 1):
-                if best[i - L] < b and s[i - L:i] in self.words:
-                    b = best[i - L]
-            best[i] = b
-        return best[-1]
+    def seg(self, text: str) -> tuple[int, int]:
+        oov, nw = 0, 0
+        for run in _THAI_RUN.findall(text):
+            ro, rw = self._seg_run(run)
+            oov += ro
+            nw += rw
+        return oov, nw
+
+    def oov(self, text: str) -> int:
+        """Thai characters no segmentation into dictionary words can cover."""
+        return self.seg(text)[0]
 
     def _oov(self, text: str) -> int:
-        """Thai characters no segmentation into dictionary words can cover."""
-        return sum(self._oov_run(r) for r in _THAI_RUN.findall(text))
+        return self.seg(text)[0]
 
     # ------------------------------------------------------------ lattice
     def positions(self, p: np.ndarray) -> tuple[list[list[tuple[str, float]]], bool]:
@@ -462,7 +487,7 @@ class Rescorer:
             nb.sort(key=lambda x: -x[0])
             seen, beams = set(), []
             for b in nb:
-                key = (b[1], b[2][-12:])
+                key = b[2]
                 if key in seen:
                     continue
                 seen.add(key)
@@ -479,25 +504,31 @@ class Rescorer:
         """The rescored text, or None to keep the greedy reading."""
         greedy, gs = self._decode(pos, gate=-1.0)
         beams = self._decode_beams(pos, gate=self.gate)
-        greedy_oov = self.oov(greedy.replace(" ", ""))
-        use_backoff_guard = greedy_oov > 0 and any(ch != " " and not _THAI.match(ch) for ch in greedy)
+        greedy_compact = greedy.replace(" ", "")
+        greedy_oov, greedy_w = self.seg(greedy) if greedy_compact == greedy else (self.oov(greedy_compact), self.seg(greedy)[1])
+        use_backoff_guard = greedy_oov > 0 and any(ch != " " and not _THAI_SCRIPT.match(ch) for ch in greedy)
         g_pen = self.alpha * _non_thai_backoff_penalty(self.lm, greedy) if use_backoff_guard else 0.0
         best_txt, best_obj = greedy, gs
         for sc, _, txt in beams:
             if txt == greedy:
                 continue
-            d = self.oov(txt.replace(" ", "")) - greedy_oov
+            cand_compact = txt.replace(" ", "")
+            cand_oov, cand_w = self.seg(txt) if cand_compact == txt else (self.oov(cand_compact), self.seg(txt)[1])
+            d = cand_oov - greedy_oov
             if d > 0:
                 continue
+            adj = (self.alpha * _non_thai_backoff_penalty(self.lm, txt) - g_pen) if use_backoff_guard else 0.0
             if d == 0:
-                if sc - gs >= self.margin and sc > best_obj:
-                    best_txt, best_obj = txt, sc
+                dw = cand_w - greedy_w
+                req = self.margin if dw >= 0 else max(self.min_word_margin, self.margin - self.word_margin_drop * (-dw))
+                obj = sc + adj
+                if obj - gs >= req and obj > best_obj:
+                    best_txt, best_obj = txt, obj
             else:
                 # Eliminating OOV Thai characters (e.g. ปากเกร็ต -> ปากเกร็ด) grants a bounded bonus
                 # so acoustic runner-ups that turn a non-word into real dictionary words are rescued.
                 # Compensate Witten-Bell backoff below unigram on non-Thai chars (e.g. ขนาด 20X15).
                 bonus = min(3.0, self.oov_bonus * (-d))
-                adj = (self.alpha * _non_thai_backoff_penalty(self.lm, txt) - g_pen) if use_backoff_guard else 0.0
                 obj = sc + adj + bonus
                 if obj > best_obj:
                     best_txt, best_obj = txt, obj
