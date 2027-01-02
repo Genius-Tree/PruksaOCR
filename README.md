@@ -207,7 +207,8 @@ for page in reader.convert("report.pdf"):
 Use `thai_regions=False` or `--no-thai-regions` with standard mode for the compact RC1 JSON schema.
 Table mode, `--thai-chart-tables` and `--region-reference` require regions. Text correction,
 recovery and reordering stay off unless explicitly requested. Experimental cell ordering
-still requires the repository tools. See [measurements and limits (Thai)](docs/document-modes.md)
+still requires the repository tools. See [measurements and limits (Thai)](docs/document-modes.md),
+the [1.0.0 release report (Thai)](docs/release-1.0.0.md),
 and the [RC1 test report (Thai)](docs/release-1.0.0rc1.md).
 
 ---

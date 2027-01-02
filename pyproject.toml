@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pruksaocr"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "Verifiable Zero-Halu Thai Document OCR on CPU ONNX (PP-DocLayoutV4 D2RO, 5-layer audit, hybrid tables, Thai ID & BOT Mini-QR verification) — derived from AksonOCR-Lite"
 readme = "README.md"
 license = "Apache-2.0"

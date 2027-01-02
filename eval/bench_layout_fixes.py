@@ -30,11 +30,16 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 OTB_SCORER_DIR = ROOT_DIR / ".cache" / "openthaibench_v1"
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
-if str(OTB_SCORER_DIR) not in sys.path:
-    sys.path.insert(0, str(OTB_SCORER_DIR))
 
-import ocrbench_score as official  # noqa: E402
 from rapidfuzz.distance import Levenshtein  # noqa: E402
+
+
+def _official():
+    if str(OTB_SCORER_DIR) not in sys.path:
+        sys.path.insert(0, str(OTB_SCORER_DIR))
+    import ocrbench_score as official
+
+    return official
 
 from eval.bench_region_time import sample as timing_sample  # noqa: E402
 from eval.bench_release import digest  # noqa: E402
@@ -52,8 +57,31 @@ BASE_PAGES_JSONL = ROOT_DIR / "eval" / "thai_pysr_pages.jsonl"
 OUT_JSON = ROOT_DIR / "eval" / "layout_fixes_results.json"
 OUT_PAGES = ROOT_DIR / "eval" / "layout_fixes_unseen_pages.jsonl"
 
-_WORKER_CODE = r"""
-import hashlib, json, os, sys
+_WORKER_BOOTSTRAP = r"""
+import os, sys
+
+_cwd_norm = os.path.realpath(os.getcwd())
+_pp = [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
+_pp_real = {os.path.realpath(p) for p in _pp}
+sys.path[:] = _pp + [
+    p for p in sys.path
+    if p != "" and os.path.realpath(p) != _cwd_norm and os.path.realpath(p) not in _pp_real
+]
+
+import aksonocr_lite
+
+_exp = os.environ.get("AKSONOCR_EXPECTED_PKG_DIR")
+if _exp:
+    _pkg_file = getattr(aksonocr_lite, "__file__", None)
+    _actual = os.path.realpath(os.path.dirname(_pkg_file)) if _pkg_file else None
+    if _actual != os.path.realpath(_exp):
+        raise RuntimeError(
+            f"Loaded aksonocr_lite from {_actual!r}, expected {os.path.realpath(_exp)!r}"
+        )
+"""
+
+_WORKER_CODE = _WORKER_BOOTSTRAP + r"""
+import hashlib, json
 from time import perf_counter_ns
 import cv2
 
@@ -114,11 +142,29 @@ def _ensure_base_src(base_src: Path, rev: str) -> None:
         raise RuntimeError(f"git archive {rev} failed with {rc}")
 
 
-def _spawn_worker(pythonpath: str) -> subprocess.Popen[str]:
+def _worker_env(pythonpath: str, expected_pkg_root: Path | str | None = None) -> dict[str, str]:
     env = os.environ.copy()
     env["HF_HUB_OFFLINE"] = "1"
     env["AKSONOCR_THREADS"] = os.environ.get("AKSONOCR_THREADS", "2")
     env["PYTHONPATH"] = pythonpath
+    env["PYTHONSAFEPATH"] = "1"
+    root: Path | str | None = expected_pkg_root
+    if root is None:
+        pp_entries = [p for p in pythonpath.split(os.pathsep) if p]
+        if pp_entries:
+            root = pp_entries[0]
+    if root is not None:
+        root_path = Path(root)
+        if not root_path.is_absolute():
+            root_path = ROOT_DIR / root_path
+        env["AKSONOCR_EXPECTED_PKG_DIR"] = os.path.realpath(root_path / "aksonocr_lite")
+    else:
+        env.pop("AKSONOCR_EXPECTED_PKG_DIR", None)
+    return env
+
+
+def _spawn_worker(pythonpath: str, expected_pkg_root: Path | str | None = None) -> subprocess.Popen[str]:
+    env = _worker_env(pythonpath, expected_pkg_root)
     return subprocess.Popen(
         [sys.executable, "-c", _WORKER_CODE],
         stdin=subprocess.PIPE,
@@ -170,6 +216,7 @@ def _run_unseen_one(task: dict) -> dict:
     valid_regions = sorted(ids) == list(range(len(pd["lines"])))
     md = pd.get("markdown") or ""
     md_sha = hashlib.sha256(md.encode("utf-8")).hexdigest()
+    official = _official()
     rn = official.norm(task["reference"])
     pn = official.norm(md)
     dist = int(Levenshtein.distance(pn, rn))
@@ -244,6 +291,7 @@ def _summarize_subset(rows: list[dict]) -> dict:
 
 
 def run_unseen_confirmation(workers: int) -> tuple[dict, list[dict]]:
+    official = _official()
     print("1/3 Verifying baseline and screening 142 sealed unseen pages...", flush=True)
     items, screening = screen_candidates(PYSR_ROOT, BENCH_DIR)
     base_rows = [json.loads(l) for l in BASE_PAGES_JSONL.read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -280,7 +328,7 @@ def run_unseen_confirmation(workers: int) -> tuple[dict, list[dict]]:
             spot_ids.append(t)
         if len(spot_ids) == 4:
             break
-    base_worker = _spawn_worker(f"{BASE_SRC}:{ROOT_DIR}")
+    base_worker = _spawn_worker(f"{BASE_SRC}{os.pathsep}{ROOT_DIR}")
     try:
         for t in spot_ids:
             br = base_by_id[t["id"]]
@@ -382,7 +430,7 @@ def run_interleaved_timing() -> dict:
         if digest(path) != expected:
             raise ValueError(f"Timing image SHA mismatch on {key}")
 
-    base_worker = _spawn_worker(f"{BASE_SRC}:{ROOT_DIR}")
+    base_worker = _spawn_worker(f"{BASE_SRC}{os.pathsep}{ROOT_DIR}")
     new_worker = _spawn_worker(str(ROOT_DIR))
     rows = []
     try:
